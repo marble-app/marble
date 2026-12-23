@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 620 262" font-family="Inter, sans-serif" role="img" aria-label="Today a change to a generated interface requires describing it in prose, an agent rewriting the file, and a reload. In Marble the interface and the file are one artifact.">
+  <defs>
+    <marker id="f1a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#1a1a1a"/></marker>
+    <marker id="f1b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#8a8a8a"/></marker>
+  </defs>
+  <rect width="620" height="262" fill="#fafaf7"/>
+
+  <text x="24" y="20" font-size="11.5" fill="#1d1d1f" font-weight="600">Today, every change is a round trip</text>
+
+  <rect x="24" y="36" width="104" height="42" rx="3" fill="#fff" stroke="#1a1a1a" stroke-width="1.2"/>
+  <text x="76" y="61" text-anchor="middle" font-size="11">interface</text>
+  <rect x="176" y="36" width="104" height="42" rx="3" fill="#f3f1ea" stroke="#ddd9cf"/>
+  <text x="228" y="56" text-anchor="middle" font-size="11">a request</text>
+  <text x="228" y="70" text-anchor="middle" font-size="11">in words</text>
+  <rect x="328" y="36" width="104" height="42" rx="3" fill="#f3f1ea" stroke="#ddd9cf"/>
+  <text x="380" y="61" text-anchor="middle" font-size="11">an agent</text>
+  <rect x="480" y="36" width="116" height="42" rx="3" fill="#fff" stroke="#1a1a1a" stroke-width="1.2"/>
+  <text x="538" y="61" text-anchor="middle" font-size="10.5" font-family="JetBrains Mono, monospace">file.html</text>
+
+  <g stroke="#1a1a1a" stroke-width="1.1" fill="none" marker-end="url(#f1a)">
+    <path d="M132 57 L168 57"/>
+    <path d="M284 57 L320 57"/>
+    <path d="M436 57 L472 57"/>
+  </g>
+  <g font-size="8" fill="#8a8a8a" text-anchor="middle">
+    <text x="150" y="50">describe</text>
+    <text x="302" y="50">generate</text>
+    <text x="454" y="50">rewrite</text>
+  </g>
+
+  <path d="M538 78 C538 124 76 124 76 82" fill="none" stroke="#8a8a8a" stroke-width="1.1" stroke-dasharray="4 3" marker-end="url(#f1b)"/>
+  <text x="307" y="128" text-anchor="middle" font-size="8" fill="#8a8a8a">reload to find out what happened</text>
+
+  <text x="24" y="164" font-size="11.5" fill="#1d1d1f" font-weight="600">In Marble, the change is the source</text>
+
+  <rect x="24" y="178" width="404" height="64" rx="3" fill="#fff" stroke="#1a1a1a" stroke-width="1.2"/>
+  <line x1="226" y1="178" x2="226" y2="242" stroke="#ddd9cf"/>
+
+  <rect x="44" y="188" width="166" height="23" rx="2" fill="#e1e9f1" stroke="#9bb6cf" stroke-dasharray="3 2"/>
+  <rect x="52" y="194" width="66" height="5" rx="1" fill="#738698"/>
+  <rect x="52" y="203" width="116" height="4" rx="1" fill="#b9cbdb"/>
+  <rect x="44" y="215" width="166" height="23" rx="2" fill="#f3f1ea" stroke="#ddd9cf"/>
+  <rect x="52" y="221" width="54" height="5" rx="1" fill="#8a8a8a"/>
+  <rect x="52" y="230" width="104" height="4" rx="1" fill="#ddd9cf"/>
+  <path d="M34 186 L34 200 L38 196 L41 202 L44 200 L41 194 L46 194 Z" fill="#1a1a1a"/>
+
+  <circle cx="226" cy="210" r="10" fill="#fafaf7" stroke="#9bb6cf"/>
+  <text x="226" y="214" text-anchor="middle" font-size="11" fill="#738698" font-weight="600">=</text>
+
+  <rect x="240" y="188" width="176" height="15" rx="2" fill="#e1e9f1"/>
+  <g font-family="JetBrains Mono, monospace" font-size="8.5">
+    <text x="246" y="199" fill="#738698">&lt;section id="b"&gt;</text>
+    <text x="246" y="217" fill="#8a8a8a">&lt;section id="a"&gt;</text>
+    <text x="246" y="234" fill="#8a8a8a">&lt;/main&gt;</text>
+  </g>
+
+  <text x="446" y="198" font-size="9" fill="#5a5a5a">One thing, not two, so</text>
+  <text x="446" y="212" font-size="9" fill="#5a5a5a">there is nothing to translate:</text>
+  <text x="446" y="230" font-size="9.5" fill="#738698" font-weight="600">the gesture is the edit.</text>
+</svg>

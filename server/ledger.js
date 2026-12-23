@@ -1,0 +1,247 @@
+// Every accepted batch has a number, so nobody misses one.
+//
+// A document's version `v` goes up by one for every batch that lands on it: a
+// person's edits, an agent's, a restore, a file saved in an editor. A page is
+// served with the number its bytes have, says that number with each batch it
+// sends (`base`), and hears every other batch with the number it made. So the
+// host always knows what a sender had not seen, and a page always knows whether
+// it has missed something and can ask for it (GET /ops?since=). What two
+// writers' edits come to is the sync core's to say (server/sync.js).
+//
+// One line per batch is appended to `.marble/<name>.batches.jsonl`:
+//
+//   { v, t, batch, client, by, sha, ops, record, own?, undid?, reset? }
+//
+//   ops     what was applied, as the other pages apply it; null for a change
+//           that could not be said as ops, which a page answers by reading the
+//           document again
+//   record  what each op touched, which a later batch made on an older version
+//           is rebased over
+//   sha     of the document it left, so a file changed while the host was off
+//           is noticed when it starts. The first line is version 0: the document
+//           as the host first found it
+//   own     what the sender's next batch needs when it was made before this one
+//           was answered: the text it put in each element, and what a fork
+//           renamed
+//   undid   the version just before, whose line was written and whose document
+//           was not
+//
+// The line goes to the disk before the document does. A batch that cannot be
+// numbered is refused with nothing changed; one that was numbered and then not
+// written is found by its sha, and is free to be sent again.
+//
+// The lines are why a batch sent twice (an answer lost on the way back, a page
+// that comes online after the host restarted) lands once.
+
+import crypto from 'node:crypto';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { logDir } from './paths.js';
+import { fixesFor } from './sync.js';
+
+export const KEEP = 2000;
+const KEEP_BYTES = 32 * 1024 * 1024;
+const ANSWER_BYTES = 16 * 1024 * 1024;
+export const shaOf = (source) => crypto.createHash('sha256').update(source).digest('hex');
+
+// Stands in for a past that is not known: every op is then taken for what it
+// can still do, and one whose element is gone is dropped on its own.
+const UNKNOWN = { client: '\u0000unknown', by: 'outside', changes: [{ op: 0, id: '\u0000unknown', kind: 'attr', name: 'data-marble-unknown', before: null }] };
+
+export function createLedger() {
+  const docs = new Map();
+  const fileOf = (name) => path.join(logDir(), `${name}.batches.jsonl`);
+
+  async function load(name) {
+    const text = await fsp.readFile(fileOf(name), 'utf8').catch(() => '');
+    const entries = [];
+    for (const line of text.split('\n')) {
+      if (!line) continue;
+      try { const e = JSON.parse(line); if (Number.isInteger(e.v)) entries.push(e); } catch { /* a line cut short by a crash */ }
+    }
+    for (const e of entries) if (e.undid) { const u = entries.find((x) => x.v === e.undid); if (u) u.batch = null; }
+    const doc = { v: entries.at(-1)?.v ?? 0, sha: entries.at(-1)?.sha ?? null, entries, bytes: text.length, answers: new Map(), answerBytes: 0, torn: text !== '' && !text.endsWith('\n') };
+    // The host stopped in the middle of a line. Somebody may have been told that
+    // number, so it is not used again.
+    if (doc.torn) await add(name, doc, { sha: doc.sha, ops: null }).catch(() => { doc.v += 1; });
+    await trim(name, doc);
+    return doc;
+  }
+
+  async function write(name, doc, entry) {
+    const line = `${JSON.stringify(entry)}\n`;
+    await fsp.mkdir(logDir(), { recursive: true });
+    try {
+      await fsp.appendFile(fileOf(name), doc.torn ? `\n${line}` : line);
+      doc.torn = false;
+    } catch (err) {
+      doc.torn = true;
+      throw Object.assign(new Error(`the edit could not be written down: ${err.message}`), { status: 503 });
+    }
+    doc.bytes += line.length;
+  }
+  async function add(name, doc, { batch = null, client = null, by = null, sha, ops, record = null, own = null, undid = null }) {
+    const said = own && (Object.keys(own.names).length || Object.keys(own.texts).length) ? { own } : {};
+    const entry = { v: doc.v + 1, t: Date.now(), batch, client, by, sha, ops, record, ...said, ...(undid ? { undid } : {}), ...(ops ? {} : { reset: true }) };
+    await write(name, doc, entry);
+    doc.v = entry.v;
+    doc.sha = entry.sha;
+    doc.entries.push(entry);
+    return entry;
+  }
+
+  async function trim(name, doc) {
+    if (doc.entries.length <= KEEP * 1.5 && doc.bytes <= KEEP_BYTES) return;
+    let bytes = 0, from = doc.entries.length;
+    while (from > 0 && doc.entries.length - from < KEEP) {
+      bytes += JSON.stringify(doc.entries[from - 1]).length + 1;
+      if (bytes > KEEP_BYTES / 2 && from < doc.entries.length) break;
+      from -= 1;
+    }
+    doc.entries = doc.entries.slice(from);
+    const text = doc.entries.map((e) => `${JSON.stringify(e)}\n`).join('');
+    doc.bytes = text.length;
+    const tmp = `${fileOf(name)}.tmp`;
+    await fsp.writeFile(tmp, text);
+    await fsp.rename(tmp, fileOf(name));
+  }
+
+  // Everything below is called inside the document's write queue, except `of`
+  // and `since`, which only read.
+  const of = (name) => {
+    if (!docs.has(name)) docs.set(name, load(name));
+    return docs.get(name);
+  };
+
+  // A batch lands: its number, and then the document, by `save`.
+  async function landed(name, { source, ...said }, save = null) {
+    const doc = await of(name);
+    const before = doc.sha;
+    const entry = await add(name, doc, { ...said, sha: shaOf(source) });
+    if (save) {
+      try { await save(); } catch (err) {
+        entry.batch = null;
+        await add(name, doc, { by: 'outside', sha: before, ops: null, undid: entry.v }).catch(() => { doc.v += 1; doc.sha = before; });
+        throw Object.assign(new Error(`the document could not be written: ${err.message}`), { status: 503 });
+      }
+    }
+    if (doc.entries.length > KEEP * 1.5 || doc.bytes > KEEP_BYTES) await trim(name, doc).catch(() => {});
+    return entry;
+  }
+
+  // The document as it is first found.
+  async function begin(name, source) {
+    const doc = await of(name);
+    const entry = { v: doc.v, t: Date.now(), batch: null, client: null, by: null, sha: shaOf(source), ops: [], record: null };
+    await write(name, doc, entry);
+    doc.sha = entry.sha;
+    doc.entries.push(entry);
+  }
+
+  // What the document said after its last batch, worked out from a kept copy and
+  // the batches since, for when it was changed with the host off. Null when that
+  // is not known.
+  async function lastText(name, kept, apply) {
+    const doc = await of(name);
+    for (const { sha, read } of kept) {
+      const at = doc.entries.findLastIndex((e) => e.sha === sha);
+      if (at < 0) continue;
+      const after = doc.entries.slice(at + 1);
+      if (after.some((e) => !e.ops)) continue;
+      try {
+        let text = await read();
+        for (const e of after) text = apply(text, e);
+        if (shaOf(text) === doc.sha) return text;
+      } catch { /* an older copy may do */ }
+    }
+    return null;
+  }
+
+  // The answer a batch was given, or enough of one, when it has landed before.
+  async function seen(name, batch) {
+    if (!batch) return null;
+    const doc = await of(name);
+    if (doc.answers.has(batch)) return { ...doc.answers.get(batch), replay: true };
+    const e = doc.entries.findLast((x) => x.batch === batch);
+    // It landed before the host restarted: what it was answered is gone, so the
+    // page reads the document to see how it came out.
+    return e ? { v: e.v, sha: e.sha, applied: e.ops?.length ?? 0, ops: e.ops ?? [], forks: [], dropped: [], fixes: [], reset: true, replay: true } : null;
+  }
+  async function answered(name, batch, answer) {
+    if (!batch) return;
+    const doc = await of(name);
+    const size = (a) => 200 + a.ops.reduce((n, o) => n + (o.html?.length ?? o.text?.length ?? 0) + 100, 0) + a.fixes.reduce((n, f) => n + f.html.length, 0);
+    doc.answers.set(batch, answer);
+    doc.answerBytes += size(answer);
+    while (doc.answers.size > 500 || (doc.answerBytes > ANSWER_BYTES && doc.answers.size > 1)) {
+      const [first, old] = doc.answers.entries().next().value;
+      doc.answers.delete(first);
+      doc.answerBytes -= size(old);
+    }
+  }
+
+  // What a batch made on version `base` has not seen: the records of everything
+  // after it by anybody else, oldest first.
+  async function missed(name, base, client) {
+    const doc = await of(name);
+    if (base >= doc.v) {
+      // The page is ahead of the host, whose own count was lost: go on from the
+      // page's number, so no number is ever given out twice.
+      if (base > doc.v && base - doc.v < 10_000) doc.v = base;
+      return [];
+    }
+    const after = doc.entries.filter((e) => e.v > base);
+    if (after.length !== doc.v - base) return [UNKNOWN];
+    const others = after.filter((e) => e.client !== client || !client);
+    const records = others.filter((e) => e.record).map((e) => ({ ...e.record, v: e.v }));
+    return records.length < others.length ? [UNKNOWN, ...records] : records;
+  }
+
+  // What the sender's own batches since `base` did that it had not heard of when
+  // it made this one: { names, texts: { id: { v, text } } }.
+  async function own(name, base, client) {
+    const out = { names: {}, texts: {} };
+    if (!client) return out;
+    for (const e of (await of(name)).entries) {
+      if (e.v <= base || e.client !== client || !e.own) continue;
+      Object.assign(out.names, e.own.names);
+      for (const [id, text] of Object.entries(e.own.texts)) if (text === null) delete out.texts[id]; else out.texts[id] = { v: e.v, text };
+    }
+    return out;
+  }
+
+  // What a page that has seen `since` still has to hear.
+  async function since(name, at) {
+    const doc = await of(name);
+    const after = doc.entries.filter((e) => e.v > at);
+    if (!Number.isInteger(at) || at < 0 || at > doc.v || after.length !== doc.v - at || after.some((e) => !e.ops)) return { v: doc.v, reset: true };
+    return { v: doc.v, batches: after.map(frameOf) };
+  }
+
+  return { of, landed, begin, lastText, seen, answered, missed, own, since };
+}
+
+export const frameOf = ({ v, batch, client, by, ops }) => ({ v, batch, client, by, ops });
+
+// The elements a sender has to put right after its batch met others', as they
+// are now: [{ id, html }], outermost only. A forked element is answered under
+// its own id with the <marble-alt> now standing there, and one that is gone with
+// no html. `reload` when only reading the document again will do, since <html>,
+// <head> and <body> cannot be swapped in place.
+export function settleFixes(doc, fixIds, forks) {
+  const wrapper = new Map(forks.filter((f) => f?.wrapper).map((f) => [f.id, f.wrapper]));
+  const wanted = new Set([...fixIds.filter((id) => ![...wrapper.values()].includes(id)), ...wrapper.keys()]);
+  const outer = (id) => fixesFor(doc, [id])[0]?.html ?? null;
+  const fixes = [];
+  let reload = false;
+  for (const id of wanted) {
+    const html = outer(wrapper.get(id) ?? id);
+    if (html && /^<(html|head|body)[\s>]/i.test(html)) {
+      if (!wrapper.size || ![...wrapper.values()].every((w) => html.includes(`data-marble-id="${w}"`))) reload = true;
+      continue;
+    }
+    fixes.push({ id, html: html ?? '', holds: [id, wrapper.get(id)].filter(Boolean) });
+  }
+  const inside = (a, b) => a !== b && b.holds.some((id) => a.html.includes(`data-marble-id="${id}"`));
+  return { fixes: fixes.filter((f) => !fixes.some((o) => inside(o, f))).map(({ id, html }) => ({ id, html })), reload };
+}

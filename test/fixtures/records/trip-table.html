@@ -1,0 +1,22 @@
+<!doctype html>
+<html data-marble="1" data-marble-id="h0">
+<head data-marble-id="h1"><meta charset="utf-8"><title>Trip table</title>
+<style data-marble-id="st">body{font:15px/1.4 system-ui,sans-serif;margin:24px} td,th{padding:4px 8px;text-align:left}</style>
+</head>
+<body data-marble-id="b0">
+<h1 data-marble-id="t1">Lisbon</h1>
+<table data-marble-id="tb">
+  <thead data-marble-id="th"><tr data-marble-id="thr"><th data-marble-id="th1">Task</th><th data-marble-id="th2">Status</th><th data-marble-id="th3">Due</th><th data-marble-id="th4">Cost</th><th data-marble-id="th5"></th></tr></thead>
+  <tbody data-marble-records="tasks" data-marble-id="c1">
+    <tr data-marble-record data-status="todo" data-due="2026-12-20" data-cost="420" data-marble-id="r1"><td data-marble-field="title" data-marble-id="r1t">Book flights</td><td data-marble-id="r1s"><select data-marble-bind="status" data-marble-id="r1sel"></select></td><td data-marble-id="r1dd"><input type="date" data-marble-bind="due" data-marble-id="r1din"></td><td data-marble-show="cost" data-marble-id="r1c"></td><td data-marble-id="r1x"><button data-marble-do="set status=done" data-marble-id="r1b">Done</button></td></tr>
+    <tr data-marble-record data-status="todo" data-marble-id="r2"><td data-marble-field="title" data-marble-id="r2t">Pack</td><td data-marble-id="r2s"><select data-marble-bind="status" data-marble-id="r2sel"></select></td><td data-marble-id="r2dd"><input type="date" data-marble-bind="due" data-marble-id="r2din"></td><td data-marble-show="cost" data-marble-id="r2c"></td><td data-marble-id="r2x"><button data-marble-do="set status=done" data-marble-id="r2b">Done</button></td></tr>
+    <tr data-marble-record data-status="done" data-marble-id="r3"><td data-marble-field="title" data-marble-id="r3t">Renew passport</td><td data-marble-id="r3s"><select data-marble-bind="status" data-marble-id="r3sel"></select></td><td data-marble-id="r3dd"><input type="date" data-marble-bind="due" data-marble-id="r3din"></td><td data-marble-show="cost" data-marble-id="r3c"></td><td data-marble-id="r3x"><button data-marble-do="set status=done" data-marble-id="r3b">Done</button></td></tr>
+  </tbody>
+</table>
+<p data-marble-id="p1">Still to do: <output data-marble-id="o1" data-marble-calc="count(#tasks where status != done)"></output></p>
+<ol data-marble-records="history" data-marble-id="hl">
+  <template data-marble-id="tp2"><li data-marble-record><span data-marble-field="what"></span></li></template>
+</ol>
+<!--SCHEMA-->
+</body>
+</html>

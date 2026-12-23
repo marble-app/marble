@@ -1,0 +1,54 @@
+<!doctype html>
+<html data-marble-id="__ID__" lang="en" data-marble="1">
+<head data-marble-id="__ID__">
+<meta data-marble-id="__ID__" charset="utf-8">
+<meta data-marble-id="__ID__" name="viewport" content="width=device-width, initial-scale=1">
+<meta data-marble-id="__ID__" name="marble:capabilities" content="storage; net=none">
+<title data-marble-id="__ID__">__TITLE__</title>
+<style data-marble-id="__ID__">
+  :root {
+    --ink: #1b1f23;
+    --muted: #5b6670;
+    --line: #dfe3e8;
+    --paper: #fbfaf8;
+    --accent: #2f6f5b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e6e9ec;
+      --muted: #9aa5b0;
+      --line: #2c3238;
+      --paper: #16191c;
+      --accent: #6fbfa2;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 3rem 1.25rem; background: var(--paper); color: var(--ink); font: 16px/1.5 -apple-system, Geist, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 26rem; margin: 0 auto; }
+  h1 { font-size: 1.7rem; font-weight: 600; line-height: 1.2; margin: 0; letter-spacing: -.02em; }
+  ul, ol { list-style: none; margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: .3rem .7rem; cursor: pointer; }
+  button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  [data-marble-cannot] { color: var(--muted); cursor: default; }
+  input:not([type=range]):not([type=checkbox]), select { background: none; border: 1px solid var(--line); border-radius: 8px; padding: .25rem .5rem; }
+  input[type=number] { width: 6rem; } input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0; } input { accent-color: var(--accent); }
+  output { font-variant-numeric: tabular-nums; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem 1.2rem; margin-bottom: 1.2rem; }
+  .head p, .hint { margin: 0; color: var(--muted); } .hint { margin-top: 2rem; font-size: .92rem; }
+  @media (pointer: coarse) { button, input, select { min-height: 44px; font-size: 16px; } }
+  .saving label { display: flex; justify-content: space-between; align-items: center; gap: .8rem; padding: .5rem 0; } .saving label span { display: flex; align-items: center; gap: .6rem; } .saving label output { min-width: 1.5rem; text-align: right; } .saving p:not(.hint) { font-size: 1.3rem; margin: 1rem 0 0; } h1 { margin-bottom: 1.2rem; }
+</style>
+</head>
+<body data-marble-id="__ID__">
+<main data-marble-id="__ID__" class="saving" data-marble-part="savings { goal: money, currency USD, min 0; saved: money, currency USD, min 0; months: number, 1 to 24; monthly: calc((goal - saved) / months); must: saved &lt;= goal 'You already have enough' }" data-goal="2400" data-saved="600" data-months="6">
+  <h1 data-marble-id="__ID__">__TITLE__</h1>
+  <label data-marble-id="__ID__">It costs <input data-marble-id="__ID__" type="number" data-marble-field="goal"></label>
+  <label data-marble-id="__ID__">Saved so far <input data-marble-id="__ID__" type="number" data-marble-field="saved"></label>
+  <label data-marble-id="__ID__">Months to go <span data-marble-id="__ID__"><input data-marble-id="__ID__" type="range" data-marble-field="months"><output data-marble-id="__ID__" data-marble-field="months"></output></span></label>
+  <p data-marble-id="__ID__"><b data-marble-id="__ID__"><output data-marble-id="__ID__" data-marble-field="monthly"></output> a month</b></p>
+  <p data-marble-id="__ID__" class="hint">Copy this into a note or another page and it still works there.</p>
+</main>
+__SCRIPT__
+</body>
+</html>

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en" data-marble="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="marble:capabilities" content="storage; net=none">
+<title>__TITLE__</title>
+<style>
+  :root {
+    --ink: #1b1f23;
+    --muted: #5b6670;
+    --line: #dfe3e8;
+    --paper: #fbfaf8;
+    --accent: #2f6f5b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e6e9ec;
+      --muted: #9aa5b0;
+      --line: #2c3238;
+      --paper: #16191c;
+      --accent: #6fbfa2;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 4rem 1.5rem;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, Geist, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 42rem; margin: 0 auto; }
+  h1 { font-size: 1.9rem; font-weight: 600; line-height: 1.2; margin: 0 0 .5rem; letter-spacing: -.02em; }
+  .lede { color: var(--muted); margin: 0 0 2.5rem; }
+  .bar { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1.2rem; margin: 0 0 1rem; color: var(--muted); }
+  .bar output { color: var(--ink); font-variant-numeric: tabular-nums; }
+  .list { list-style: none; margin: 0; padding: 0; }
+  .task {
+    display: flex; align-items: center; gap: .8rem;
+    padding: .7rem .2rem; border-bottom: 1px solid var(--line);
+  }
+  .task .title { flex: 1 1 12rem; min-width: 6rem; }
+  .task .title:empty::before { content: "A task"; color: var(--muted); }
+  .task output, .task .time { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .task[data-done] .title { color: var(--muted); text-decoration: line-through; }
+  .task[data-marble-form="line"] { gap: .5rem; padding-block: .4rem; }
+  button {
+    font: inherit; color: var(--ink); background: none; cursor: pointer;
+    border: 1px solid var(--line); border-radius: 8px; padding: .3rem .7rem;
+  }
+  button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  button.quiet { border-color: transparent; color: var(--muted); }
+  input[type="checkbox"] { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--accent); }
+  input[type="number"], input[type="date"] {
+    font: inherit; color: inherit; background: none; width: auto; max-width: 9.5rem;
+    border: 1px solid var(--line); border-radius: 8px; padding: .2rem .5rem;
+  }
+  input[type="number"] { width: 4.5rem; }
+  .hint { color: var(--muted); font-size: .92rem; margin-top: 2.5rem; }
+  @media (pointer: coarse) { button { min-height: 44px; } input { font-size: 16px; } }
+  code {
+    font: 500 .85em ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--accent);
+  }
+</style>
+</head>
+<body data-marble-id="__ID__">
+<main data-marble-id="__ID__" data-marble-part="list { name: words; hours: number, default 8; tasks: list of task; left: calc(count(tasks where not done)); busy: calc(sum(tasks.minutes where not done) / 60); must: sum(tasks.minutes) &lt;= 6000 'That is more than a hundred hours' }" data-hours="8">
+  <h1 data-marble-id="__ID__" data-marble-field="name">__TITLE__</h1>
+  <p data-marble-id="__ID__" class="bar">
+    <span data-marble-id="__ID__"><output data-marble-id="__ID__" data-marble-field="left"></output> to do</span>
+    <span data-marble-id="__ID__"><output data-marble-id="__ID__" data-marble-field="round(busy, 1)"></output> of <input data-marble-id="__ID__" type="number" data-marble-field="hours" aria-label="Hours to spend"> hours</span>
+  </p>
+  <ul data-marble-id="__ID__" class="list" data-marble-field="tasks">
+      <li data-marble-id="__ID__" class="task" data-marble-part="task { title: words, required; due: date, default today; minutes: number, 0 to 600, default 30; done: yes/no }" data-due="__TODAY__" data-minutes="10" data-marble-fit="full compact line">
+        <input data-marble-id="__ID__" type="checkbox" data-marble-field="done" data-marble-hold="fixed" aria-label="Done">
+        <span data-marble-id="__ID__" class="title" data-marble-field="title" data-marble-hold="firm">Click these words and type</span>
+        <output data-marble-id="__ID__" data-marble-field="due"></output>
+        <span data-marble-id="__ID__" class="time" data-marble-hold="yield"><output data-marble-id="__ID__" data-marble-field="minutes"></output> min</span>
+        <button data-marble-id="__ID__" class="quiet" data-marble-do="remove" data-marble-hold="firm">Remove</button>
+      </li>
+      <li data-marble-id="__ID__" class="task" data-marble-part="task { title: words, required; due: date, default today; minutes: number, 0 to 600, default 30; done: yes/no }" data-due="__TODAY__" data-minutes="25" data-marble-fit="full compact line">
+        <input data-marble-id="__ID__" type="checkbox" data-marble-field="done" data-marble-hold="fixed" aria-label="Done">
+        <span data-marble-id="__ID__" class="title" data-marble-field="title" data-marble-hold="firm">Drag across a row to select it, then drag it somewhere else</span>
+        <output data-marble-id="__ID__" data-marble-field="due"></output>
+        <span data-marble-id="__ID__" class="time" data-marble-hold="yield"><output data-marble-id="__ID__" data-marble-field="minutes"></output> min</span>
+        <button data-marble-id="__ID__" class="quiet" data-marble-do="remove" data-marble-hold="firm">Remove</button>
+      </li>
+      <li data-marble-id="__ID__" class="task" data-marble-part="task { title: words, required; due: date, default today; minutes: number, 0 to 600, default 30; done: yes/no }" data-due="__TODAY__" data-minutes="5" data-done="" data-marble-fit="full compact line">
+        <input data-marble-id="__ID__" type="checkbox" data-marble-field="done" data-marble-hold="fixed" aria-label="Done">
+        <span data-marble-id="__ID__" class="title" data-marble-field="title" data-marble-hold="firm">Copy a row and paste it into another Marble page</span>
+        <output data-marble-id="__ID__" data-marble-field="due"></output>
+        <span data-marble-id="__ID__" class="time" data-marble-hold="yield"><output data-marble-id="__ID__" data-marble-field="minutes"></output> min</span>
+        <button data-marble-id="__ID__" class="quiet" data-marble-do="remove" data-marble-hold="firm">Remove</button>
+      </li>
+    <template data-marble-id="__ID__"><li class="task" data-marble-part="task { title: words, required; due: date, default today; minutes: number, 0 to 600, default 30; done: yes/no }" data-marble-fit="full compact line">
+        <input type="checkbox" data-marble-field="done" data-marble-hold="fixed" aria-label="Done">
+        <span class="title" data-marble-field="title" data-marble-hold="firm"></span>
+        <output data-marble-field="due"></output>
+        <span class="time" data-marble-hold="yield"><output data-marble-field="minutes"></output> min</span>
+        <button class="quiet" data-marble-do="remove" data-marble-hold="firm">Remove</button>
+      </li></template>
+  </ul>
+  <p data-marble-id="__ID__"><button data-marble-id="__ID__" data-marble-do="add tasks">Add a task</button></p>
+  <p data-marble-id="__ID__" class="hint">Everything above is in this file. Edit it here, in an editor or with an agent, and every open copy follows.</p>
+</main>
+__SCRIPT__
+</body>
+</html>

@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" role="img" aria-label="Sequence diagram of a single drag" font-family="Inter, -apple-system, sans-serif">
+          <defs>
+            <marker id="f2-a" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="6" orient="auto"><path d="M0 0 L10 4 L0 8 Z" fill="#5a5a5a"/></marker>
+          </defs>
+          <g font-size="11" font-weight="600" text-anchor="middle" fill="#111">
+            <rect x="30" y="30" width="100" height="34" rx="4" fill="#fafaf7" stroke="#5a5a5a"/><text x="80" y="51">the hand</text>
+            <rect x="180" y="30" width="110" height="34" rx="4" fill="#fafaf7" stroke="#5a5a5a"/><text x="235" y="51">the page</text>
+            <rect x="340" y="30" width="115" height="34" rx="4" fill="#f1f5f8" stroke="#738698"/><text x="397" y="51">the carrier</text>
+            <rect x="520" y="30" width="110" height="34" rx="4" fill="#fafaf7" stroke="#5a5a5a"/><text x="575" y="51">the server</text>
+            <rect x="695" y="30" width="100" height="34" rx="4" fill="#fff" stroke="#111" stroke-width="1.8"/><text x="745" y="51">the file</text>
+            <rect x="835" y="30" width="110" height="34" rx="4" fill="#fafaf7" stroke="#5a5a5a"/><text x="890" y="51">other tabs</text>
+          </g>
+          <g stroke="#ddd9cf" stroke-dasharray="4 5">
+            <line x1="80" y1="64" x2="80" y2="520"/><line x1="235" y1="64" x2="235" y2="520"/>
+            <line x1="397" y1="64" x2="397" y2="520"/><line x1="575" y1="64" x2="575" y2="520"/>
+            <line x1="745" y1="64" x2="745" y2="520"/><line x1="890" y1="64" x2="890" y2="520"/>
+          </g>
+          <g font-size="10" font-family="ui-monospace, Menlo, monospace" fill="#5a5a5a">
+            <line x1="80" y1="110" x2="235" y2="110" stroke="#5a5a5a" marker-end="url(#f2-a)"/>
+            <rect x="50" y="90" width="214" height="13" fill="#fff"/>
+            <text x="157" y="100" text-anchor="middle">pointerup — the element moves first</text>
+
+            <line x1="235" y1="150" x2="397" y2="150" stroke="#5a5a5a" marker-end="url(#f2-a)"/>
+            <rect x="230" y="130" width="172" height="13" fill="#fff"/>
+            <text x="316" y="140" text-anchor="middle">marble.op({type:'move', …})</text>
+
+            <path d="M397 180 h55 v20 h-47" fill="none" stroke="#5a5a5a" marker-end="url(#f2-a)"/>
+            <rect x="458" y="185" width="208" height="13" fill="#fff"/>
+            <text x="462" y="195" text-anchor="start">queue — debounce 400 ms, coalesce</text>
+
+            <line x1="397" y1="240" x2="575" y2="240" stroke="#5a5a5a" marker-end="url(#f2-a)"/>
+            <text x="486" y="230" text-anchor="middle">POST /ops?app&amp;client</text>
+
+            <path d="M575 268 h55 v20 h-47" fill="none" stroke="#5a5a5a" marker-end="url(#f2-a)"/>
+            <rect x="636" y="273" width="182" height="13" fill="#fff"/>
+            <text x="640" y="283" text-anchor="start">guardOps — refuse silent loss</text>
+
+            <path d="M575 308 h55 v20 h-47" fill="none" stroke="#5a5a5a" marker-end="url(#f2-a)"/>
+            <rect x="636" y="313" width="168" height="13" fill="#fff"/>
+            <text x="640" y="323" text-anchor="start">applyOps — parse5 → splice</text>
+
+            <line x1="575" y1="365" x2="745" y2="365" stroke="#5a5a5a" marker-end="url(#f2-a)"/>
+            <rect x="566" y="345" width="188" height="13" fill="#fff"/>
+            <text x="660" y="355" text-anchor="middle">checkpoint(prior), writeAtomic</text>
+
+            <line x1="745" y1="405" x2="575" y2="405" stroke="#5a5a5a" marker-end="url(#f2-a)"/>
+            <text x="660" y="420" text-anchor="middle">fs.watch (80 ms)</text>
+
+            <line x1="575" y1="445" x2="890" y2="445" stroke="#5a5a5a" marker-end="url(#f2-a)"/>
+            <rect x="618" y="427" width="228" height="13" fill="#fff"/>
+            <text x="732" y="437" text-anchor="middle">SSE changed — everyone but the writer</text>
+
+            <path d="M890 460 h30 v20 h-22" fill="none" stroke="#8a8a8a" marker-end="url(#f2-a)"/>
+            <rect x="652" y="472" width="234" height="13" fill="#fff"/>
+            <text x="885" y="482" text-anchor="end">patchFromFile — reconcile, keyed on id</text>
+          </g>
+          <rect x="640" y="490" width="210" height="42" rx="3" fill="#fafaf7" stroke="#8a8a8a" stroke-dasharray="5 4"/>
+          <text x="745" y="507" text-anchor="middle" font-size="9.5" font-family="ui-monospace, Menlo, monospace" fill="#5a5a5a">git diff: one element moved,</text>
+          <text x="745" y="522" text-anchor="middle" font-size="9.5" font-family="ui-monospace, Menlo, monospace" fill="#5a5a5a">every other byte identical</text>
+        </svg>

@@ -1,0 +1,39 @@
+<!doctype html>
+<html data-marble="1" data-marble-id="h0">
+<head data-marble-id="h1"><meta charset="utf-8"><title>Trip</title>
+<meta name="marble" content="records 1">
+<style data-marble-id="st">.col{display:grid;gap:8px}</style>
+</head>
+<body data-marble-id="b0">
+<h1 data-marble-id="t1">Trip to Lisbon</h1>
+<p data-marble-id="p1">Still to do: <output data-marble-id="o1" data-marble-calc="count(#tasks where status != done)"></output></p>
+<section class="board" data-marble-id="bd">
+  <ul class="col" data-marble-records="tasks" data-marble-where="status = todo" data-marble-id="c1">
+    <li data-marble-record data-status="todo" data-due="2026-12-20" data-cost="420" data-marble-key="flights" data-marble-id="r1"><span data-marble-field="title" data-marble-id="r1t">Book flights</span></li>
+    <li data-marble-record data-status="todo" data-marble-key="pack" data-marble-id="r2"><span data-marble-field="title" data-marble-id="r2t">Pack</span></li>
+    <template data-marble-id="tp"><li data-marble-record><span data-marble-field="title"></span><small data-marble-show="due"></small></li></template>
+  </ul>
+  <ul class="col" data-marble-records="tasks" data-marble-where="status = done" data-marble-id="c2">
+    <li data-marble-record data-status="done" data-marble-key="passport" data-marble-id="r3"><span data-marble-field="title" data-marble-id="r3t">Renew passport</span></li>
+  </ul>
+</section>
+<ol data-marble-records="history" data-marble-id="hl">
+  <template data-marble-id="tp2"><li data-marble-record><span data-marble-field="what"></span></li></template>
+</ol>
+<script type="application/json" data-marble-schema="tasks" data-marble-id="s1">
+{"fields": {
+  "title": "text",
+  "status": {"type": "choice", "options": [{"value": "todo", "label": "To do"}, {"value": "done", "label": "Done"}]},
+  "due": "date",
+  "cost": {"type": "money", "min": 0},
+  "blocked-by": {"type": "ref", "of": "tasks"}
+ },
+ "rules": [{"test": "sum(#tasks.cost) <= 1000", "says": "The trip is over its 1,000 budget", "refuse": true, "for": "all"}],
+ "unique": ["title"],
+ "log": "history"}
+</script>
+<script type="application/json" data-marble-schema="history" data-marble-id="s2">
+{"fields": {"what": "text", "at": "datetime", "who": "person", "record": {"type": "ref", "of": "tasks"}}}
+</script>
+</body>
+</html>

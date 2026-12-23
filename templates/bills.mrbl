@@ -1,0 +1,91 @@
+<!doctype html>
+<html data-marble-id="__ID__" lang="en" data-marble="1">
+<head data-marble-id="__ID__">
+<meta data-marble-id="__ID__" charset="utf-8">
+<meta data-marble-id="__ID__" name="viewport" content="width=device-width, initial-scale=1">
+<meta data-marble-id="__ID__" name="marble:capabilities" content="storage; net=none">
+<title data-marble-id="__ID__">__TITLE__</title>
+<style data-marble-id="__ID__">
+  :root {
+    --ink: #1b1f23;
+    --muted: #5b6670;
+    --line: #dfe3e8;
+    --paper: #fbfaf8;
+    --accent: #2f6f5b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e6e9ec;
+      --muted: #9aa5b0;
+      --line: #2c3238;
+      --paper: #16191c;
+      --accent: #6fbfa2;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 3rem 1.25rem; background: var(--paper); color: var(--ink); font: 16px/1.5 -apple-system, Geist, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 46rem; margin: 0 auto; }
+  h1 { font-size: 1.7rem; font-weight: 600; line-height: 1.2; margin: 0; letter-spacing: -.02em; }
+  ul, ol { list-style: none; margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: .3rem .7rem; cursor: pointer; }
+  button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  [data-marble-cannot] { color: var(--muted); cursor: default; }
+  input:not([type=range]):not([type=checkbox]), select { background: none; border: 1px solid var(--line); border-radius: 8px; padding: .25rem .5rem; }
+  input[type=number] { width: 6rem; } input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0; } input { accent-color: var(--accent); }
+  output { font-variant-numeric: tabular-nums; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem 1.2rem; margin-bottom: 1.2rem; }
+  .head p, .hint { margin: 0; color: var(--muted); } .hint { margin-top: 2rem; font-size: .92rem; }
+  @media (pointer: coarse) { button, input, select { min-height: 44px; font-size: 16px; } }
+  .rows { border-top: 1px solid var(--line); } .rows + button { margin-top: 1rem; }
+  .row { display: flex; align-items: center; gap: .8rem; padding: .6rem 0; border-bottom: 1px solid var(--line); }
+  .row > :not(.t) { flex: none; } .row .t { flex: 1 1 8rem; min-width: 5rem; } .row .t:empty::before { content: "Name it"; color: var(--muted); }
+  .row .each, .row .amt { color: var(--muted); white-space: nowrap; } .row[data-settled] .t, .row[data-got] .t { color: var(--muted); text-decoration: line-through; }
+  .who { display: flex; flex-wrap: wrap; gap: .1rem 1.2rem; }
+</style>
+</head>
+<body data-marble-id="__ID__">
+<main data-marble-id="__ID__" class="bills" data-marble-part="home { name: words; people: list of person; bills: list of bill }">
+  <div data-marble-id="__ID__" class="head"><h1 data-marble-id="__ID__" data-marble-field="name">__TITLE__</h1><ul data-marble-id="__ID__" class="who" data-marble-field="people"><li data-marble-id="__ID__" data-marble-part="person { name: words, required; paid: calc(sum(bills.amount where paid-by = parent.key and not settled)); balance: calc(paid - sum(bills.each where not settled)); owed: calc(abs(balance)) }" data-marble-key="maya"><span data-marble-id="__ID__" data-marble-field="name">Maya</span> <output data-marble-id="__ID__" data-marble-field="if(balance = 0, 'is even', if(balance &gt; 0, 'gets back', 'owes'))"></output> <output data-marble-id="__ID__" data-marble-field="owed"></output></li><li data-marble-id="__ID__" data-marble-part="person { name: words, required; paid: calc(sum(bills.amount where paid-by = parent.key and not settled)); balance: calc(paid - sum(bills.each where not settled)); owed: calc(abs(balance)) }" data-marble-key="sam"><span data-marble-id="__ID__" data-marble-field="name">Sam</span> <output data-marble-id="__ID__" data-marble-field="if(balance = 0, 'is even', if(balance &gt; 0, 'gets back', 'owes'))"></output> <output data-marble-id="__ID__" data-marble-field="owed"></output></li><template data-marble-id="__ID__"><li data-marble-part="person { name: words, required; paid: calc(sum(bills.amount where paid-by = parent.key and not settled)); balance: calc(paid - sum(bills.each where not settled)); owed: calc(abs(balance)) }"><span data-marble-field="name"></span> <output data-marble-field="if(balance = 0, 'is even', if(balance &gt; 0, 'gets back', 'owes'))"></output> <output data-marble-field="owed"></output></li></template></ul></div>
+  <ul data-marble-id="__ID__" class="rows" data-marble-field="bills">
+  <li data-marble-id="__ID__" class="row" data-marble-part="bill { title: words, required; amount: money, currency USD, min 0; paid-by: ref person; split: number, 1 to 6, default 2; settled: yes/no; each: calc(amount / split); must: amount &lt;= 2500 'Check the amount. No bill here is over $2,500'; do settle: settled = yes when amount &gt; 0 and not settled }" data-amount="1850" data-paid-by="maya" data-split="2" data-marble-fit="full compact line">
+    <span data-marble-id="__ID__" class="t" data-marble-field="title" data-marble-hold="firm">Rent</span>
+    <select data-marble-id="__ID__" data-marble-field="paid-by" data-marble-hold="yield" aria-label="Paid by"></select>
+    <span data-marble-id="__ID__" class="each" data-marble-hold="yield"><output data-marble-id="__ID__" data-marble-field="each"></output> each</span>
+    <input data-marble-id="__ID__" type="number" data-marble-field="amount" data-marble-hold="firm" aria-label="Amount in dollars">
+    <button data-marble-id="__ID__" data-marble-do="settle">Settle</button>
+  </li>
+  <li data-marble-id="__ID__" class="row" data-marble-part="bill { title: words, required; amount: money, currency USD, min 0; paid-by: ref person; split: number, 1 to 6, default 2; settled: yes/no; each: calc(amount / split); must: amount &lt;= 2500 'Check the amount. No bill here is over $2,500'; do settle: settled = yes when amount &gt; 0 and not settled }" data-amount="96" data-paid-by="sam" data-split="2" data-marble-fit="full compact line">
+    <span data-marble-id="__ID__" class="t" data-marble-field="title" data-marble-hold="firm">Electricity</span>
+    <select data-marble-id="__ID__" data-marble-field="paid-by" data-marble-hold="yield" aria-label="Paid by"></select>
+    <span data-marble-id="__ID__" class="each" data-marble-hold="yield"><output data-marble-id="__ID__" data-marble-field="each"></output> each</span>
+    <input data-marble-id="__ID__" type="number" data-marble-field="amount" data-marble-hold="firm" aria-label="Amount in dollars">
+    <button data-marble-id="__ID__" data-marble-do="settle">Settle</button>
+  </li>
+  <li data-marble-id="__ID__" class="row" data-marble-part="bill { title: words, required; amount: money, currency USD, min 0; paid-by: ref person; split: number, 1 to 6, default 2; settled: yes/no; each: calc(amount / split); must: amount &lt;= 2500 'Check the amount. No bill here is over $2,500'; do settle: settled = yes when amount &gt; 0 and not settled }" data-amount="60" data-paid-by="maya" data-split="2" data-marble-fit="full compact line">
+    <span data-marble-id="__ID__" class="t" data-marble-field="title" data-marble-hold="firm">Internet</span>
+    <select data-marble-id="__ID__" data-marble-field="paid-by" data-marble-hold="yield" aria-label="Paid by"></select>
+    <span data-marble-id="__ID__" class="each" data-marble-hold="yield"><output data-marble-id="__ID__" data-marble-field="each"></output> each</span>
+    <input data-marble-id="__ID__" type="number" data-marble-field="amount" data-marble-hold="firm" aria-label="Amount in dollars">
+    <button data-marble-id="__ID__" data-marble-do="settle">Settle</button>
+  </li>
+  <li data-marble-id="__ID__" class="row" data-marble-part="bill { title: words, required; amount: money, currency USD, min 0; paid-by: ref person; split: number, 1 to 6, default 2; settled: yes/no; each: calc(amount / split); must: amount &lt;= 2500 'Check the amount. No bill here is over $2,500'; do settle: settled = yes when amount &gt; 0 and not settled }" data-amount="48" data-paid-by="sam" data-split="2" data-settled="" data-marble-fit="full compact line">
+    <span data-marble-id="__ID__" class="t" data-marble-field="title" data-marble-hold="firm">Water</span>
+    <select data-marble-id="__ID__" data-marble-field="paid-by" data-marble-hold="yield" aria-label="Paid by"></select>
+    <span data-marble-id="__ID__" class="each" data-marble-hold="yield"><output data-marble-id="__ID__" data-marble-field="each"></output> each</span>
+    <input data-marble-id="__ID__" type="number" data-marble-field="amount" data-marble-hold="firm" aria-label="Amount in dollars">
+    <button data-marble-id="__ID__" data-marble-do="settle">Settle</button>
+  </li>
+  <template data-marble-id="__ID__"><li class="row" data-marble-part="bill { title: words, required; amount: money, currency USD, min 0; paid-by: ref person; split: number, 1 to 6, default 2; settled: yes/no; each: calc(amount / split); must: amount &lt;= 2500 'Check the amount. No bill here is over $2,500'; do settle: settled = yes when amount &gt; 0 and not settled }" data-marble-fit="full compact line">
+    <span class="t" data-marble-field="title" data-marble-hold="firm"></span>
+    <select data-marble-field="paid-by" data-marble-hold="yield" aria-label="Paid by"></select>
+    <span class="each" data-marble-hold="yield"><output data-marble-field="each"></output> each</span>
+    <input type="number" data-marble-field="amount" data-marble-hold="firm" aria-label="Amount in dollars">
+    <button data-marble-do="settle">Settle</button>
+  </li></template></ul>
+  <button data-marble-id="__ID__" data-marble-do="add bills paid-by=maya">Add a bill</button>
+  <p data-marble-id="__ID__" class="hint">Change an amount, settle a bill, or type a zero too many on the rent.</p>
+</main>
+__SCRIPT__
+</body>
+</html>

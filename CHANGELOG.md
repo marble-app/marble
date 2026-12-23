@@ -1,0 +1,82 @@
+# Changes
+
+## 0.4.1
+
+Documentation only; the language, the host and the commands are those of 0.4.0.
+
+- The pictures show on npm. They ship in the package and the README names them there.
+- The pictures, the diagrams, `docs/tour.mrbl` and the starters are set in one clean
+  sans: the system's on Apple, Geist where there is none. The recipe starter is no longer
+  in a serif.
+- The source is public, at github.com/marble-app/marble.
+
+## 0.4.0
+
+An element now says everything about itself in its own tag: its values and their
+types, what must stay true, what can be done to it, how it is selected and what
+gives way. `docs/LANGUAGE.md` is the specification.
+
+New in the language
+
+- `data-marble-part="bill { title: words; amount: money, min 0; … }"` declares a
+  part in full. It takes the place of `data-marble-records`,
+  `data-marble-record` and the JSON schema.
+- `data-marble-field` covers what `data-marble-show`, `data-marble-bind` and
+  `data-marble-calc` did, by the element it is on. It takes a filter for lists and an
+  expression for outputs.
+- Acts (`do settle: settled = yes when amount > 0`) and rules (`must: … 'why not'`).
+- Selecting by dragging holds words, a value, an item, a list or a part.
+  `data-marble-select` changes what a drag means on an element. Along a line it holds
+  a stretch even when nothing is in it, such as a free hour on a calendar.
+- `data-marble-hold` and `data-marble-fit` say what gives way when there is less room.
+- A selected part can be dragged through the words of a page, which make room for it.
+- An answer may hold working parts (`marbleRecords.reply`, `marble parts reply`).
+
+New in the host
+
+- Every batch of edits has a number. Pages merge with what they had not seen, catch
+  up on what they missed, and a batch sent twice lands once.
+- One element has versions of its own, with who made each, and can be taken back
+  alone: `marble.versions`, `marble.versionAt`, `marble.rewind`, and ⌥Z in the page.
+- `/ops` takes `by`, `batch` and `base`. New routes: `GET /ops?since=`,
+  `GET /element`, `GET /source`.
+
+New commands
+
+- `marble new <name> --starter bills`: a working app to change. The others are
+  `groceries`, `day`, `jobs`, `recipe`, `savings` and `app`.
+- `marble parts check|read|do|declare|copy|paste|reply|runtime|versions|rewind`
+- `marble doctor` checks declared parts, and says when a page lacks their runtime.
+
+Fixed
+
+- A drag from the words of one item to the words of another holds both whole. It held
+  the first in part when a checkbox came before its words, and copied loose letters.
+- Two edits landing within 80 ms of each other: one page could miss the other's.
+- A value an agent set on an item made a second version of it when somebody had only
+  pressed a button inside that item.
+- Words typed just before leaving a page are filed. Going back to the first words
+  after a pause is filed too, and one undo takes back one stretch of typing in rich
+  words as it did in plain ones.
+- Enter in rich words and in code is a line break, and stays one in the file.
+- A number or a date half typed is left alone while something else on the page
+  changes. Radio buttons and lists that take several values work as controls.
+- A paste or an answer written to read as one thing when it is checked and as
+  another when the file is opened is taken apart or refused.
+- A shape removed from a drawing is drawn again when it comes back.
+- Edits made while an answer was on its way survive a correction from the host
+  and end up where the file has them.
+- A part that declares itself, put into a page that carries the 0.3 runtime, brings the
+  newer one. It landed and did nothing.
+- A value nobody has given yet does not break a rule about it: a new bill with no amount
+  is empty, not wrong.
+- A full disk or a restart in the middle of a save loses nothing that was answered.
+
+New in the documentation
+
+- A README to start from, with pictures. The long version is `docs/HOW-IT-WORKS.md`, and
+  `docs/tour.mrbl` is the same story as a page you can try.
+
+Pages written for 0.3 run as they did. A host written against 0.3 keeps working with
+the 0.4 page runtime. Reading `/events` directly has changed: edits come as
+`event: batch` with a number, and the `ops` and `changed` events are gone.

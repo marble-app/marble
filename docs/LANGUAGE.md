@@ -1,0 +1,410 @@
+# Marble 0.4: the language
+
+In Marble, everything an element is lives on that element. Its values and
+their types, the rules they must keep and the things that can be done to it are
+written in its own tag, in the HTML of the page. So are how it is selected and
+what gives way when it is squeezed. Because nothing about it is kept anywhere
+else, any element can be saved, undone, versioned, merged, copied, moved or
+resized by itself, on any page, and an app is only a larger element made of
+smaller ones.
+
+Version 0.4 is the first in which the element says all of this itself. In 0.3 a
+list's schema was a JSON script elsewhere in the page, selecting was the
+browser's text selection, only the whole file had versions, and layout was left
+to each app. Pages written for 0.3 still run ([LANGUAGE-1.md](LANGUAGE-1.md)).
+
+The first half of this document is the language, for a person or a model writing
+a page. The second half is what a runtime and a host must do to keep its
+promises.
+
+## What a page gets
+
+These hold for every page written in the language, without code in the page.
+
+| Promise | On an ordinary day |
+|---|---|
+| 1. State is managed for you | You tick milk on the shopping list and close the tab. Tomorrow it is still ticked. |
+| 2. The app is local first | There is no signal in the store and the list still works. What you ticked is sent when you are back online. |
+| 3. Everything is versioned | Someone changed the electricity bill. You can see what it said before, and who changed it. |
+| 4. People and agents can work together | You add eggs at home while your roommate ticks milk in the store. The list has both. |
+| 5. State and versions belong to each element | You put the rent back to what it was yesterday, and the other bills stay as they are. |
+| 6. Every element is responsive | On a phone the shopping list drops the aisle and the price, and keeps what to buy. |
+| 7. Text makes room for UI, live | You drag the ingredients next to the step you are cooking, and the words move out of the way. |
+| 8. UI can be copied and pasted | You copy three ingredients out of a recipe, and in your shopping list they are items you can tick. |
+| 9. Each UI decides what selecting means | You drag from 1 to 3 on a calendar and hold those two hours, not the words between them. |
+| 10. Answers in a chat are working UI | You ask how much to save each month, and the answer has numbers you can change. |
+
+This is what each one asks of the page, and what keeps it:
+
+| Promise | What the page writes | What keeps it | Checked by |
+|---|---|---|---|
+| 1. State | `data-marble-part`, `data-marble-field` | one change is one op on the element that holds the value | `language-browser` 1 |
+| 2. Local first | nothing | the file carries its data, its rules and its runtime; edits made with no host wait in the browser | `language-browser` 2 |
+| 3. Versions | nothing | the host keeps the document before each change, with who made it | `ledger` |
+| 4. Together | nothing | every batch of edits has a number and is merged with what its sender had not seen | `language-browser` 4, `ledger` |
+| 5. Each element | nothing | an element's versions are the moments its own part of the file changed; going back is an edit to that element alone | `language-browser` 5 |
+| 6. Responsive | `data-marble-hold`, `data-marble-fit` | the page measures each part where it sits and takes room from what matters least | `language-browser` 6 |
+| 7. Words make room | nothing | a part dragged through words has the lines beside it wrap at every frame, and the drop is an edit | `language-browser` 7 |
+| 8. Copy and paste | nothing | a copy is the element's own markup with what it leans on settled into it | `language-browser` 8 |
+| 9. Selecting | `data-marble-select`, or nothing | a drag holds words, a value, an item, a list or a part, by where its ends are | `language-browser` 9 |
+| 10. Answers | a part in the answer | the answer is checked and filed like any edit, and keeps what is done in it | `language-browser` 10 |
+
+The numbers in the last column are the names of the tests in
+`test/language-browser.test.js`, which drive a real browser against Marble's own
+host. `test/ledger.test.js` covers the host by itself and
+`test/language.test.js` the rules with no browser.
+
+## A part
+
+Two roommates keep their bills on one page. This is the rent:
+
+```html
+<li data-marble-part="bill {
+      title: words, required;
+      amount: money, currency USD, min 0;
+      split: number, 1 to 6, default 2;
+      settled: yes/no;
+      each: calc(amount / split);
+      must: amount <= 2500 'Check the amount. No bill here is over $2,500';
+      do settle: settled = yes when amount > 0
+    }" data-amount="1850" data-split="2">
+  <span data-marble-field="title">Rent</span>
+  <output data-marble-field="each"></output> each
+  <input type="number" data-marble-field="amount">
+  <button data-marble-do="settle">Settle</button>
+</li>
+```
+
+`data-marble-part` holds the element's kind and its declaration. A kind is a
+lowercase word. The declaration is a list of lines separated by semicolons, and
+each line is one of four things: a value with its type, a value worked out from
+others, something that must stay true, or an act.
+
+Every part carries its declaration in full, including each item of a list and
+the template new items are made from. This repeats text, and it is deliberate.
+An item that relied on its list to say what it is would stop working the moment
+it was dragged into a document. The checker reports items of one kind that
+disagree, and `marble parts declare <file> "bill { … }"` changes them all
+together.
+
+A part inside a list is an item of that list. A part anywhere else stands alone.
+Both are read and changed the same way, and parts nest to any depth. A part is
+also a wall: names are looked for inside it first and then in the parts around
+it, so two copies of one checklist on a page stay two checklists.
+
+### Types
+
+| Type | Kept in the file as |
+|---|---|
+| `words`, `rich`, `code` | the text of an element in the part that has that `data-marble-field`; `rich` may hold `b i a code` |
+| `number`, `money`, `percent`, `rating` | `data-amount="1234.5"`; 45% is `45` |
+| `date`, `time`, `datetime`, `month` | `2026-05-02`, `09:30`, `2026-05-02T09:30`, `2026-05` |
+| `yes/no` | the attribute present and empty for yes, absent for no |
+| `to-do \| doing \| 'In review'` | one option; a quoted one is kept as `in-review` |
+| `ref person`, `refs person` | the `data-marble-key` of the item pointed at |
+| `tags`, `dates` | values separated by spaces |
+| `person`, `email`, `url`, `string`, `color`, `place` | the words, `#3a6ea5`, `32.88,-117.23` |
+| `image`, `file` | the `src` or `href` of the element with that field |
+| `list of bill` | the element with that field, holding the items |
+| `calc(…)` | nothing: it is worked out each time it is drawn |
+
+Settings follow the type, separated by commas: `min 0`, `max 10`, `1 to 4`,
+`step 5`, `currency USD`, `default 1`, `required`, `locked` (only an act may
+change it), `only one` (at most one item in the list has it on), `look` (where a
+person is looking: it is kept, and undo passes over it), and a label in quotes. A choice
+starts at its first option unless it says otherwise.
+
+A value has one home and one written form. The file never holds `$1,850` or
+`May 2`; those are drawn. This is why two devices and three agents that make the
+same change write the same bytes.
+
+### Showing and changing values
+
+`data-marble-field` says which value an element carries, and the element's tag
+says how. A control shows the value and changes it. An element with a `words`
+field holds the words and takes typing. An element with a list field holds the
+items. Anything else, an `<output>` by habit, is drawn and may give an expression:
+`data-marble-field="count(bills where not settled)"`.
+
+One list may be shown in several places, each with a filter. A job search has a
+column for each stage, such as
+`data-marble-field="applications where stage = interviewing"`, and an application
+sits in the column whose filter holds for it. Changing its stage moves it, and
+dragging it to another column changes its stage. A place with no filter takes the items no other place
+is for. Where nothing an item could be given makes a filter hold (`hours > 5`),
+the drop is refused and the page says what the place is for.
+
+`data-marble-do` says what a button does: `add bills`, `add bills paid-by=maya`,
+`remove`, `set stage=2`, `toggle settled`, `cycle split 1 2`, `up`, `down`, `undo`,
+`redo`, or an act by name. A button whose act cannot be done now is dimmed and
+carries the reason in `data-marble-cannot`, and pressing it says that reason.
+
+A change that would break a `must` that held before is refused, and the person is
+told the words the rule gives. A value nobody has given yet neither keeps a rule
+nor breaks it: a bill with no amount is not over the limit, and the first amount
+given is held to it. A rule can also ask for a value. With
+`must: stage = applied or interview-on 'Set the interview date first'`, an
+application cannot be moved on until it has a date. Several changes made as one step are held to the rules together. A part that arrives already breaking a rule stays
+editable and is marked with `data-marble-broken`, because refusing every edit to
+it would leave no way to mend it.
+
+### Expressions
+
+Arithmetic, comparisons, `and`, `or`, `not`, `if(c, a, b)`, `round`, `min`, `max`,
+`days`, `has`, `contains`, `today`, `now` and `me`, and over a list `count`, `sum`,
+`avg`, `min` and `max`, each with an optional `where`. A name means the part's own
+value first and then a value of the parts around it, nearest first. Inside a
+list's `where` a name is the item's before it is anybody else's, and
+`parent.name` is the part that is asking. An option is compared by its word or, in
+quotes, by its label: `status = in-review` and `status = 'In review'` are the
+same. The checker reports a name that finds nothing.
+`paid-by.name` follows a reference.
+
+## Selection
+
+People select by dragging. What the drag holds depends on where its two ends are,
+and the page works that out from the parts:
+
+| The drag starts and ends in | It holds |
+|---|---|
+| the same words | those letters |
+| one value | the value |
+| one item | the item |
+| two items of a list | every item between them, and both of those |
+| two different lists | the part that holds both |
+
+⌥-click takes the element under the pointer and again the one around it. ⌥↑ and
+⌥↓ widen and narrow from the keyboard, and Esc lets go. A plain click still puts
+the caret in the words. Letters held inside one field can be typed over or
+deleted like any others. Delete removes whole items as one step, and copy takes
+what is held.
+
+Some elements mean something else by a drag, and say so with
+`data-marble-select`: `along x` and `along y` for a timeline or an axis, where the
+drag holds a span of it; `box` for a canvas, where it holds what it surrounds;
+`cells` for a grid; `whole` for a figure that makes no sense in pieces; and `none`
+for what is not content. A stretch may be empty, since a free hour is what most
+people drag a calendar for.
+
+A page can act on what is held. The `marble:select` event and
+`marbleRecords.selection()` give the level, a phrase for it ("2 bills"), the
+path from the page down to it, and each thing with its kind and its values. A
+drag along a line also gives its `span`, as two numbers from 0 to 1. An agent
+asked about "this" is handed the same description, so "move the report here" has
+a time in it.
+
+This is how a calendar that says `data-marble-select="along y"` offers to add an
+event to the half hours that were dragged over, on a day that runs from 9 to 5. Here `book` is a button in an element marked
+`data-marble-transient`, so pressing it does not let go of what is held:
+
+```js
+const clock = (h) => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'}`;
+document.addEventListener('marble:select', ({ detail }) => {
+  const free = detail?.span && !detail.things.length;
+  book.hidden = !free;
+  if (!free) return;
+  const from = 9 + Math.round(detail.span.from * 16) / 2;
+  const to = Math.max(from + 0.5, 9 + Math.round(detail.span.to * 16) / 2);
+  book.onclick = () => marbleRecords.do({ do: 'add', collection: 'events', values: { from: clock(from), to: clock(to) } });
+});
+```
+
+Pages with no declared part keep the browser's selection. On a touch screen the
+system's own selection stays, since the finger's drag already scrolls.
+
+## What gives way
+
+Breakpoints describe one window. A part can be dropped into any column of any
+page, so instead of widths it says how much it matters. On a laptop a shopping
+list has room for the aisle and the price of everything on it. In the store, on a
+phone, what counts is what to get and how much.
+
+`data-marble-hold` takes `yield` for what gives way first, `firm` for last, and
+`fixed` for never. An element that says nothing comes in between.
+`data-marble-fit="full compact line"` lists the forms a part or an item can take,
+widest first, and a form may be given a least width: `full 28rem compact line`.
+
+The page measures each place where things sit side by side or in a list. While
+something there does not fit, the thing that matters least takes its next form.
+"Does not fit" means its contents run past its edge, a value or button breaks
+onto a second line, words are squeezed into a sliver, or one piece lies over
+another. In `compact` form the pieces that yield are gone. On one `line`, only
+what holds firm is left. All the items of one list change together, and nothing
+is ever fuller than something that matters more than it does. The same rule
+applies inside each part, so an app fits by its parts fitting.
+
+The form a part is in is written on the page as `data-marble-form`, so a
+stylesheet can answer to it, and never in the file.
+`marbleRecords.fit.lens(true)` shades the page by what will go first, and
+`marbleRecords.fit.hold(el, 'firm')` changes it as an ordinary edit.
+
+## Moving, and words that make room
+
+A selected element can be dragged. An item moves within its list and between
+lists of its kind. Any other element moves through the page, and the words around
+it make room as it goes: it floats at the side it is nearest, at the height of
+the pointer, and each line beside it wraps to what is left. The ingredients of a recipe can follow
+the cook down the page this way, from one step to the next. The element under the
+pointer is the element itself, still working, not a picture of it.
+
+The drop is one edit, made of a move and the styles that hold the place
+(`float`, `margin-top`, `shape-outside`), so the browser keeps the wrap at every
+width with no script. Where too little room is left for words beside it, it takes
+a row of its own. Esc during the drag puts it back.
+
+## Copying
+
+A copy is the element's markup, so it can go through any clipboard. What it
+leaned on outside itself is settled first. A name found in a part around it
+becomes a value of its own, so a recipe's "1.5 lb of chicken" is still right away
+from the recipe that says it serves four. A total over a list left behind is written down as it
+read, and the page's styles that reached it are brought along, scoped to it. A
+copied item keeps its values and its acts. Its history stays with the original,
+and `data-marble-copied-from` says where it came from.
+
+A paste is one edit with fresh ids. It joins a list of its kind when the selection
+or the caret is in one, or when the page has only one. Anywhere else it lands as
+a part beside what is selected. When an agent pastes into a
+file that has no runtime, `marble parts paste` adds it. A copy from somewhere
+else is checked first: handlers, frames and scripts that would run by themselves
+are taken out, and a script that draws a part is held until the person allows
+it. The markup is written down, read again and checked until it stays the same,
+so what is checked is what the file will hold; markup that never settles is
+refused.
+
+## Answers
+
+An answer in a conversation may hold parts between its paragraphs. Asked whether
+a trip is affordable, an assistant can answer with the sum it did, and the person
+can put in what they really have saved. The host or
+the page turns it into elements with `marble parts reply <file or address>
+<parent-id>` or `marbleRecords.reply(text, { parent })`. Paragraphs become
+paragraphs, parts are checked as a paste is, and all of it is one edit by whoever
+answered. From then on it is part of the page. A person can change a number in
+it, drag it through the words, take back what they did to it, or copy it into a
+document.
+
+## State, undo and versions
+
+Every change is a batch of ops, each naming one element: `setAttr`, `setText`,
+`setInner`, `insert`, `move`, `remove`. The page works out each batch's inverse
+before it is applied, so undo is the inverse filed as another change. Ops come
+from the file and the gesture and nothing else (`plan` in `lib/records/core.js`),
+which is why a press on a phone, a script and an agent asking for the same thing
+write the same edit.
+
+The host keeps the document as it was before each batch, together with who made
+the batch. An element's versions are worked out from that: they are the moments
+its own slice of the document changed. So a field, an item, a list and an app all
+have versions, and nothing has to be declared for it.
+
+Taking an element back changes that element and nothing else. The host works out
+the fewest ops that make it what it was. A piece that has since moved out of it
+stays where it is now, a piece that moved in returns to where it was, and an
+element that was removed comes back in its place. The result is an ordinary edit,
+merged and undone like any other. In the page, ⌥Z with one thing selected takes
+it back a version and ⌥⇧Z brings it forward, and the page says when that version
+was made and by whom.
+
+| | |
+|---|---|
+| `marble.versions(el)` | `[{ sha, t, by, now, gone }]`, newest first |
+| `marble.versionAt(el, sha)` | the element's markup then |
+| `marble.rewind(el, sha)` | make it that again |
+| `marbleRecords.back()`, `marbleRecords.forward()` | what ⌥Z and ⌥⇧Z do to what is selected |
+| `marble parts versions <address> <id>`, `marble parts rewind <address> <id> <sha>` | the same for an agent |
+
+`by` is a list of everyone who made that version: `person`, `person:<name>`,
+`agent:<name>`, or `outside` for a file changed by a program that did not say. It
+is empty where the host has no record. The page's own `html`, `head` and `body` go
+back with the whole document rather than one at a time.
+
+## Many writers
+
+Each batch that lands gives the document its next number. A page is served with
+the number its bytes have. It sends that number with each batch, and hears every
+other batch with the number it made. A page that finds a gap in the numbers asks
+for what it missed. The host knows from a batch's number what its sender had not
+seen, and merges the two:
+
+| At the same time | The result |
+|---|---|
+| different values of one item | both |
+| the same value | the one that reached the host last |
+| words in different places of one paragraph | both, merged letter by letter |
+| the same words | both kept side by side in a `<marble-alt>`, for a person to choose; in a table's cell, where that cannot stand, the one that reached the host last |
+| items added to one list | both |
+| an item moved twice | the last move |
+| an item changed, and then removed by someone who had not seen the change | both kept, for a person to choose; where two cannot stand side by side, as with a table's row, the item is kept |
+| an item removed, and then changed by someone who had not seen it go | it stays removed, and the page tells the second person; its versions still hold it |
+
+An edit made with no connection waits in the browser and is sent when the host is
+back, with the number it was made at. A batch has an id of its own and lands once,
+however often it is sent. The answer to a batch says what became of it: `over`
+names the elements where its value took the place of one its sender had not seen,
+and `dropped` lists the edits that had nowhere to land, with a reason. The page
+raises `marble:dropped` for the second. A program that writes the file directly takes part too:
+the host compares the file with what it knew, gives the elements the rewrite kept
+their ids back, and tells the open pages what changed.
+
+## What a host provides
+
+The page needs very little, so it is useful to say what is lost with less.
+
+- **No host**, the file opened from disk with a name ending in `.html`:
+  everything works except saving, which lasts until the tab closes, and versions.
+- **A host that takes ops** (`window.marble` with `op`, `apply`, `record`, `id`):
+  saving and undo.
+- **A host that numbers batches**: work together and offline without losing
+  anything.
+- **A host that answers `GET /element`**: versions of each element.
+
+Marble's own host does all of these. The routes are:
+
+| | |
+|---|---|
+| `GET /a/<name>` | the page, with its number in `X-Marble-Version` and `<meta name="marble-version">` |
+| `GET /source?app=` | the file's own bytes, with the number |
+| `POST /ops?app=&client=&batch=&base=&by=` | ops → `{ v, ops, forks, over, dropped, fixes, … }`; `fixes` are the elements the sender must replace because the merge differed from what it shows |
+| `GET /ops?app=&since=` | the batches after a number, or `{ reset: true }` when the page has to read the document again |
+| `GET /events?app=&client=&since=` | each batch as it lands: `event: batch`, `id: <number>` |
+| `GET /element?app=&id=` | one element's versions; with `&sha=` its markup then; with `&plan` the ops that make it that again |
+
+A host may leave `by` to the page only where everyone who can reach it is
+trusted. One that serves more than its owner has to set `by` from who is signed
+in.
+
+## Limits
+
+- An element's versions reach as far back as the host's kept documents. Those are
+  every change for the last hour, up to 400 of them, one an hour for the last day, and one a day
+  before that.
+- Who changed something is only as true as what the writer said. Marble's own
+  host has one owner and takes a page or an agent at its word.
+- Words wrap around one side of an element, since that is what `float` can do. A
+  part in the middle of a column takes a row of its own.
+- Dragging to select is for a mouse or a pen. On a touch screen the page can be
+  read, edited and used, and what is selected there is the system's text.
+- A copy is a new element. There is no live view of an element that belongs to
+  another file.
+- A script that keeps its state off the elements gets none of this. The checker
+  warns about the usual ways of doing it.
+
+## Checking a page
+
+`marble parts check <file>` reports declarations that do not read,
+fields nothing declares, values in the wrong form, references to nothing, items
+of one kind that disagree and rules that do not hold. It needs no browser and
+should pass before a page is handed over. `marble doctor` checks the file itself.
+
+`marble skill` prints this language on one page for a model, which is
+`lib/records/PRIMER.md`. To see whether that page is enough, `node
+bench/language/write.mjs` has a model write six apps from it alone, then tries
+each in a browser. On 22 December 2026 claude-opus-5-6 wrote six pages that
+passed the checker as first written. They showed a fault in how the runtime
+selected rows made only of controls. With that fixed, all six kept a change
+across a reload, undid it, selected by dragging, took one element back to an
+earlier version, pasted a working copy, and fitted a phone's width. Written
+again the same day, after the examples on that page had changed, six new pages
+did all of it with nothing to fix. That is two runs of each brief by one model,
+so it shows the page can be enough, not how often it is.

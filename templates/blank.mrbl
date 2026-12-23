@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en" data-marble="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="marble:capabilities" content="storage; net=none">
+<title>__TITLE__</title>
+<style>
+  :root {
+    --ink: #1b1f23;
+    --muted: #5b6670;
+    --line: #dfe3e8;
+    --paper: #fbfaf8;
+    --accent: #2f6f5b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e6e9ec;
+      --muted: #9aa5b0;
+      --line: #2c3238;
+      --paper: #16191c;
+      --accent: #6fbfa2;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 4rem 1.5rem;
+    background: var(--paper);
+    color: var(--ink);
+    font: 16px/1.6 -apple-system, Geist, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 42rem; margin: 0 auto; }
+  h1 { font-size: 1.9rem; font-weight: 600; line-height: 1.2; margin: 0 0 .5rem; letter-spacing: -.02em; }
+  .lede { color: var(--muted); margin: 0 0 2.5rem; }
+  .list { display: flex; flex-direction: column; gap: .25rem; }
+  section {
+    padding: 1rem 1.1rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: color-mix(in srgb, var(--paper) 92%, var(--ink));
+  }
+  section h2 { font-size: .95rem; margin: 0 0 .3rem; letter-spacing: .01em; }
+  section p { margin: 0; color: var(--muted); font-size: .92rem; }
+  code {
+    font: 500 .85em ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--accent);
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-marble-id="__ID__" data-marble-editable>__TITLE__</h1>
+  <p data-marble-id="__ID__" class="lede" data-marble-editable>This page is the file. Change it here and you have changed the source.</p>
+
+  <div data-marble-id="__ID__" class="list" data-marble-sortable>
+    <section data-marble-id="__ID__" data-marble-removable>
+      <h2 data-marble-id="__ID__" data-marble-editable>Drag this by the handle on its left</h2>
+      <p data-marble-id="__ID__" data-marble-editable>The handle appears when you hover. Move this card, then look at the file on disk: one element moved, everything else byte-identical.</p>
+    </section>
+    <section data-marble-id="__ID__" data-marble-removable>
+      <h2 data-marble-id="__ID__" data-marble-editable>Click this heading and type</h2>
+      <p data-marble-id="__ID__" data-marble-editable>Every element with <code>data-marble-editable</code> is editable in place. There is no save button, because a change to the code is saved by definition.</p>
+    </section>
+    <section data-marble-id="__ID__" data-marble-removable>
+      <h2 data-marble-id="__ID__" data-marble-editable>Now edit the file in your editor</h2>
+      <p data-marble-id="__ID__" data-marble-editable>Or ask your coding agent to. This page reconciles by node id without reloading, so it keeps your scroll and your caret. That loop is the whole point.</p>
+    </section>
+  </div>
+</main>
+__SCRIPT__
+</body>
+</html>

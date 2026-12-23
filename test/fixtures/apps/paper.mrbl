@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en" data-marble="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="marble:capabilities" content="storage; net=none">
+<title>Paper Composer</title>
+<style>
+  :root {
+    --bg: #0e1013;
+    --panel: #14171c;
+    --line: #23272f;
+    --ink: #e6e9ee;
+    --dim: #8b94a3;
+    --accent: #6b8afd;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.6 ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+    display: grid;
+    grid-template-columns: 232px 1fr;
+    min-height: 100vh;
+  }
+  aside {
+    border-right: 1px solid var(--line);
+    padding: 2rem 1.25rem;
+    background: var(--panel);
+  }
+  aside h1 {
+    font-size: 12px;
+    letter-spacing: .14em;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin: 0 0 1.25rem;
+  }
+  aside a {
+    display: block;
+    padding: .35rem 0;
+    color: var(--dim);
+    text-decoration: none;
+    font-size: 13.5px;
+  }
+  aside a:hover { color: var(--ink); }
+  main { padding: 3rem 3.5rem 6rem; max-width: 760px; }
+  .title {
+    font-size: 27px;
+    font-weight: 600;
+    letter-spacing: -.01em;
+    margin: 0 0 .35rem;
+  }
+  .subtitle { color: var(--dim); margin: 0 0 2.75rem; font-size: 14.5px; }
+  .outline { display: flex; flex-direction: column; gap: 1.75rem; }
+  .outline > section {
+    border-left: 2px solid var(--line);
+    padding-left: 1.1rem;
+  }
+  .outline > section:hover { border-left-color: var(--accent); }
+  .outline h3 {
+    margin: 0 0 .3rem;
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -.005em;
+  }
+  .outline p { margin: 0; color: var(--dim); font-size: 14px; }
+  footer {
+    margin-top: 4rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 12.5px;
+  }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .92em; }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Composer</h1>
+  <a href="#outline">Outline</a>
+  <a href="#outline">Figures</a>
+  <a href="#outline">Design space</a>
+  <a href="#outline">Next time</a>
+</aside>
+<main>
+  <h2 data-marble-id="30a8zycv" class="title" data-marble-editable>A walk in the park</h2>
+  <p data-marble-id="voksfcoz" class="subtitle" data-marble-editable>This is editable!! and it changes in the code.
+</p>
+
+  <div data-marble-id="gwjnd21v" class="outline" id="outline" data-marble-sortable>
+    <section data-marble-id="nmyavve4">
+      <h3 data-marble-id="bzq1z5qm" data-marble-editable>Title</h3>
+      <p data-marble-id="t4h1m57b" data-marble-editable>A short piece in seven parts, here to be edited and moved about by the tests.</p>
+    </section>
+    <section data-marble-id="c6tobhd8">
+      <h3 data-marble-id="rfriurdl" data-marble-editable>Related Work</h3>
+      <p data-marble-id="jzcjd3re" data-marble-editable>Other walks: along the river, around the lake, and up to the old mill.</p>
+    </section>
+    <section data-marble-id="3usrjfr0">
+      <h3 data-marble-id="cuknbpfn" data-marble-editable>Motivation</h3>
+      <p data-marble-id="h8aop54i" data-marble-editable>The weather was good, and there was an hour before lunch.</p>
+    </section>
+    <section data-marble-id="wsik0ia2">
+      <h3 data-marble-id="otpnzw83" data-marble-editable>Design Space</h3>
+      <p data-marble-id="x30deohe" data-marble-editable>Which gate to start from, how long to stay, and whether to bring the dog.</p>
+    </section>
+    <section data-marble-id="x6k4ilnx">
+      <h3 data-marble-id="778703a3" data-marble-editable>Discussion</h3>
+      <p data-marble-id="ae9b88pm" data-marble-editable>The bench by the pond was taken, so we kept going.</p>
+    </section>
+    <section data-marble-id="ybanhkqm">
+      <h3 data-marble-id="ew3satsr" data-marble-editable>System</h3>
+      <p data-marble-id="617483ft" data-marble-editable>Left at every fork, until the paths meet again.</p>
+    </section>
+    <section data-marble-id="11u7e6rl">
+      <h3 data-marble-id="6xv7ah6u" data-marble-editable>Next Time</h3>
+      <p data-marble-id="d81mh4oq" data-marble-editable>Next time, try the hill first.</p>
+    </section>
+</div>
+
+  <footer>
+    Every edit here is spliced into <code>paper.mrbl</code> as a minimal change.
+    Run <code>git diff</code> after moving a section.
+  </footer>
+</main>
+<script>
+// The affordances this document offers, copied from lib/affordances.js and
+// carried here because the host has no business deciding what a drag means.
+// They run only when a carrier is present: with none, this is a page you can
+// read and interact with, but not change.
+
+// ==== part: shared ====
+(() => {
+  const begin = (marble) => {
+    const TRANSIENT = 'data-marble-transient';
+    const ID = 'data-marble-id';
+
+    const isTransient = (el) => el.hasAttribute(TRANSIENT);
+    const persistentChildren = (el) => [...el.children].filter((c) => !isTransient(c));
+
+    function nextPersistentSibling(el) {
+      let sibling = el.nextElementSibling;
+      while (sibling && isTransient(sibling)) sibling = sibling.nextElementSibling;
+      return sibling;
+    }
+
+    // An element can hold several roles at once — a beat is both editable and a
+    // sortable item — so wiring is tracked per role, not per element.
+    const roles = new WeakMap();
+    function claim(el, role) {
+      const held = roles.get(el) ?? new Set();
+      if (held.has(role)) return false;
+      held.add(role);
+      roles.set(el, held);
+      return true;
+    }
+
+    const within = (root, selector) => [
+      ...(root.matches?.(selector) ? [root] : []),
+      ...root.querySelectorAll(selector),
+    ];
+
+    // Each part contributes its own styling, its own wiring pass, and the
+    // selector for what it makes touchable — so removing a part removes all
+    // three and nothing dangles.
+    const css = [];
+    const wirers = [];
+    const addressable = [];
+
+    // A subtree that isn't in the document yet can't be addressed by path, so
+    // it carries its ids with it — they are serialized into the insert op.
+    function assignIdsIn(root) {
+      for (const el of [root, ...root.querySelectorAll('*')]) {
+        if (isTransient(el) || marble.id(el)) continue;
+        if (el === root || el.matches(ADDRESSABLE)) el.setAttribute(ID, marble.newId());
+      }
+    }
+
+    // ==== part: grip ====
+
+    css.push(`
+      .marble-item { position: relative; }
+      .marble-item.marble-dragging { opacity: .4; }
+      .marble-grip {
+        position: absolute; left: -1.5rem; top: .1rem;
+        display: flex; flex-direction: column; gap: 2px;
+        opacity: 0; transition: opacity .12s ease;
+      }
+      .marble-item:hover > .marble-grip, .marble-grip:focus-within { opacity: 1; }
+      .marble-btn {
+        width: 1.1rem; height: 1.1rem; padding: 0; border: 0; border-radius: 3px;
+        background: none; color: currentColor; opacity: .35;
+        font: 500 11px/1.1rem ui-monospace, SFMono-Regular, Menlo, monospace;
+        text-align: center; cursor: pointer;
+      }
+      .marble-btn:hover { opacity: 1; background: rgba(127, 127, 127, .14); }
+    `);
+
+    function grip(item) {
+      let grip = item.querySelector(':scope > .marble-grip');
+      if (!grip) {
+        grip = document.createElement('div');
+        grip.className = 'marble-grip';
+        grip.setAttribute(TRANSIENT, '');
+        // The item may itself be editable, so the chrome has to be an atomic
+        // island the caret can't wander into.
+        grip.setAttribute('contenteditable', 'false');
+        item.prepend(grip);
+        item.classList.add('marble-item');
+      }
+      return grip;
+    }
+
+    // ==== part: editable ====
+
+    // These live in the page and never in the file, which the carrier has no
+    // way to know until it is told.
+    marble.pageOnly('contenteditable', 'spellcheck');
+    addressable.push('[data-marble-editable]');
+    wirers.push(wireEditable);
+
+    function wireEditable(root) {
+      for (const el of within(root, '[data-marble-editable]')) {
+        if (!claim(el, 'editable')) continue;
+
+        // plaintext-only keeps the browser from injecting <div> and <br> soup
+        // on Enter, so textContent stays the whole truth and setText is safe.
+        el.setAttribute('contenteditable', 'plaintext-only');
+        if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true');
+        el.spellcheck = false;
+
+        // One undo step per edit session: prior text is captured on focus, and
+        // keystrokes coalesce against that same entry until blur.
+        let prior = null;
+        el.addEventListener('focus', () => {
+          prior = marble.text(el);
+        });
+        el.addEventListener('input', () => {
+          const id = marble.id(el);
+          const text = marble.text(el);
+          const op = { type: 'setText', id, text };
+          if (prior !== null && text !== prior) {
+            marble.record(
+              { redo: [op], undo: [{ type: 'setText', id, text: prior }] },
+              { coalesce: true },
+            );
+          }
+          marble.op(op);
+        });
+        el.addEventListener('blur', () => {
+          prior = null;
+          marble.flush();
+        });
+
+        // Most editable nodes here are a heading or a single line, where Enter
+        // means "done" and a newline buried in the text is a mistake you can't
+        // see. Shift-Enter still breaks the line where a break is wanted.
+        el.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) {
+            event.preventDefault();
+            el.blur();
+          }
+        });
+      }
+    }
+
+    // ==== part: sortable ====
+
+    css.push(`
+      .marble-handle { cursor: grab; }
+      .marble-handle:active { cursor: grabbing; }
+    `);
+    marble.pageOnly('draggable');
+    addressable.push('[data-marble-sortable]', '[data-marble-sortable] > *');
+    wirers.push(wireSortable);
+
+    let dragging = null;
+    let origin = null;
+
+    // Items move freely between containers declaring the same group.
+    const group = (el) => el?.getAttribute('data-marble-sortable') ?? null;
+
+    function wireSortableItem(item) {
+      if (!claim(item, 'sortable-item')) return;
+
+      const handle = document.createElement('button');
+      handle.className = 'marble-btn marble-handle';
+      handle.setAttribute(TRANSIENT, '');
+      handle.setAttribute('draggable', 'true');
+      handle.setAttribute('aria-label', 'Reorder');
+      handle.title = 'Drag to reorder';
+      handle.textContent = '⠿';
+
+      handle.addEventListener('dragstart', (event) => {
+        dragging = item;
+        origin = { parent: item.parentElement, before: nextPersistentSibling(item) };
+        item.classList.add('marble-dragging');
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', marble.id(item));
+        event.dataTransfer.setDragImage(item, 12, 12);
+      });
+
+      handle.addEventListener('dragend', () => {
+        if (!dragging) return;
+        dragging.classList.remove('marble-dragging');
+        commitMove();
+        dragging = null;
+        origin = null;
+      });
+
+      grip(item).prepend(handle);
+    }
+
+    function wireSortable(root) {
+      for (const container of within(root, '[data-marble-sortable]')) {
+        for (const item of persistentChildren(container)) wireSortableItem(item);
+        if (!claim(container, 'sortable')) continue;
+
+        // Reorder live during the drag, then report the final resting place.
+        // Moving the element *is* the code change, not a trigger for one.
+        container.addEventListener('dragover', (event) => {
+          // Sortables nest — beats inside sections — so a container only
+          // accepts items from a sortable of the same group, innermost first.
+          if (!dragging || group(container) !== group(origin.parent)) return;
+          event.stopPropagation();
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+
+          const target = persistentChildren(container)
+            .filter((child) => child !== dragging)
+            .find((child) => {
+              const rect = child.getBoundingClientRect();
+              return event.clientY < rect.top + rect.height / 2;
+            });
+
+          const settled =
+            dragging.parentElement === container &&
+            (target ?? null) === nextPersistentSibling(dragging);
+          if (!settled) container.insertBefore(dragging, target ?? null);
+        });
+
+        container.addEventListener('drop', (event) => event.preventDefault());
+      }
+    }
+
+    function commitMove() {
+      const parent = dragging.parentElement;
+      const before = nextPersistentSibling(dragging);
+      if (parent === origin.parent && before === origin.before) return;
+
+      const op = {
+        type: 'move',
+        id: marble.id(dragging),
+        parentId: marble.id(parent),
+        beforeId: marble.id(before),
+      };
+      const inverse = {
+        type: 'move',
+        id: marble.id(dragging),
+        parentId: marble.id(origin.parent),
+        beforeId: marble.id(origin.before),
+      };
+      marble.record({ redo: [op], undo: [inverse] });
+      marble.op(op, { immediate: true });
+    }
+
+
+    // ==== part: history ====
+
+    // Undo/redo is a carrier capability; binding the keys is the app's call,
+    // same as drawing a save indicator. Native inputs keep the browser's own
+    // undo — marble editables preventDefault so the stacks do not fight.
+    addEventListener('keydown', (event) => {
+      const mod = event.metaKey || event.ctrlKey;
+      if (!mod || event.altKey) return;
+      const key = event.key.toLowerCase();
+      const isUndo = key === 'z' && !event.shiftKey;
+      const isRedo = (key === 'z' && event.shiftKey) || key === 'y';
+      if (!isUndo && !isRedo) return;
+
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement &&
+          target.isContentEditable &&
+          !target.hasAttribute('data-marble-editable') &&
+          !target.closest('[data-marble-editable]'))
+      ) {
+        return;
+      }
+
+      // A staged proposal is not history yet — Mod+Z discards it instead.
+      if (isUndo && typeof marble.discardStaged === 'function' && marble.discardStaged()) {
+        event.preventDefault();
+        return;
+      }
+
+      if (isUndo && marble.canUndo) {
+        event.preventDefault();
+        marble.undo();
+      } else if (isRedo && marble.canRedo) {
+        event.preventDefault();
+        marble.redo();
+      }
+    });
+
+    // ==== part: status ====
+
+    // The carrier reports whether a change reached the file; drawing that is
+    // the app's call, and an app that wants no save indicator deletes this.
+
+    css.push(`
+      .marble-status {
+        position: fixed; right: 1rem; bottom: 1rem; z-index: 9999;
+        padding: .3rem .6rem; border-radius: 999px;
+        font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+        letter-spacing: .04em; pointer-events: none;
+        opacity: 0; transition: opacity .25s ease;
+        background: rgba(20, 22, 26, .92); color: #b7c0cc; border: 1px solid rgba(255,255,255,.12);
+      }
+      .marble-status[data-state="saving"] { opacity: 1; }
+      .marble-status[data-state="saved"]  { opacity: .55; }
+      .marble-status[data-state="error"]  { opacity: 1; background: #46201f; color: #ff9b9b; }
+    `);
+
+    const status = document.createElement('div');
+    status.className = 'marble-status';
+    status.setAttribute(TRANSIENT, '');
+    document.body.append(status);
+
+    let statusTimer = null;
+    document.addEventListener('marble:status', ({ detail }) => {
+      status.dataset.state = detail.state;
+      status.textContent =
+        detail.state === 'saving'
+          ? 'saving…'
+          : detail.state === 'saved'
+            ? 'saved'
+            : `error — ${detail.message}`;
+      clearTimeout(statusTimer);
+      if (detail.state === 'saved') {
+        statusTimer = setTimeout(() => (status.dataset.state = 'idle'), 1200);
+      }
+    });
+
+    // ==== part: tail ====
+
+    const style = document.createElement('style');
+    style.setAttribute(TRANSIENT, '');
+    style.textContent = css.join('\n');
+    document.head.append(style);
+
+    // Anything a hand can act on has to be addressable in the file first.
+    const ADDRESSABLE = addressable.join(', ');
+    marble.address(document.querySelectorAll(ADDRESSABLE));
+
+    // Runs now over the document as it stands, and again over anything that
+    // arrives later — an insert, an accepted proposal, an edit made to the file
+    // in another window.
+    marble.register((root) => {
+      for (const wirer of wirers) wirer(root);
+    });
+  };
+
+  // The carrier is injected after the document has been parsed, so this waits
+  // rather than the other way round. No carrier, no affordances: the document
+  // is still a page you can read, it just isn't one you can change.
+  if (window.marble) begin(window.marble);
+  else addEventListener('marble:ready', (event) => begin(event.detail), { once: true });
+})();
+</script>
+</body>
+</html>

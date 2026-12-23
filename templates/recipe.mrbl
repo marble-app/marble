@@ -1,0 +1,56 @@
+<!doctype html>
+<html data-marble-id="__ID__" lang="en" data-marble="1">
+<head data-marble-id="__ID__">
+<meta data-marble-id="__ID__" charset="utf-8">
+<meta data-marble-id="__ID__" name="viewport" content="width=device-width, initial-scale=1">
+<meta data-marble-id="__ID__" name="marble:capabilities" content="storage; net=none">
+<title data-marble-id="__ID__">__TITLE__</title>
+<style data-marble-id="__ID__">
+  :root {
+    --ink: #1b1f23;
+    --muted: #5b6670;
+    --line: #dfe3e8;
+    --paper: #fbfaf8;
+    --accent: #2f6f5b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ink: #e6e9ec;
+      --muted: #9aa5b0;
+      --line: #2c3238;
+      --paper: #16191c;
+      --accent: #6fbfa2;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 3rem 1.25rem; background: var(--paper); color: var(--ink); font: 16px/1.5 -apple-system, Geist, system-ui, "Segoe UI", Roboto, "Helvetica Neue", sans-serif; -webkit-font-smoothing: antialiased; }
+  main { max-width: 40rem; margin: 0 auto; }
+  h1 { font-size: 1.7rem; font-weight: 600; line-height: 1.2; margin: 0; letter-spacing: -.02em; }
+  ul, ol { list-style: none; margin: 0; padding: 0; }
+  button, input, select { font: inherit; color: inherit; }
+  button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: .3rem .7rem; cursor: pointer; }
+  button:hover { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+  [data-marble-cannot] { color: var(--muted); cursor: default; }
+  input:not([type=range]):not([type=checkbox]), select { background: none; border: 1px solid var(--line); border-radius: 8px; padding: .25rem .5rem; }
+  input[type=number] { width: 6rem; } input[type=checkbox] { width: 1.1rem; height: 1.1rem; margin: 0; } input { accent-color: var(--accent); }
+  output { font-variant-numeric: tabular-nums; }
+  .head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: .3rem 1.2rem; margin-bottom: 1.2rem; }
+  .head p, .hint { margin: 0; color: var(--muted); } .hint { margin-top: 2rem; font-size: .92rem; }
+  @media (pointer: coarse) { button, input, select { min-height: 44px; font-size: 16px; } }
+  .page { display: flow-root; font-size: 1.02rem; line-height: 1.65; } .page p { margin: 0 0 1rem; } .recipe { font-size: 15px; line-height: 1.5; border: 1px solid var(--line); border-radius: 12px; padding: .8rem .9rem; background: var(--paper); }
+  .recipe .head { flex-wrap: nowrap; align-items: center; margin-bottom: .5rem; } .recipe h2 { font-size: 1rem; margin: 0; } .recipe label { display: flex; align-items: center; gap: .4rem; } .recipe input[type=number] { width: 3.2rem; }
+  .recipe li { display: grid; grid-template-columns: 4rem 1fr; gap: .5rem; padding: .12rem 0; } .need { color: var(--muted); } h1 { margin-bottom: 1rem; }
+</style>
+</head>
+<body data-marble-id="__ID__">
+<main data-marble-id="__ID__" data-marble-part="page { first: rich; second: rich; third: rich }">
+  <h1 data-marble-id="__ID__">__TITLE__</h1>
+  <div data-marble-id="__ID__" class="page"><div data-marble-id="__ID__" class="part recipe" data-marble-part="recipe { serves: number, 1 to 12, default 4; ingredients: list of ingredient }" data-serves="4" style="float: right; width: 248px; margin: 0px 0px 8px 16px;"><div data-marble-id="__ID__" class="head"><h2 data-marble-id="__ID__">Ingredients</h2><label data-marble-id="__ID__">Serves <input data-marble-id="__ID__" type="number" data-marble-field="serves"></label></div><ul data-marble-id="__ID__" data-marble-field="ingredients"><li data-marble-id="__ID__" class="" data-marble-part="ingredient { name: words, required; each: number; unit: string; need: calc(each * serves) }" data-each="0.375" data-unit="lb"><span data-marble-id="__ID__" class="need"><output data-marble-id="__ID__" data-marble-field="need"></output> <output data-marble-id="__ID__" data-marble-field="unit"></output></span> <span data-marble-id="__ID__" data-marble-field="name">chicken thighs</span></li><li data-marble-id="__ID__" class="" data-marble-part="ingredient { name: words, required; each: number; unit: string; need: calc(each * serves) }" data-each="3"><span data-marble-id="__ID__" class="need"><output data-marble-id="__ID__" data-marble-field="need"></output> <output data-marble-id="__ID__" data-marble-field="unit"></output></span> <span data-marble-id="__ID__" data-marble-field="name">corn tortillas</span></li><li data-marble-id="__ID__" class="" data-marble-part="ingredient { name: words, required; each: number; unit: string; need: calc(each * serves) }" data-each="0.25"><span data-marble-id="__ID__" class="need"><output data-marble-id="__ID__" data-marble-field="need"></output> <output data-marble-id="__ID__" data-marble-field="unit"></output></span> <span data-marble-id="__ID__" data-marble-field="name">onion</span></li><li data-marble-id="__ID__" class="" data-marble-part="ingredient { name: words, required; each: number; unit: string; need: calc(each * serves) }" data-each="0.5"><span data-marble-id="__ID__" class="need"><output data-marble-id="__ID__" data-marble-field="need"></output> <output data-marble-id="__ID__" data-marble-field="unit"></output></span> <span data-marble-id="__ID__" data-marble-field="name">limes</span></li><template data-marble-id="__ID__"><li class="" data-marble-part="ingredient { name: words, required; each: number; unit: string; need: calc(each * serves) }"><span class="need"><output data-marble-field="need"></output> <output data-marble-field="unit"></output></span> <span data-marble-field="name"></span></li></template></ul></div>
+    <p data-marble-id="__ID__" data-marble-field="first">Pat the chicken dry and season it with salt, cumin and chili powder. Cook it in a hot pan with a little oil, about six minutes a side, until it reads 165°F in the middle. Let it rest for five minutes, then slice it thin.</p>
+    <p data-marble-id="__ID__" data-marble-field="second">While the chicken rests, chop the onion and cut the limes into wedges. Warm the tortillas in the same pan, half a minute a side, and keep them wrapped in a towel so they stay soft.</p>
+    <p data-marble-id="__ID__" data-marble-field="third">Fill each tortilla with chicken and a little onion. Put the limes on the table, so that everyone can squeeze their own.</p></div>
+  <p data-marble-id="__ID__" class="hint">Change Serves. Then ⌥-click the word Ingredients twice and drag the card down the page.</p>
+</main>
+__SCRIPT__
+</body>
+</html>

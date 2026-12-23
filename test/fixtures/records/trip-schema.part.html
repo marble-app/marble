@@ -1,0 +1,14 @@
+<script type="application/json" data-marble-schema="tasks" data-marble-id="s1">
+{"fields": {
+  "title": "text",
+  "status": {"type": "choice", "options": [{"value": "todo", "label": "To do"}, {"value": "doing", "label": "Doing"}, {"value": "done", "label": "Done"}]},
+  "due": "date",
+  "cost": {"type": "money", "min": 0}
+ },
+ "rules": [{"test": "sum(#tasks.cost) <= 1000", "says": "That would take the trip over its $1,000 budget", "refuse": true, "for": "all"}],
+ "unique": ["title"],
+ "log": "history"}
+</script>
+<script type="application/json" data-marble-schema="history" data-marble-id="s2">
+{"fields": {"what": "text", "at": "datetime", "who": "person", "record": {"type": "ref", "of": "tasks"}}}
+</script>

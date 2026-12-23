@@ -1,0 +1,16 @@
+node_modules/
+.DS_Store
+.marble/
+*.log
+
+# `npm pack` leaves the tarball in the working directory, and the working
+# directory is what npm packs from.
+*.tgz
+
+.env*
+
+# The plugin is distributed by cloning this repo.
+.claude/
+
+.scratch/
+node_modules

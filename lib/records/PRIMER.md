@@ -1,0 +1,197 @@
+# Writing a Marble app
+
+A Marble app is one HTML file, and the file is the app's state. Each element that
+means something to a person says what it is in one attribute, `data-marble-part`:
+its kind, the values it holds, what must stay true of it, and what can be done to
+it. From that the page saves, undoes, checks, syncs, selects, copies, moves and
+fits every element without any code of yours. The look is entirely up to you.
+
+## A whole app
+
+```html
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>December bills</title>
+  <style>
+    ul { list-style: none; padding: 0; }
+    .bill { display: flex; gap: 12px; align-items: baseline; padding: 8px; border-bottom: 1px solid #ddd; }
+    .bill .title { flex: 1; }
+    .bill[data-settled] .title { opacity: .5; }
+  </style>
+</head>
+<body>
+<main data-marble-part="home {
+        name: words;
+        budget: money, currency USD, default 2200;
+        people: list of person;
+        bills: list of bill;
+        spent: calc(sum(bills.amount));
+        left: calc(budget - spent);
+        must: spent <= budget 'That is more than you set aside this month'
+      }" data-budget="2200">
+  <h1 data-marble-field="name">December bills</h1>
+  <p>Spent <output data-marble-field="spent"></output>,
+     <output data-marble-field="left"></output> left of
+     <input type="number" data-marble-field="budget" aria-label="Budget"></p>
+
+  <ul data-marble-field="people">
+    <li data-marble-part="person { name: words, required; paid: calc(sum(bills.amount where paid-by = parent.key)) }" data-marble-key="maya">
+      <b data-marble-field="name">Maya</b> paid <output data-marble-field="paid"></output></li>
+    <template><li data-marble-part="person { name: words, required; paid: calc(sum(bills.amount where paid-by = parent.key)) }">
+      <b data-marble-field="name"></b> paid <output data-marble-field="paid"></output></li></template>
+  </ul>
+
+  <ul data-marble-field="bills">
+    <li class="bill" data-marble-part="bill { title: words, required; amount: money, currency USD, min 0; paid-by: ref person; kind: rent | utilities | food; settled: yes/no; do settle: settled = yes when amount > 0 }"
+        data-amount="1850" data-paid-by="maya" data-kind="rent" data-marble-fit="full compact line">
+      <span class="title" data-marble-field="title" data-marble-hold="firm">Rent</span>
+      <select data-marble-field="kind" data-marble-hold="yield"></select>
+      <input type="number" data-marble-field="amount">
+      <button data-marble-do="settle">Settle</button>
+      <button data-marble-do="remove" data-marble-hold="yield">Remove</button>
+    </li>
+    <template><li class="bill" data-marble-part="bill { title: words, required; amount: money, currency USD, min 0; paid-by: ref person; kind: rent | utilities | food; settled: yes/no; do settle: settled = yes when amount > 0 }" data-marble-fit="full compact line">
+      <span class="title" data-marble-field="title" data-marble-hold="firm"></span>
+      <select data-marble-field="kind" data-marble-hold="yield"></select>
+      <input type="number" data-marble-field="amount">
+      <button data-marble-do="settle">Settle</button>
+      <button data-marble-do="remove" data-marble-hold="yield">Remove</button>
+    </li></template>
+  </ul>
+  <button data-marble-do="add bills">Add a bill</button>
+</main>
+</body>
+</html>
+```
+
+Write no script for any of this. `marble parts runtime <file>` puts the page's
+runtime in the file, where nobody has done it for you.
+
+## Saying what an element is
+
+`data-marble-part="kind { line; line; … }"`. A kind is a lowercase word. Every
+part carries its declaration in full, every item of a list and the template
+included, word for word the same. That is what lets any one of them be copied
+into another app and still work.
+
+A line is one of these:
+
+| Line | Says |
+|---|---|
+| `title: words` | a value and its type |
+| `left: calc(budget - spent)` | a value worked out from others, never saved |
+| `must: spent <= budget 'That is more than you set aside this month'` | what must stay true, and what a person is told when a change is refused |
+| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done |
+
+Types: `words`, `rich` (words that may hold `b i a code`), `code`, `number`,
+`money`, `percent`, `rating`, `date`, `time`, `datetime`, `month`, `dates`,
+`yes/no`, `tags`, `person`, `email`, `url`, `color`, `place`, `string`, `image`,
+`file`, a choice written as its options (`to-do | doing | done`, quoted when an
+option has a space: `'In review'`), `ref person` or `refs person` (points at
+items of that kind), and `list of bill`.
+
+Settings follow a comma: `min 0`, `max 10`, `1 to 4`, `step 5`, `currency USD`,
+`default 1` (also `default today`, `default me`), `required`, `locked` (only an
+act may change it), `only one` (at most one item has this yes/no on), and a label
+in quotes. A choice starts at its first option.
+
+## Where a value is kept
+
+- `words`, `rich` and `code` are the text of an element with that
+  `data-marble-field`, inside the part.
+- Everything else is one attribute on the part element: `amount` is
+  `data-amount="120"`. Write it plainly: `120.5`, `2026-05-02`, `09:30`,
+  `45` for 45%. Never write `$120` or `May 2` in the file.
+- `yes/no` is `data-settled=""` for yes and no attribute for no.
+- A choice is the option as written; `'In review'` is kept as `in-review`.
+- A `ref` holds the other item's `data-marble-key`. Give items that are pointed
+  at a key.
+
+## Showing and changing a value
+
+`data-marble-field="amount"` does what suits the element it is on:
+
+- an `input`, `select` or `textarea` shows the value and changes it. A `select`
+  left empty fills itself with the options, or with the items a `ref` can point
+  at. Use `type="checkbox"` for yes/no, and `type="range"`, `date`, `number`.
+- a heading, `span`, `p` or `b` with a `words` field holds the words, and
+  people type into it.
+- a `ul`, `div`, `tbody` or `g` with a `list of` field holds the items. Give it a
+  `<template>` with one empty item. A list shown in several places filters:
+  `data-marble-field="tasks where status = doing"`; an item moves between them
+  as its value changes, and dragging it between them sets the value.
+- an `output` (or any other element) is drawn: `$120`, `May 2`, a ref's name. It
+  may be an expression: `data-marble-field="count(tasks where not done)"`. Leave
+  its content empty in the file.
+
+`data-marble-do` on a button: `add bills`, `add bills kind=food`, `remove`,
+`set stage=2`, `toggle settled`, `cycle split 1 2`, `up`, `down`, `undo`, `redo`,
+or an act by its name (`settle`).
+
+Expressions: `+ - * /`, `=`, `!=`, `<`, `<=`, `and`, `or`, `not`, `if(c, a, b)`,
+`round(x, 1)`, `min(a, b)`, `max(a, b)`, `days(due)`, `today`, `has(tags, "x")`,
+`contains(title, "x")`, `count(bills)`, `sum(bills.amount where settled)`,
+`avg`, `min`, `max` of a list. A name is looked for on the part, then on the
+parts around it. Inside a list's `where`, a name is the item's own and
+`parent.name` is the asking part's. `paid-by.name` reads through a ref.
+
+## Selecting
+
+People select by dragging, and what they get is things: words within one line,
+then the item, several items, the list, the part. This needs nothing from you
+where parts are declared. Say so when an element means something else:
+
+- `data-marble-select="along x"` or `"along y"` on a timeline or an axis;
+- `"box"` on a canvas or a scatter of items, `"cells"` on a grid;
+- `"whole"` on what makes no sense in pieces (a chart, a figure);
+- `"none"` on what is not content.
+
+A page can answer to it: `document.addEventListener('marble:select', (e) => …)`,
+where `e.detail` has `what` ("2 bills"), `path` and `things` with their values,
+or is null. A drag along a line also has a `span` (`from` and `to`, 0 to 1), with no
+`things` when that stretch is empty, so a calendar can offer to book a free hour.
+
+## What gives way
+
+A part may be put anywhere at any width, so say what matters instead of
+breakpoints. `data-marble-hold="yield"` gives way first, `"firm"` last, `"fixed"`
+never. `data-marble-fit="full compact line"` lists the forms a part or an item can
+take. In compact form the pieces that yield are gone; on one line only what holds
+firm stays. Style a form with `[data-marble-form="compact"]`. Never write
+`data-marble-form` in the file.
+
+## Answers that are parts
+
+In a conversation, put a part in the answer as HTML, between paragraphs, when the
+person could use it, not only read it: a figure they can change, a choice they
+can make, a small table they can fill. Declare it like any part, make it small,
+and give it the values you mean. It is live where the answer lands, keeps what is
+done to it, and can be dragged into the words or copied into a document.
+
+```html
+<aside data-marble-part="split { people: number, 1 to 8; total: money, currency USD; each: calc(total / people) }" data-people="2" data-total="120">
+  Between <input type="number" data-marble-field="people"> people, each pays <output data-marble-field="each"></output>.
+</aside>
+```
+
+## When you need a script
+
+For a drawing or gesture the language has no word for, change values only with
+`marbleRecords.do({ do: 'set', record: el, field: 'x', value: 120 })` (also `add`
+with `collection` and `values`, `remove`, `move` with `before`), read them with
+`marbleRecords.table()`, and redraw in `marbleRecords.on(fn)`. Put what you draw
+in an element marked `data-marble-transient`.
+
+## Don't
+
+- keep state in a variable, `localStorage` or a hidden JSON script;
+- write a drawn or worked-out value into the file;
+- leave the declaration off some items of a list, or let two items of a kind
+  declare different things;
+- put a `data-*` attribute on a part that it does not declare. Use a class for
+  looks;
+- write a button that does nothing, or a field name the part does not declare;
+- write your own code for saving, undo, dragging, selecting, copying or resizing.

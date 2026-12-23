@@ -1,0 +1,44 @@
+<!doctype html>
+<html data-marble-id="html"><head data-marble-id="head"><title data-marble-id="title">Lisbon</title></head>
+<body data-marble-id="body">
+<main data-marble-id="trip" data-marble-part="trip { name: words; budget: money, currency EUR, min 0; crew: list of person; expenses: list of expense; spent: calc(sum(expenses.amount)); left: calc(budget - spent); must: spent <= budget 'Over the budget for this trip' }" data-budget="500">
+  <h1 data-marble-id="name" data-marble-field="name">Lisbon in May</h1>
+  <p data-marble-id="head-p">Spent <output data-marble-id="o-spent" data-marble-field="spent"></output> of <output data-marble-id="o-budget" data-marble-field="budget"></output>, <output data-marble-id="o-left" data-marble-field="left"></output> left over <output data-marble-id="o-count" data-marble-field="expenses"></output> expenses, <output data-marble-id="o-open" data-marble-field="count(expenses where settled = no)"></output> open</p>
+  <input data-marble-id="i-budget" type="number" data-marble-field="budget">
+  <ul data-marble-id="crew" data-marble-field="crew">
+    <li data-marble-id="ada" data-marble-key="ada" data-marble-part="person { name: words; owes: calc(sum(expenses.each where paid-by != parent.key and split = 2)) }"><span data-marble-id="ada-n" data-marble-field="name">Ada</span> <output data-marble-id="ada-o" data-marble-field="owes"></output></li>
+    <li data-marble-id="ben" data-marble-key="ben" data-marble-part="person { name: words; owes: calc(sum(expenses.each where paid-by != parent.key and split = 2)) }"><span data-marble-id="ben-n" data-marble-field="name">Ben</span> <output data-marble-id="ben-o" data-marble-field="owes"></output></li>
+    <template data-marble-id="crew-t"><li data-marble-part="person { name: words; owes: calc(sum(expenses.each where paid-by != parent.key and split = 2)) }"><span data-marble-field="name"></span> <output data-marble-field="owes"></output></li></template>
+  </ul>
+  <ul data-marble-id="expenses" data-marble-field="expenses">
+    <li data-marble-id="e1" data-marble-part="expense { title: words; amount: money, currency EUR, min 0; paid-by: ref person; on: date, default today; split: number, 1 to 4, default 1; settled: yes/no; settled-on: date, locked; each: calc(amount / split); must: amount <= 300 'Over the limit for one expense'; do settle: settled = yes, settled-on = today when amount > 0 }" data-amount="120" data-paid-by="ada" data-on="2026-05-02" data-split="2">
+      <span data-marble-id="e1-t" data-marble-field="title">Rooms</span>
+      <output data-marble-id="e1-a" data-marble-field="amount"></output>
+      <output data-marble-id="e1-e" data-marble-field="each"></output>
+      <output data-marble-id="e1-p" data-marble-field="paid-by"></output>
+      <button data-marble-id="e1-s" data-marble-do="settle">Settle</button>
+      <button data-marble-id="e1-c" data-marble-do="cycle split 1 2">Split</button>
+      <button data-marble-id="e1-x" data-marble-do="remove">Remove</button>
+    </li>
+    <li data-marble-id="e2" data-marble-part="expense { title: words; amount: money, currency EUR, min 0; paid-by: ref person; on: date, default today; split: number, 1 to 4, default 1; settled: yes/no; settled-on: date, locked; each: calc(amount / split); must: amount <= 300 'Over the limit for one expense'; do settle: settled = yes, settled-on = today when amount > 0 }" data-amount="30.5" data-paid-by="ben" data-on="2026-05-03" data-split="1" data-settled="">
+      <span data-marble-id="e2-t" data-marble-field="title">Lunch</span>
+      <output data-marble-id="e2-a" data-marble-field="amount"></output>
+      <output data-marble-id="e2-e" data-marble-field="each"></output>
+      <output data-marble-id="e2-p" data-marble-field="paid-by"></output>
+      <button data-marble-id="e2-s" data-marble-do="settle">Settle</button>
+      <button data-marble-id="e2-c" data-marble-do="cycle split 1 2">Split</button>
+      <button data-marble-id="e2-x" data-marble-do="remove">Remove</button>
+    </li>
+    <template data-marble-id="exp-t"><li data-marble-part="expense { title: words; amount: money, currency EUR, min 0; paid-by: ref person; on: date, default today; split: number, 1 to 4, default 1; settled: yes/no; settled-on: date, locked; each: calc(amount / split); must: amount <= 300 'Over the limit for one expense'; do settle: settled = yes, settled-on = today when amount > 0 }">
+      <span data-marble-field="title"></span>
+      <output data-marble-field="amount"></output>
+      <output data-marble-field="each"></output>
+      <output data-marble-field="paid-by"></output>
+      <button data-marble-do="settle">Settle</button>
+      <button data-marble-do="cycle split 1 2">Split</button>
+      <button data-marble-do="remove">Remove</button>
+    </li></template>
+  </ul>
+  <button data-marble-id="add" data-marble-do="add expenses paid-by=ada">Add an expense</button>
+</main>
+</body></html>

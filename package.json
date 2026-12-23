@@ -1,0 +1,81 @@
+{
+  "name": "@bdhmin/marble",
+  "version": "0.4.1",
+  "type": "module",
+  "license": "MIT",
+  "description": "Small apps in single HTML files. Using the app edits the file.",
+  "keywords": [
+    "mrbl",
+    "marble",
+    "html",
+    "malleable-software",
+    "direct-manipulation",
+    "agent"
+  ],
+  "author": "Bryan Min (https://github.com/bdhmin)",
+  "homepage": "https://github.com/marble-app/marble#readme",
+  "bugs": "https://github.com/marble-app/marble/issues",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/marble-app/marble.git"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "bin": {
+    "marble": "bin/marble.js",
+    "mrbl": "bin/marble.js"
+  },
+  "exports": {
+    "./patcher": "./server/patcher.js",
+    "./collab": "./server/collab.js",
+    "./guard": "./server/guard.js",
+    "./sync": "./server/sync.js",
+    "./merge-text": "./server/merge-text.js",
+    "./records": "./lib/records/node.js",
+    "./records/merge": "./lib/records/merge.js",
+    "./reidentify": "./server/reidentify.js",
+    "./doctor": "./scripts/doctor.js",
+    "./skill": "./skills/build-in-marble/SKILL.md",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "bin/",
+    "server/",
+    "runtime/",
+    "lib/",
+    "scripts/",
+    "skills/build-in-marble/",
+    "templates/",
+    "README.md",
+    "SPEC.md",
+    "CHANGELOG.md",
+    "docs/QUICKSTART.md",
+    "docs/CONFIG.md",
+    "docs/HOW-IT-WORKS.md",
+    "docs/LANGUAGE.md",
+    "docs/LANGUAGE-1.md",
+    "docs/figures/",
+    "LICENSE"
+  ],
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --env-file-if-exists=.env.local bin/marble.js docs",
+    "start": "node --env-file-if-exists=.env --env-file-if-exists=.env.local server/index.js",
+    "doctor": "node scripts/doctor.js docs test/fixtures/apps",
+    "rollback": "node scripts/rollback.js",
+    "figures": "node scripts/figures.js",
+    "test:unit": "node scripts/doctor.js --quiet docs test/fixtures/apps && node scripts/carrier-surface.js --check && node scripts/figures.js --check && node --test test/affords.test.js test/idiom.test.js test/intent.test.js test/patcher.test.js test/engine.test.js test/collab.test.js test/robustness.test.js test/providers.test.js test/package.test.js test/merge-text.test.js test/sync-core.test.js test/convergence.test.js test/records-core.test.js test/records-parts.test.js test/language.test.js test/language-promises.test.js test/ledger.test.js",
+    "test:e2e": "node --test test/e2e.test.js test/state-affordances.test.js test/sortable-add.test.js test/look.test.js test/sync.test.js test/sync-versions.test.js test/records-browser.test.js test/records-parts-browser.test.js test/language-browser.test.js test/language-hands-browser.test.js",
+    "test": "npm run test:unit && npm run test:e2e",
+    "prepublishOnly": "node scripts/prepublish-guard.js && npm run test:unit && npm pack --dry-run"
+  },
+  "dependencies": {
+    "parse5": "^7.2.1"
+  },
+  "devDependencies": {
+    "playwright": "^1.62.1"
+  }
+}

@@ -1,0 +1,47 @@
+#!/usr/bin/env node
+// Bundles lib/records (expr, decl, core … runtime) into one script a document carries:
+// lib/records/marble-records.js. Each module keeps its own scope; nothing is
+// renamed, so a stack trace reads like the source.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lib/records');
+const ORDER = ['expr', 'decl', 'core', 'parts', 'look', 'tools', 'select', 'fit', 'reflow', 'runtime'];
+const PAGE = new Set(['select', 'fit', 'reflow', 'runtime']); // only a page that runs the runtime needs these
+
+function transform(name, src) {
+  const exported = [];
+  src = src.replace(/^import\s*\{([^}]+)\}\s*from\s*'\.\/(\w+)\.js';?\s*$/gm, (_, names, mod) => {
+    const parts = names.split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const [a, b] = x.split(/\s+as\s+/); return b ? `${a}: ${b}` : a; });
+    return `const { ${parts.join(', ')} } = __m_${mod};`;
+  });
+  src = src.replace(/^export\s+(async\s+)?function\s+(\w+)/gm, (_, a, n) => { exported.push(n); return `${a || ''}function ${n}`; });
+  src = src.replace(/^export\s+(const|let|class)\s+(\w+)/gm, (_, k, n) => { exported.push(n); return `${k} ${n}`; });
+  src = src.replace(/^export\s*\{([^}]+)\};?\s*$/gm, (_, names) => { for (const x of names.split(',').map((y) => y.trim()).filter(Boolean)) { const [a, b] = x.split(/\s+as\s+/); exported.push(b ? `${b}: ${a}` : a); } return ''; });
+  return `const __m_${name} = (() => {\n${src}\nreturn { ${exported.join(', ')} };\n})();`;
+}
+
+const pkg = JSON.parse(fs.readFileSync(path.join(DIR, '../../package.json'), 'utf8'));
+// Whole-line comments go (the source keeps them), and anything that would end
+// an inline <script> early is escaped, so the bundle can sit inside a document.
+const strip = (src) => src.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
+const bundle = (names) => names.map((n) => transform(n, strip(fs.readFileSync(path.join(DIR, `${n}.js`), 'utf8'))))
+  .join('\n\n')
+  .replace(/<\/(script)/gi, '<\\/$1')
+  .replace(/<!--/g, '<\\!--');
+const out = `// Marble records runtime ${'2'} (marble ${pkg.version}). Built by scripts/build-records.js from lib/records; edit those.\n(() => {\nif (window.marbleRecords) return;\n${bundle(ORDER)}\n__m_runtime.start(window);\n})();\n`;
+fs.writeFileSync(path.join(DIR, 'marble-records.js'), out);
+console.log(`lib/records/marble-records.js: ${out.length} bytes`);
+
+// The same copy and paste for a host's own tools, without the runtime: it
+// wires nothing and starts nothing, and gives window.marbleParts
+// ({ copy, paste, inspect, … } from tools.js). A host loads it when someone
+// copies or pastes; a paste that needs the runtime brings it into the file.
+const tools = `// Marble parts tools (marble ${pkg.version}). Built by scripts/build-records.js from lib/records; edit those.\n(() => {\nif (window.marbleParts) return;\n${bundle(ORDER.filter((n) => !PAGE.has(n)))}\nwindow.marbleParts = __m_tools.partsTools(window);\n})();\n`;
+fs.writeFileSync(path.join(DIR, 'marble-parts.js'), tools);
+console.log(`lib/records/marble-parts.js: ${tools.length} bytes`);
+
+// The primer is also the skill's page on the language, so an agent that has the
+// skill has the whole of it (test/package.test.js holds the two together).
+fs.writeFileSync(path.join(DIR, '../../skills/build-in-marble/language.md'), fs.readFileSync(path.join(DIR, 'PRIMER.md'), 'utf8'));

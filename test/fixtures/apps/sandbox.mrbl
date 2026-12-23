@@ -1,0 +1,3761 @@
+<!doctype html>
+<html lang="en" data-marble="1">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="marble:capabilities" content="storage; net=none">
+<title>Sandbox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=Fraunces:opsz,wght@9..144,500;9..144,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1c2420;
+    --muted: #5a6b62;
+    --faint: #8a9a90;
+    --line: #c5d0c8;
+    --panel: rgba(255, 252, 247, 0.72);
+    --accent: #3f6f5a;
+    --accent-soft: rgba(63, 111, 90, 0.12);
+    --note-a: #e8f0c8;
+    --note-b: #d7ebe3;
+    --note-c: #f0e2c8;
+    --serif: "Fraunces", Georgia, serif;
+    --sans: "DM Sans", system-ui, sans-serif;
+    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    color: var(--ink);
+    font: 16px/1.55 var(--sans);
+    background:
+      radial-gradient(1200px 700px at 12% -10%, rgba(120, 160, 140, 0.28), transparent 55%),
+      radial-gradient(900px 600px at 100% 0%, rgba(180, 170, 120, 0.22), transparent 50%),
+      linear-gradient(165deg, #e7eee8 0%, #dfe8e2 42%, #e9e4d8 100%);
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    opacity: 0.35;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.45'/%3E%3C/svg%3E");
+    mix-blend-mode: soft-light;
+  }
+  main {
+    position: relative;
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 3.5rem 1.5rem 6rem;
+  }
+  .brand {
+    font-family: var(--serif);
+    font-size: clamp(2.6rem, 7vw, 3.6rem);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.05;
+    margin: 0 0 0.55rem;
+  }
+  .blurb {
+    margin: 0 0 1.75rem;
+    color: var(--muted);
+    font-size: 1.05rem;
+    max-width: 36em;
+  }
+  .howto {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.55rem 1.1rem;
+    margin: 0 0 2.5rem;
+    padding: 0.85rem 1rem;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+    color: var(--muted);
+    font-size: 0.84rem;
+  }
+  .howto span::before {
+    content: "·";
+    margin-right: 0.55rem;
+    color: var(--accent);
+  }
+  .howto span:first-child::before { content: none; margin: 0; }
+  .zone { margin-bottom: 2.75rem; }
+  .zone-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.9rem;
+  }
+  .zone-head h2 {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.35rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .zone-head p {
+    margin: 0.2rem 0 0;
+    color: var(--faint);
+    font-size: 0.82rem;
+  }
+  .btn {
+    font: 500 0.78rem/1 var(--sans);
+    letter-spacing: 0.02em;
+    padding: 0.55rem 0.85rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 252, 247, 0.9);
+    color: var(--accent);
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
+  }
+  .btn:hover {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+    transform: translateY(-1px);
+  }
+  .blocks {
+    list-style: none;
+    margin: 0;
+    padding: 0 0 0 1.7rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1.1rem;
+  }
+  .block {
+    border-left: 2px solid var(--line);
+    padding: 0.15rem 0 0.15rem 1rem;
+    transition: border-color 0.15s ease;
+  }
+  .block:hover { border-left-color: var(--accent); }
+  .block h3 {
+    margin: 0 0 0.25rem;
+    font-family: var(--serif);
+    font-size: 1.15rem;
+    font-weight: 500;
+  }
+  .block p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  .board {
+    position: relative;
+    min-height: 320px;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background:
+      linear-gradient(rgba(63, 111, 90, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(63, 111, 90, 0.05) 1px, transparent 1px),
+      rgba(255, 252, 247, 0.55);
+    background-size: 24px 24px, 24px 24px, auto;
+    overflow: hidden;
+  }
+  .board > .note {
+    position: absolute;
+    width: 148px;
+    min-height: 118px;
+    padding: 0.55rem 0.8rem 0.7rem;
+    border-radius: 2px 2px 3px 3px;
+    box-shadow: 0 8px 18px rgba(40, 55, 45, 0.12);
+    font-size: 0.88rem;
+    line-height: 1.4;
+    color: var(--ink);
+  }
+  .board > .note:nth-child(3n+1) { background: var(--note-a); transform: rotate(-1.5deg); }
+  .board > .note:nth-child(3n+2) { background: var(--note-b); transform: rotate(1.2deg); }
+  .board > .note:nth-child(3n) { background: var(--note-c); transform: rotate(-0.6deg); }
+  .board > .note.marble-moving { transform: rotate(0deg) scale(1.03); z-index: 2; }
+  .board > .note .note-lift {
+    height: 10px;
+    margin: 0 1.1rem 0.45rem 0;
+    border-radius: 99px;
+    background: rgba(28, 36, 32, 0.14);
+    cursor: grab;
+  }
+  .board > .note .note-text { outline: none; display: block; min-height: 3.2em; }
+  [data-marble-editable] {
+    outline: none;
+    border-radius: 4px;
+    transition: background 0.12s ease, box-shadow 0.12s ease;
+  }
+  [data-marble-editable]:hover { background: var(--accent-soft); }
+  [data-marble-editable]:focus {
+    background: rgba(255, 252, 247, 0.95);
+    box-shadow: 0 0 0 1px var(--accent), 0 0 0 4px var(--accent-soft);
+  }
+  [data-marble-editable]:empty::before {
+    content: attr(data-ph);
+    color: var(--faint);
+    font-style: italic;
+  }
+  /* Two controls that were written without each other in mind. Neither one
+     writes anything: that is the point of having them here. */
+  .widgets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1.1rem;
+  }
+  .widget {
+    flex: 1 1 15rem;
+    min-width: 14rem;
+    padding: 0.95rem 1rem 1.05rem;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--panel);
+  }
+  .widget-name {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 1.05rem;
+    font-weight: 500;
+  }
+  .widget-note {
+    margin: 0.2rem 0 0.8rem;
+    color: var(--faint);
+    font-size: 0.78rem;
+    line-height: 1.5;
+  }
+  .widget-note code { font-family: var(--mono); font-size: 0.92em; }
+  .widget-out {
+    margin: 0.75rem 0 0;
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+  }
+  .swatches {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(2.1rem, 1fr));
+    gap: 0.35rem;
+  }
+  .swatch {
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    cursor: pointer;
+  }
+  .swatch[aria-pressed="true"] { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wheel-row { display: flex; align-items: center; gap: 0.85rem; }
+  .wheel {
+    position: relative;
+    width: 5.2rem;
+    height: 5.2rem;
+    flex: none;
+    border-radius: 50%;
+    cursor: crosshair;
+    background:
+      radial-gradient(circle closest-side, #fff, transparent),
+      conic-gradient(#e5484d, #e8a13a, #e5d94d, #4dbd6a, #4db2e5, #6a5ae0, #c94de5, #e5484d);
+  }
+  .wheel-thumb {
+    position: absolute;
+    width: 11px;
+    height: 11px;
+    margin: -6px 0 0 -6px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35);
+    pointer-events: none;
+  }
+  .wheel-light { width: 100%; accent-color: var(--accent); }
+  .wheel-chip {
+    width: 1.9rem;
+    height: 1.9rem;
+    flex: none;
+    border: 1px solid var(--line);
+    border-radius: 5px;
+  }
+
+  /* Where generated controls land. Dashed like the zones themselves, because
+     what sits here was not written by hand. */
+  .shelf {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    min-height: 3.4rem;
+    padding: 0.85rem;
+    border: 1px dashed var(--line);
+    border-radius: 10px;
+  }
+  .shelf-empty {
+    margin: 0;
+    color: var(--faint);
+    font-size: 0.78rem;
+  }
+  /* An instruction for how to start is only useful before you have started. */
+  .shelf:has(button) .shelf-empty { display: none; }
+  /* A made thing says so. The label is the sentence that specified it, which
+     is also what you edit to remake it. */
+  .shelf [data-marble-instruction] {
+    padding: 0.4rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--panel);
+    font: inherit;
+    font-size: 0.8rem;
+    cursor: pointer;
+  }
+  .shelf [data-marble-made-by] { border-style: dashed; }
+
+  /* Prose whose density is negotiable. Which altitude a phrase shows is one
+     attribute on its <marble-alt>; CSS cannot compare a child's name against
+     the parent's choice, so the pairing is spelled once per level name. */
+  .prose {
+    font-size: 0.98rem;
+    line-height: 1.75;
+    max-width: 42em;
+  }
+  .prose p { margin: 0 0 1rem; }
+  .prose p:last-child { margin-bottom: 0; }
+  .prose ::selection { background: rgba(63, 111, 90, 0.22); }
+  .prose marble-alt { display: inline; }
+  .prose marble-alt > [data-marble-alt] {
+    display: none;
+    border-bottom: 1px dashed rgba(63, 111, 90, 0.55);
+    padding-bottom: 1px;
+  }
+  .prose marble-alt[data-marble-active="z-4"] > [data-marble-alt="z-4"],
+  .prose marble-alt[data-marble-active="z-3"] > [data-marble-alt="z-3"],
+  .prose marble-alt[data-marble-active="z-2"] > [data-marble-alt="z-2"],
+  .prose marble-alt[data-marble-active="z-1"] > [data-marble-alt="z-1"],
+  .prose marble-alt[data-marble-active="z0"] > [data-marble-alt="z0"],
+  .prose marble-alt[data-marble-active="z1"] > [data-marble-alt="z1"],
+  .prose marble-alt[data-marble-active="z2"] > [data-marble-alt="z2"],
+  .prose marble-alt[data-marble-active="z3"] > [data-marble-alt="z3"],
+  .prose marble-alt[data-marble-active="z4"] > [data-marble-alt="z4"] { display: inline; }
+  /* Hand-edited into disagreement, or never chosen: show the first rather than nothing. */
+  .prose marble-alt:not([data-marble-active]) > [data-marble-alt]:first-child { display: inline; }
+
+  /* The zoom control. Page chrome that follows the highlight; it never
+     reaches the file. */
+  .marble-zoom {
+    position: fixed;
+    z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.2rem 0.3rem;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: rgba(255, 252, 247, 0.96);
+    box-shadow: 0 10px 24px rgba(40, 55, 45, 0.16);
+    color: var(--muted);
+    user-select: none;
+  }
+  .marble-zoom button {
+    width: 1.5rem;
+    height: 1.5rem;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: var(--accent);
+    font: 600 0.95rem/1 var(--sans);
+    cursor: pointer;
+  }
+  .marble-zoom button:hover:not(:disabled) { background: var(--accent-soft); }
+  .marble-zoom button:disabled { color: var(--faint); cursor: default; }
+  .marble-zoom-level {
+    min-width: 5.4rem;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 0.68rem;
+  }
+  /* The pinch preview, page-only: the phrase steps aside and this stands in
+     its place — not words yet, only the room they would take. The text inside
+     is real (the phrase's own words, cut or cycled to the target count) so it
+     wraps and measures like text, but only the shading shows. */
+  .prose marble-alt > .marble-zoom-hide { display: none !important; }
+  .marble-zoom-ghost {
+    color: transparent;
+    background: var(--accent-soft);
+    border-bottom: 1px dashed rgba(63, 111, 90, 0.55);
+    border-radius: 4px;
+    padding: 0 2px;
+    -webkit-box-decoration-break: clone;
+    box-decoration-break: clone;
+    user-select: none;
+  }
+  /* A level being written, page-only: dotted until the words are final, with
+     a caret that blinks while they arrive. */
+  .prose marble-alt > .marble-zoom-writing { border-bottom-style: dotted; }
+  .prose marble-alt > .marble-zoom-writing::after {
+    content: "";
+    display: inline-block;
+    width: 2px;
+    height: 0.95em;
+    margin-left: 1px;
+    vertical-align: text-bottom;
+    background: var(--accent);
+    animation: marble-zoom-caret 0.8s steps(2) infinite;
+  }
+  @keyframes marble-zoom-caret { 50% { opacity: 0; } }
+
+  footer {
+    margin-top: 1rem;
+    padding-top: 1.25rem;
+    border-top: 1px solid var(--line);
+    color: var(--faint);
+    font-size: 0.8rem;
+  }
+  footer code { font-family: var(--mono); font-size: 0.92em; }
+  @media (max-width: 640px) {
+    main { padding: 2.25rem 1.1rem 5rem; }
+    .zone-head { flex-direction: column; align-items: flex-start; }
+    .board { min-height: 280px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1 data-marble-id="sbxtitle" class="brand" data-marble-editable data-marble-paint="color">Sandbox</h1>
+  <p data-marble-id="sbxblurb" class="blurb" data-marble-editable data-marble-paint="color">A casual page for trying things — rearrange blocks, scribble notes, edit whatever looks wrong.</p>
+
+  <div class="howto" data-marble-transient>
+    <span>Click any text to edit</span>
+    <span>Drag ⠿ to reorder blocks</span>
+    <span>Drag a sticky by its top bar to move it</span>
+    <span>Use + / × to add and remove</span>
+    <span>Open ◐ paint, then click what to recolour</span>
+    <span>Shift-click to select; in Widgets, drag a box</span>
+    <span>Then type an instruction, drag a corner, or ask</span>
+    <span>Or say what a tool should make, and keep the tool</span>
+    <span>Highlight prose, ⌘-scroll to size the rewrite, release to write it</span>
+  </div>
+
+  <section class="zone">
+    <div class="zone-head">
+      <div>
+        <h2>Blocks</h2>
+        <p>Flow content you can shuffle</p>
+      </div>
+      <button class="btn" data-marble-transient data-marble-add="#tpl-block" data-marble-into="#blocks">+ Block</button>
+    </div>
+    <ul data-marble-id="sbxblocks" class="blocks" id="blocks" data-marble-sortable="blocks">
+      <li data-marble-id="sbxb002" class="block" data-marble-removable data-marble-paint="border-left-color">
+        <h3 data-marble-id="sbxh002" data-marble-editable data-marble-paint="color">Drag me past the others</h3>
+        <p data-marble-id="sbxp002" data-marble-editable>Order is part of the file. When you move a block, the source moves with it.</p>
+      </li>
+      <li data-marble-id="sbxb003" class="block" data-marble-removable data-marble-paint="border-left-color">
+        <h3 data-marble-id="sbxh003" data-marble-editable data-marble-paint="color">Leave a half-idea</h3>
+        <p data-marble-id="sbxp003" data-marble-editable>Sandboxes are for unfinished sentences and wrong turns. Keep going.</p>
+      </li>
+      <li data-marble-id="sbxb001" class="block" data-marble-removable data-marble-paint="border-left-color">
+        <h3 data-marble-id="sbxh001" data-marble-editable data-marble-paint="color">Start anywhere</h3>
+        <p data-marble-id="sbxp001" data-marble-editable>This block is just a place to dump a thought. Change the heading, rewrite the body, or delete it.</p>
+      </li>
+      <li data-marble-id="sbxb004" class="block" data-marble-removable data-marble-paint="border-left-color">
+        <h3 data-marble-id="sbxh004" data-marble-editable data-marble-paint="color">Add another when you need it</h3>
+        <p data-marble-id="sbxp004" data-marble-editable>The + Block button clones a blank template into this list.</p>
+      </li>
+    </ul>
+  </section>
+
+  <section class="zone">
+    <div class="zone-head">
+      <div>
+        <h2>Board</h2>
+        <p>Loose annotations — drag them around</p>
+      </div>
+      <button class="btn" data-marble-transient data-marble-add="#tpl-note" data-marble-into="#board">+ Note</button>
+    </div>
+    <div data-marble-id="sbxboard" class="board" id="board" data-marble-canvas data-marble-selectable data-marble-paint="background-color">
+      <div data-marble-id="sbxn001" class="note" data-marble-removable data-marble-paint="background-color color" style="left:496px;top:48px">
+        <div class="note-lift" aria-hidden="true"></div>
+        <span data-marble-id="sbxt001" class="note-text" data-marble-editable>park this for later</span>
+      </div>
+      <div data-marble-id="sbxn002" class="note" data-marble-removable data-marble-paint="background-color color" style="left:360px;top:108px">
+        <div class="note-lift" aria-hidden="true"></div>
+        <span data-marble-id="sbxt002" class="note-text" data-marble-editable>what if the board is the outline?</span>
+      </div>
+      <div data-marble-id="sbxn003" class="note" data-marble-removable data-marble-paint="background-color color" style="left:72px;top:36px;background-color:#d2e5d6">
+        <div class="note-lift" aria-hidden="true"></div>
+        <span data-marble-id="sbxt003" class="note-text" data-marble-editable>too loud / too quiet?</span>
+      </div>
+      <div class="note" data-marble-removable data-marble-paint="background-color color" style="left:456px;top:-192px;background-color:#d4e0e3" data-marble-id="muu613sn">
+    <div data-marble-id="qd0470ct" class="note-lift" aria-hidden="true"></div>
+    <span class="note-text" data-marble-editable data-ph="a note" data-marble-id="z4yse55l">This is a new note!</span>
+  </div>
+      <div class="note" data-marble-removable data-marble-paint="background-color color" style="left:156px;top:120px" data-marble-id="340wl32m">
+    <div class="note-lift" aria-hidden="true"></div>
+    <span class="note-text" data-marble-editable data-ph="a note" data-marble-id="bd2k6f0x">a note</span>
+  </div>
+      <div class="note" data-marble-removable data-marble-paint="background-color color" style="left:260px;top:156px" data-marble-id="rm4wtnys">
+    <div class="note-lift" aria-hidden="true"></div>
+    <span class="note-text" data-marble-editable data-ph="a note" data-marble-id="vj5nkds8">a note</span>
+  </div>
+    </div>
+  </section>
+
+  <section class="zone">
+    <div class="zone-head">
+      <div>
+        <h2>Widgets</h2>
+        <p>Two controls that share no code — select both and ask</p>
+      </div>
+    </div>
+    <div class="widgets">
+      <!-- Neither widget knows the other exists, and neither writes to the
+           file. Select them together and press Do The Right Thing: the
+           selection supplies the operands and leaves the verb open. -->
+      <div data-marble-id="sbxpalette" class="widget" data-marble-widget id="palette">
+        <h3 data-marble-id="7k1pzrtg" class="widget-name">Palette</h3>
+        <p data-marble-id="lt2w0l0i" class="widget-note">The colours this document defines, read live from <code data-marble-id="6z1rfibf">:root</code>.</p>
+        <div class="swatches" data-role="swatches" data-marble-transient></div>
+        <p class="widget-out" data-role="readout" data-marble-transient>no token picked</p>
+      </div>
+
+      <div data-marble-id="sbxwheel" class="widget" data-marble-widget id="wheel">
+        <h3 data-marble-id="tlf4eotj" class="widget-name">Colour wheel</h3>
+        <p data-marble-id="9kkub1k9" class="widget-note">Picks a colour. Applies it to nothing.</p>
+        <div class="wheel-row" data-marble-transient>
+          <div class="wheel" data-role="disc"><span class="wheel-thumb" data-role="thumb"></span></div>
+          <span class="wheel-chip" data-role="chip"></span>
+        </div>
+        <input class="wheel-light" data-marble-transient type="range" min="12" max="92" value="52" data-role="light" aria-label="Lightness">
+        <p class="widget-out" data-role="readout" data-marble-transient>#3f6f5a</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="zone">
+    <div class="zone-head">
+      <div>
+        <h2>Workshop</h2>
+        <p>Tools this document grew, and the tools that made them</p>
+      </div>
+    </div>
+    <!-- A generated control needs an addressable parent to be inserted into,
+         and <body> has no id, so this shelf is hand-written. It is visible
+         because a tool that makes tools is the interesting object here, and
+         burying it next to the templates would hide the argument. -->
+    <div data-marble-id="sbxshelf" class="shelf" data-marble-selectable>
+      <p class="shelf-empty" data-marble-transient>
+        Select an example, type what its maker should do, then press Make a tool.
+      </p>
+    </div>
+  </section>
+
+  <section class="zone">
+    <div class="zone-head">
+      <div>
+        <h2>Prose</h2>
+        <p>Highlight a phrase, then zoom its meaning — − compresses, + expands</p>
+      </div>
+    </div>
+    <!-- Each zoomed phrase is a <marble-alt> holding every altitude it has
+         visited. A level is written by a model exactly once; after that,
+         stepping to it is one setAttr. The paragraphs are deliberately not
+         editable: they hold addressed children, and one keystroke would
+         collapse those elements into a sentence undo cannot rebuild. -->
+    <div data-marble-id="sbxprose" class="prose">
+      <p data-marble-id="sbxz001">Most text arrives at one altitude. A caption is terse because someone chose terse; a tutorial rambles because someone chose rambling. <marble-alt data-marble-id="xe55dwu4" data-marble-active="z0"><span data-marble-alt="z0" data-marble-id="9ly6onao" data-marble-editable>The choice was made once, by the writer, for every reader at once</span>
+        <span data-marble-alt="z1" data-marble-id="hfv3q24i" data-marble-editable>The choice was made once, by the writer, in a single pass, and applied uniformly to every reader at once</span>
+        <span data-marble-alt="z2" data-marble-id="m8b1q410" data-marble-editable>The choice was made once, by the writer, in a single pass through the manuscript, and then applied uniformly to every reader at once, regardless of their background knowledge or reading speed</span>
+        <span data-marble-alt="z-1" data-marble-id="mhhm8ln6" data-marble-editable>The choice was made once, by the writer, for all readers</span>
+        <span data-marble-alt="z-2" data-marble-id="uy99ei6w" data-marble-editable>The writer chose once for all</span>
+        <span data-marble-alt="z4" data-marble-id="cq5gv4g0" data-marble-editable>The choice was made once, by the writer, in a single pass through the manuscript, examining each sentence for clarity and pace, then applied uniformly to every reader at once, regardless of whether they were encountering the subject for the first time or already possessed substantial background knowledge, and regardless of their natural reading speed or preferred depth of explanation</span>
+      </marble-alt> — <marble-alt data-marble-id="ckjleupp" data-marble-active="z-2"><span data-marble-alt="z0" data-marble-id="5hrpe06t" data-marble-editable>and the reader who needed one more sentence of explanation, or one fewer, has no handle to pull</span>
+        <span data-marble-alt="z1" data-marble-id="ssygyblv" data-marble-editable>and the reader who needed one more sentence of explanation to understand a concept, or one fewer to avoid redundancy, has no handle to pull to adjust the text's fit</span>
+        <span data-marble-alt="z2" data-marble-id="rqqqw16f" data-marble-editable>and the reader who needed one more sentence of explanation to grasp why a particular algorithm worked, or conversely one fewer sentence to avoid tedious recapitulation of material already understood, has no mechanism available—no slider, no toggle, no conditional branch—to adjust the text's density and fit their actual comprehension</span>
+        <span data-marble-alt="z-1" data-marble-id="ftjzlk45" data-marble-editable>and the reader needing one more or one fewer sentence has no way to adjust the text</span>
+        <span data-marble-alt="z-2" data-marble-id="rsp9zr2s" data-marble-editable>and the reader cannot adjust the text</span>
+      </marble-alt>.</p>
+      <p data-marble-id="sbxz002">Semantic zoom is that handle. Highlight any run of words in these paragraphs and a small control appears: − asks for the same thing said tighter, + asks for it said fuller. This phrase has been zoomed once already, so stepping it up or down costs nothing: <marble-alt data-marble-id="sbxzalt1" data-marble-active="z2"><span data-marble-alt="z0" data-marble-id="sbxzs1a" data-marble-editable>both levels are already in the file</span><span data-marble-alt="z1" data-marble-id="sbxzs1b" data-marble-editable>both levels are already written into the file as sibling alternatives, so switching between them is a single attribute change and no model is consulted</span>
+        <span data-marble-alt="z4" data-marble-id="bqw1iigd" data-marble-editable>both levels are already written into the file as sibling alternatives stored in a tree structure, so switching between them requires only a single attribute change on the node, and no model inference or external consultation is needed</span>
+        <span data-marble-alt="z3" data-marble-id="9tyrlz8w" data-marble-editable>both levels are already written into the file as sibling alternatives, so switching between them requires only a single attribute change</span>
+        <span data-marble-alt="z2" data-marble-id="p6owd1y2" data-marble-editable>both levels are already in the file as sibling alternatives, so switching requires one attribute change</span>
+      </marble-alt>.</p>
+      <p data-marble-id="sbxz003">Each level a model writes is kept beside the original, never over it. Zoom back and the original wording is still there, byte for byte; zoom forward again and the rewrite returns without asking anyone. The file remembers every altitude a phrase has visited.</p>
+    </div>
+  </section>
+
+  <footer>
+    Every edit here is spliced into <code>apps/sandbox.mrbl</code>.
+    Run <code>git diff apps/sandbox.mrbl</code> after moving something.
+  </footer>
+</main>
+
+<template data-marble-transient id="tpl-block">
+  <li class="block" data-marble-removable data-marble-paint="border-left-color">
+    <h3 data-marble-editable data-marble-paint="color" data-ph="New block">New block</h3>
+    <p data-marble-editable data-ph="Write something…">Write something…</p>
+  </li>
+</template>
+<template data-marble-transient id="tpl-note">
+  <div class="note" data-marble-removable data-marble-paint="background-color color" style="left:48px;top:48px">
+    <div class="note-lift" aria-hidden="true"></div>
+    <span class="note-text" data-marble-editable data-ph="a note">a note</span>
+  </div>
+</template>
+
+<script>
+// The affordances this document offers, copied from lib/affordances.js and
+// carried here because the host has no business deciding what a drag means.
+// They run only when a carrier is present: with none, this is a page you can
+// read and interact with, but not change.
+
+// ==== part: shared ====
+(() => {
+  const begin = (marble) => {
+    const TRANSIENT = 'data-marble-transient';
+    const ID = 'data-marble-id';
+
+    const isTransient = (el) => el.hasAttribute(TRANSIENT);
+    const persistentChildren = (el) => [...el.children].filter((c) => !isTransient(c));
+
+    function nextPersistentSibling(el) {
+      let sibling = el.nextElementSibling;
+      while (sibling && isTransient(sibling)) sibling = sibling.nextElementSibling;
+      return sibling;
+    }
+
+    // An element can hold several roles at once — a beat is both editable and a
+    // sortable item — so wiring is tracked per role, not per element.
+    const roles = new WeakMap();
+    function claim(el, role) {
+      const held = roles.get(el) ?? new Set();
+      if (held.has(role)) return false;
+      held.add(role);
+      roles.set(el, held);
+      return true;
+    }
+
+    const within = (root, selector) => [
+      ...(root.matches?.(selector) ? [root] : []),
+      ...root.querySelectorAll(selector),
+    ];
+
+    // Each part contributes its own styling, its own wiring pass, and the
+    // selector for what it makes touchable — so removing a part removes all
+    // three and nothing dangles.
+    const css = [];
+    const wirers = [];
+    const addressable = [];
+
+    // A subtree that isn't in the document yet can't be addressed by path, so
+    // it carries its ids with it — they are serialized into the insert op.
+    function assignIdsIn(root) {
+      for (const el of [root, ...root.querySelectorAll('*')]) {
+        if (isTransient(el) || marble.id(el)) continue;
+        if (el === root || el.matches(ADDRESSABLE)) el.setAttribute(ID, marble.newId());
+      }
+    }
+
+    // ==== part: grip ====
+
+    css.push(`
+      .marble-item { position: relative; }
+      .marble-item.marble-dragging { opacity: .4; }
+      .marble-grip {
+        position: absolute; left: -1.5rem; top: .1rem;
+        display: flex; flex-direction: column; gap: 2px;
+        opacity: 0; transition: opacity .12s ease;
+      }
+      .marble-item:hover > .marble-grip, .marble-grip:focus-within { opacity: 1; }
+      .marble-btn {
+        width: 1.1rem; height: 1.1rem; padding: 0; border: 0; border-radius: 3px;
+        background: none; color: currentColor; opacity: .35;
+        font: 500 11px/1.1rem ui-monospace, SFMono-Regular, Menlo, monospace;
+        text-align: center; cursor: pointer;
+      }
+      .marble-btn:hover { opacity: 1; background: rgba(127, 127, 127, .14); }
+      .board > .note.marble-item { position: absolute; }
+      .board > .note > .marble-grip { left: auto; right: 0.25rem; top: 0.2rem; }
+    `);
+
+    function grip(item) {
+      let grip = item.querySelector(':scope > .marble-grip');
+      if (!grip) {
+        grip = document.createElement('div');
+        grip.className = 'marble-grip';
+        grip.setAttribute(TRANSIENT, '');
+        // The item may itself be editable, so the chrome has to be an atomic
+        // island the caret can't wander into.
+        grip.setAttribute('contenteditable', 'false');
+        item.prepend(grip);
+        item.classList.add('marble-item');
+      }
+      return grip;
+    }
+
+    // ==== part: editable ====
+
+    // These live in the page and never in the file, which the carrier has no
+    // way to know until it is told.
+    marble.pageOnly('contenteditable', 'spellcheck');
+    addressable.push('[data-marble-editable]');
+    wirers.push(wireEditable);
+
+    function wireEditable(root) {
+      for (const el of within(root, '[data-marble-editable]')) {
+        if (!claim(el, 'editable')) continue;
+
+        // plaintext-only keeps the browser from injecting <div> and <br> soup
+        // on Enter, so textContent stays the whole truth and setText is safe.
+        el.setAttribute('contenteditable', 'plaintext-only');
+        if (el.contentEditable !== 'plaintext-only') el.setAttribute('contenteditable', 'true');
+        el.spellcheck = false;
+
+        // One undo step per edit session: prior text is captured on focus, and
+        // keystrokes coalesce against that same entry until blur.
+        let prior = null;
+        el.addEventListener('focus', () => {
+          prior = marble.text(el);
+        });
+        el.addEventListener('input', () => {
+          const id = marble.id(el);
+          const text = marble.text(el);
+          const op = { type: 'setText', id, text };
+          if (prior !== null && text !== prior) {
+            marble.record(
+              { redo: [op], undo: [{ type: 'setText', id, text: prior }] },
+              { coalesce: true },
+            );
+          }
+          marble.op(op);
+        });
+        el.addEventListener('blur', () => {
+          prior = null;
+          marble.flush();
+        });
+
+        // Most editable nodes here are a heading or a single line, where Enter
+        // means "done" and a newline buried in the text is a mistake you can't
+        // see. Shift-Enter still breaks the line where a break is wanted.
+        el.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape' || (event.key === 'Enter' && !event.shiftKey)) {
+            event.preventDefault();
+            el.blur();
+          }
+        });
+      }
+    }
+
+    // ==== part: removable ====
+
+    css.push(`.marble-remove:hover { color: #b4544f; }`);
+    addressable.push('[data-marble-removable]');
+    wirers.push(wireRemovable);
+
+    function wireRemovable(root) {
+      for (const el of within(root, '[data-marble-removable]')) {
+        if (!claim(el, 'removable')) continue;
+
+        const button = document.createElement('button');
+        button.className = 'marble-btn marble-remove';
+        button.setAttribute(TRANSIENT, '');
+        button.setAttribute('aria-label', 'Delete');
+        button.title = 'Delete';
+        button.textContent = '×';
+        button.addEventListener('click', () => {
+          const id = marble.id(el);
+          // Invert against the live node — after remove, the prior state is gone.
+          const inverse = marble.invert({ type: 'remove', id });
+          el.remove();
+          const op = { type: 'remove', id };
+          if (inverse) marble.record({ redo: [op], undo: [inverse] });
+          marble.op(op, { immediate: true });
+        });
+        grip(el).append(button);
+      }
+    }
+
+    // ==== part: sortable ====
+
+    css.push(`
+      .marble-handle { cursor: grab; }
+      .marble-handle:active { cursor: grabbing; }
+    `);
+    marble.pageOnly('draggable');
+    addressable.push('[data-marble-sortable]', '[data-marble-sortable] > *');
+    wirers.push(wireSortable);
+
+    let dragging = null;
+    let origin = null;
+
+    // Items move freely between containers declaring the same group.
+    const group = (el) => el?.getAttribute('data-marble-sortable') ?? null;
+
+    function wireSortableItem(item) {
+      if (!claim(item, 'sortable-item')) return;
+
+      const handle = document.createElement('button');
+      handle.className = 'marble-btn marble-handle';
+      handle.setAttribute(TRANSIENT, '');
+      handle.setAttribute('draggable', 'true');
+      handle.setAttribute('aria-label', 'Reorder');
+      handle.title = 'Drag to reorder';
+      handle.textContent = '⠿';
+
+      handle.addEventListener('dragstart', (event) => {
+        dragging = item;
+        origin = { parent: item.parentElement, before: nextPersistentSibling(item) };
+        item.classList.add('marble-dragging');
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/plain', marble.id(item));
+        event.dataTransfer.setDragImage(item, 12, 12);
+      });
+
+      handle.addEventListener('dragend', () => {
+        if (!dragging) return;
+        dragging.classList.remove('marble-dragging');
+        commitMove();
+        dragging = null;
+        origin = null;
+      });
+
+      grip(item).prepend(handle);
+    }
+
+    function wireSortable(root) {
+      for (const container of within(root, '[data-marble-sortable]')) {
+        for (const item of persistentChildren(container)) wireSortableItem(item);
+        if (!claim(container, 'sortable')) continue;
+
+        // Reorder live during the drag, then report the final resting place.
+        // Moving the element *is* the code change, not a trigger for one.
+        container.addEventListener('dragover', (event) => {
+          // Sortables nest — beats inside sections — so a container only
+          // accepts items from a sortable of the same group, innermost first.
+          if (!dragging || group(container) !== group(origin.parent)) return;
+          event.stopPropagation();
+          event.preventDefault();
+          event.dataTransfer.dropEffect = 'move';
+
+          const target = persistentChildren(container)
+            .filter((child) => child !== dragging)
+            .find((child) => {
+              const rect = child.getBoundingClientRect();
+              return event.clientY < rect.top + rect.height / 2;
+            });
+
+          const settled =
+            dragging.parentElement === container &&
+            (target ?? null) === nextPersistentSibling(dragging);
+          if (!settled) container.insertBefore(dragging, target ?? null);
+        });
+
+        container.addEventListener('drop', (event) => event.preventDefault());
+      }
+    }
+
+    function commitMove() {
+      const parent = dragging.parentElement;
+      const before = nextPersistentSibling(dragging);
+      if (parent === origin.parent && before === origin.before) return;
+
+      const op = {
+        type: 'move',
+        id: marble.id(dragging),
+        parentId: marble.id(parent),
+        beforeId: marble.id(before),
+      };
+      const inverse = {
+        type: 'move',
+        id: marble.id(dragging),
+        parentId: marble.id(origin.parent),
+        beforeId: marble.id(origin.before),
+      };
+      marble.record({ redo: [op], undo: [inverse] });
+      marble.op(op, { immediate: true });
+    }
+
+    // ==== part: canvas ====
+
+    // Forked so sticky notes stay editable and deletable: a pointer on the
+    // text or the grip chrome is not a drag. Drag from the note's padding.
+
+    css.push(`
+      [data-marble-canvas]:not([data-marble-canvas="off"]) > * { cursor: grab; }
+      [data-marble-canvas]:not([data-marble-canvas="off"]) > * [data-marble-editable] { cursor: text; }
+      [data-marble-canvas] > .marble-moving { cursor: grabbing; user-select: none; }
+    `);
+    addressable.push('[data-marble-canvas]', '[data-marble-canvas] > *');
+    wirers.push(wireCanvas);
+
+    const SNAP = 4;
+    const snap = (n) => Math.round(n / SNAP) * SNAP;
+
+    // Reading the attribute back off the element would hand the file the
+    // browser's own serialization — respaced, reordered, semicolon appended —
+    // which is the same renormalization the patcher exists to avoid. The value
+    // is composed here instead, so the bytes in the page and the bytes in the
+    // file are the same bytes. Anything else on the element is carried through:
+    // a canvas owns where a piece is and nothing else about it.
+    function withPosition(style, x, y) {
+      const rest = (style ?? '')
+        .split(';')
+        .map((declaration) => declaration.trim())
+        .filter((declaration) => declaration && !/^(left|top)\s*:/i.test(declaration));
+      return [`left:${x}px`, `top:${y}px`, ...rest].join(';');
+    }
+
+    function wireCanvas(root) {
+      for (const canvas of within(root, '[data-marble-canvas]')) {
+        if (!claim(canvas, 'canvas')) continue;
+
+        // Delegated, so a piece arriving later needs no wiring of its own.
+        canvas.addEventListener('pointerdown', (event) => {
+          if (canvas.getAttribute('data-marble-canvas') === 'off') return;
+          if (event.button !== 0) return;
+          // Leave room to type and to hit the delete control.
+          if (event.target.closest('[data-marble-editable], .marble-grip, .marble-btn, button')) return;
+
+          const item = [...persistentChildren(canvas)].find((child) =>
+            child.contains(event.target),
+          );
+          if (!item || !marble.id(item)) return;
+
+          event.preventDefault();
+          item.classList.add('marble-moving');
+          canvas.setPointerCapture(event.pointerId);
+
+          // Measured rather than read off the style, because a piece may be an
+          // <svg>, which has no offsetLeft, and may not carry a position yet.
+          const held = item.getBoundingClientRect();
+          const grabX = event.clientX - held.left;
+          const grabY = event.clientY - held.top;
+          const priorStyle = item.getAttribute('style');
+
+          // The page moves during the drag and the file hears about it once,
+          // on release: an op per pointermove would be a hundred splices for
+          // one gesture, and every one of them a lie about where the piece
+          // ended up. Stays null until the pointer actually travels, so a click
+          // that only meant to select something doesn't file an op saying it
+          // moved.
+          let at = null;
+          const move = (event) => {
+            const box = canvas.getBoundingClientRect();
+            const x = event.clientX - box.left - grabX;
+            const y = event.clientY - box.top - grabY;
+            // Shift is the escape hatch from the grid, for the piece that has
+            // to sit half a step over.
+            at = event.shiftKey
+              ? { x: Math.round(x), y: Math.round(y) }
+              : { x: snap(x), y: snap(y) };
+            // Composed for the page too, not only for the file. Moving the
+            // piece through item.style would hand the whole declaration block
+            // back to the CSSOM to reprint, and the drop would then read that
+            // reprinting — a colour on the same piece rewritten by a drag that
+            // never touched it.
+            item.setAttribute('style', withPosition(item.getAttribute('style'), at.x, at.y));
+          };
+
+          const drop = () => {
+            canvas.removeEventListener('pointermove', move);
+            item.classList.remove('marble-moving');
+            if (!at) return;
+            const value = withPosition(item.getAttribute('style'), at.x, at.y);
+            item.setAttribute('style', value);
+            const op = { type: 'setAttr', id: marble.id(item), name: 'style', value };
+            marble.record({
+              redo: [op],
+              undo: [{ type: 'setAttr', id: marble.id(item), name: 'style', value: priorStyle }],
+            });
+            marble.op(op, { immediate: true });
+          };
+
+          canvas.addEventListener('pointermove', move);
+          canvas.addEventListener('pointerup', drop, { once: true });
+          canvas.addEventListener('pointercancel', drop, { once: true });
+        });
+      }
+    }
+
+    // ==== part: paint ====
+
+    // A hand can point at a thing and say "not that colour". It has no way to
+    // say which colour instead, so this is two gestures rather than one: point
+    // at a target, then dial a colour on a control that doesn't know what it is
+    // colouring until it is told.
+    //
+    // What the dial writes is an inline declaration on the element that was
+    // pointed at, which makes a repaint the same shape of change as a move —
+    // one attribute, one op, one splice — and keeps the colour on the thing
+    // wearing it rather than in a rule kept somewhere else in the file.
+    //
+    // Which elements offer this, and which properties each hands over, is the
+    // document's own statement: data-marble-paint="background-color color". A
+    // note gives up its paper and its ink, a block gives up its rule, and
+    // withdrawing any of it is deleting one attribute rather than removing a
+    // feature.
+
+    css.push(`
+      .marble-painting [data-marble-paint] { cursor: crosshair !important; }
+      .marble-painting [data-marble-paint]:hover,
+      .marble-paint-target { outline: 2px solid var(--accent); outline-offset: 2px; }
+      .marble-picker {
+        position: fixed; left: 1rem; bottom: 1rem; z-index: 9998;
+        border: 1px solid var(--line); border-radius: 12px;
+        background: rgba(255, 252, 247, .97);
+        box-shadow: 0 10px 28px rgba(40, 55, 45, .16);
+        color: var(--muted); font: 400 11px/1.45 var(--sans);
+      }
+      .marble-picker-open {
+        display: flex; align-items: center; gap: .45rem; width: 100%;
+        padding: .5rem .7rem; border: 0; background: none; cursor: pointer;
+        font: 500 11px/1 var(--sans); letter-spacing: .04em; color: var(--accent);
+      }
+      .marble-picker-dot {
+        width: 11px; height: 11px; border-radius: 50%;
+        box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .18);
+        background: conic-gradient(from 0deg, #d76b5e, #d7c25e, #6fbf7a, #5eb9d7, #8a7fd7, #d76b5e);
+      }
+      .marble-picker[data-open="0"] .marble-picker-body { display: none; }
+      .marble-picker-body { width: 238px; padding: 0 .7rem .65rem; }
+      .marble-picker-target {
+        margin: 0 0 .5rem; padding: .32rem .45rem; border-radius: 6px;
+        background: var(--accent-soft); color: var(--accent);
+        font-family: var(--mono); font-size: 10px;
+        white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+      }
+      .marble-picker-props { display: flex; gap: .3rem; margin: 0 0 .5rem; }
+      .marble-picker-props:empty { display: none; }
+      .marble-picker-row { display: flex; gap: .7rem; align-items: center; }
+      .marble-picker-disc {
+        width: 92px; height: 92px; flex: none; border-radius: 50%; position: relative;
+        cursor: crosshair; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .12);
+        background:
+          radial-gradient(circle at 50% 50%, #fff 0%, rgba(255, 255, 255, 0) 70%),
+          conic-gradient(from 0deg,
+            hsl(0 85% 55%), hsl(60 85% 55%), hsl(120 85% 55%), hsl(180 85% 55%),
+            hsl(240 85% 55%), hsl(300 85% 55%), hsl(360 85% 55%));
+      }
+      .marble-picker-disc:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+      .marble-picker-thumb {
+        position: absolute; width: 12px; height: 12px; margin: -6px 0 0 -6px;
+        border-radius: 50%; border: 2px solid #fff; pointer-events: none;
+        box-shadow: 0 0 0 1px rgba(0, 0, 0, .45);
+      }
+      .marble-picker-side { flex: 1; min-width: 0; }
+      .marble-picker-side input[type="range"] {
+        width: 100%; margin: 0 0 .5rem; accent-color: var(--accent);
+      }
+      .marble-picker-value { display: flex; align-items: center; gap: .4rem; }
+      .marble-picker-exact {
+        width: 26px; height: 18px; flex: none; padding: 0; cursor: pointer;
+        border: 1px solid var(--line); border-radius: 3px; background: none;
+      }
+      .marble-picker-exact::-webkit-color-swatch-wrapper { padding: 1px; }
+      .marble-picker-exact::-webkit-color-swatch { border: 0; border-radius: 2px; }
+      .marble-picker-hex {
+        font-family: var(--mono); font-size: 10px;
+        overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      }
+      .marble-picker-swatches { display: flex; flex-wrap: wrap; gap: .25rem; margin: .55rem 0 0; }
+      .marble-picker-swatch {
+        width: 22px; height: 16px; padding: 0; cursor: pointer;
+        border: 1px solid var(--line); border-radius: 3px;
+      }
+      .marble-picker-acts { display: flex; gap: .35rem; margin: .55rem 0 0; }
+      .marble-picker-act {
+        flex: 1; padding: .36rem .2rem; cursor: pointer;
+        border: 1px solid var(--line); border-radius: 999px;
+        background: rgba(255, 252, 247, .9); color: var(--accent);
+        font: 500 10px/1 var(--sans);
+      }
+      .marble-picker-act[aria-pressed="true"] {
+        background: var(--accent); border-color: var(--accent); color: #fffcf7;
+      }
+      .marble-picker[data-target="0"] .marble-picker-row,
+      .marble-picker[data-target="0"] .marble-picker-swatches { opacity: .45; }
+    `);
+
+    // Pointing is delegated from the document, so a note that arrives later is
+    // paintable the moment it lands and there is nothing to wire per element.
+    // It does need an identity in the file before its first colour, which is
+    // the one thing being addressable buys.
+    addressable.push('[data-marble-paint]');
+
+    const PAINT = 'data-marble-paint';
+    const TOKENS = ['--accent', '--ink', '--muted', '--line', '--note-a', '--note-b', '--note-c'];
+
+    // hsl to hex, so what lands in the file reads like a colour a person typed
+    // rather than the browser's rgb() rendering of one.
+    function hex(h, s, l) {
+      const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+      const channel = (n) => {
+        const k = (n + h / 30) % 12;
+        const v = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+        return Math.round(255 * v).toString(16).padStart(2, '0');
+      };
+      return `#${channel(0)}${channel(8)}${channel(4)}`;
+    }
+
+    function toHsl(r, g, b) {
+      const [red, green, blue] = [r, g, b].map((n) => n / 255);
+      const high = Math.max(red, green, blue);
+      const low = Math.min(red, green, blue);
+      const span = high - low;
+      const l = (high + low) / 2;
+      let h = 0;
+      if (span) {
+        h =
+          high === red
+            ? ((green - blue) / span) % 6
+            : high === green
+              ? (blue - red) / span + 2
+              : (red - green) / span + 4;
+        h = (h * 60 + 360) % 360;
+      }
+      const s = span === 0 ? 0 : span / (1 - Math.abs(2 * l - 1));
+      return { h: Math.round(h), s: Math.round(s * 100), l: Math.round(l * 100) };
+    }
+
+    // The same rule the canvas follows for positions, for the same reason: the
+    // value is composed here rather than read back off the element, so the file
+    // gets this document's spelling of a declaration list and not the browser's
+    // fresh printing of one. The colour is appended, so a note already carrying
+    // a position keeps those bytes exactly as they were.
+    const declarations = (style) =>
+      (style ?? '')
+        .split(';')
+        .map((declaration) => declaration.trim())
+        .filter(Boolean);
+
+    const nameOf = (declaration) =>
+      declaration.slice(0, declaration.indexOf(':')).trim().toLowerCase();
+
+    // A property already declared is rewritten where it stands rather than
+    // moved to the end, so painting the same thing twice disturbs no bytes but
+    // the colour, and the diff is the one line a person would have edited.
+    function withDeclaration(style, name, value) {
+      const kept = declarations(style);
+      const at = kept.findIndex((declaration) => nameOf(declaration) === name);
+      if (value === null) {
+        if (at >= 0) kept.splice(at, 1);
+      } else if (at >= 0) {
+        kept[at] = `${name}:${value}`;
+      } else {
+        kept.push(`${name}:${value}`);
+      }
+      return kept.join(';');
+    }
+
+    function declaredValue(style, name) {
+      const found = declarations(style).find((declaration) => nameOf(declaration) === name);
+      return found ? found.slice(found.indexOf(':') + 1).trim() : null;
+    }
+
+    // Chrome, so it is built here and marked transient: the picker is how this
+    // document offers colours, not something the document says.
+    const picker = document.createElement('div');
+    picker.className = 'marble-picker';
+    picker.setAttribute(TRANSIENT, '');
+    picker.dataset.open = '0';
+    picker.dataset.target = '0';
+    picker.innerHTML = `
+      <button class="marble-picker-open" data-role="toggle" aria-expanded="false">
+        <span class="marble-picker-dot"></span>paint
+      </button>
+      <div class="marble-picker-body">
+        <p class="marble-picker-target" data-role="label">nothing selected</p>
+        <div class="marble-picker-props" data-role="props"></div>
+        <div class="marble-picker-row">
+          <div class="marble-picker-disc" data-role="disc" tabindex="0" role="slider"
+               aria-label="Hue and saturation">
+            <span class="marble-picker-thumb" data-role="thumb"></span>
+          </div>
+          <div class="marble-picker-side">
+            <input type="range" min="12" max="94" value="70" data-role="light" aria-label="Lightness">
+            <span class="marble-picker-value">
+              <input type="color" class="marble-picker-exact" data-role="exact" aria-label="Exact colour">
+              <span class="marble-picker-hex" data-role="hex">—</span>
+            </span>
+          </div>
+        </div>
+        <div class="marble-picker-swatches" data-role="swatches"></div>
+        <div class="marble-picker-acts">
+          <button class="marble-picker-act" data-role="pick" aria-pressed="false">pick a target</button>
+          <button class="marble-picker-act" data-role="clear">clear</button>
+        </div>
+      </div>
+    `;
+    document.body.append(picker);
+
+    const role = (name) => picker.querySelector(`[data-role="${name}"]`);
+    const toggle = role('toggle');
+    const label = role('label');
+    const props = role('props');
+    const disc = role('disc');
+    const thumb = role('thumb');
+    const light = role('light');
+    const exact = role('exact');
+    const hexOut = role('hex');
+    const swatches = role('swatches');
+    const pick = role('pick');
+    const clear = role('clear');
+
+    // The swatches are the document's own vocabulary, read live from :root — so
+    // what they write is `var(--note-a)` and not the hex it happens to resolve
+    // to today. Retune the token later and everything painted from it follows.
+    const theme = getComputedStyle(document.documentElement);
+    for (const token of TOKENS) {
+      const value = theme.getPropertyValue(token).trim();
+      if (!value) continue;
+      const button = document.createElement('button');
+      button.className = 'marble-picker-swatch';
+      button.type = 'button';
+      button.title = token;
+      button.dataset.token = token;
+      button.style.background = value;
+      swatches.append(button);
+    }
+
+    let target = null;
+    let property = null;
+    let armed = false;
+    let hue = 150;
+    let saturation = 30;
+
+    const alive = () => target?.isConnected && property;
+    const properties = (el) => (el.getAttribute(PAINT) ?? '').split(/\s+/).filter(Boolean);
+
+    function open(state) {
+      picker.dataset.open = state ? '1' : '0';
+      toggle.setAttribute('aria-expanded', String(!!state));
+    }
+
+    function arm(state) {
+      armed = !!state;
+      document.documentElement.classList.toggle('marble-painting', armed);
+      pick.setAttribute('aria-pressed', String(armed));
+      pick.textContent = armed ? 'click a target' : 'pick a target';
+    }
+
+    // Where the wheel sits when a target is chosen: at the colour that target
+    // already has, so the first nudge is a nudge rather than a jump.
+    function seed() {
+      if (!alive()) return;
+      const written = declaredValue(target.getAttribute('style'), property);
+      const [r, g, b] = (getComputedStyle(target).getPropertyValue(property).match(/[\d.]+/g) ?? [])
+        .map(Number);
+      if ([r, g, b].every(Number.isFinite)) {
+        const hsl = toHsl(r, g, b);
+        hue = hsl.h;
+        saturation = hsl.s;
+        light.value = String(Math.min(94, Math.max(12, hsl.l)));
+      }
+      draw();
+      // The readout says what the file holds, not what the screen shows — an
+      // element wearing no declaration of its own is dressed by the stylesheet.
+      hexOut.textContent = written ?? 'unset';
+    }
+
+    // Moves the thumb and the swatch to wherever the wheel currently is, and
+    // hands back the colour that describes it.
+    function draw() {
+      const value = hex(hue, saturation, Number(light.value));
+      const radius = disc.clientWidth / 2;
+      const angle = ((hue - 90) * Math.PI) / 180;
+      const distance = (saturation / 140) * radius;
+      thumb.style.left = `${radius + Math.cos(angle) * distance}px`;
+      thumb.style.top = `${radius + Math.sin(angle) * distance}px`;
+      thumb.style.background = value;
+      exact.value = value;
+      return value;
+    }
+
+    function describe() {
+      const has = !!alive();
+      picker.dataset.target = has ? '1' : '0';
+      if (!has) {
+        label.textContent = 'nothing selected';
+        props.replaceChildren();
+        hexOut.textContent = '—';
+        return;
+      }
+      // Cloned rather than read, because marble.text stops at the node's own
+      // children: a container's textContent would name the delete buttons
+      // sitting inside it, which the file has never heard of.
+      const text = marble.clone(target).textContent.trim().replace(/\s+/g, ' ');
+      const tag = target.tagName.toLowerCase();
+      label.textContent = text ? `${tag} “${text.slice(0, 22)}${text.length > 22 ? '…' : ''}”` : tag;
+
+      // An element offering two properties is asking a question the picker has
+      // to put, so the chips exist only when there is something to choose.
+      const offered = properties(target);
+      props.replaceChildren(
+        ...(offered.length > 1
+          ? offered.map((name) => {
+              const button = document.createElement('button');
+              button.className = 'marble-picker-act';
+              button.type = 'button';
+              button.dataset.property = name;
+              button.setAttribute('aria-pressed', String(name === property));
+              button.textContent = name === 'color' ? 'ink' : name.replace('-color', '');
+              return button;
+            })
+          : []),
+      );
+    }
+
+    // A node deleted out from under the picker is not a selection any more.
+    function forget() {
+      if (!target || target.isConnected) return;
+      target = null;
+      property = null;
+      describe();
+    }
+
+    function choose(el) {
+      clearTimeout(settling);
+      target?.classList.remove('marble-paint-target');
+      target = el;
+      const offered = properties(el);
+      // Keeping the property across targets means repainting five notes' ink is
+      // five clicks rather than ten.
+      property = offered.includes(property) ? property : offered[0] ?? null;
+      el.classList.add('marble-paint-target');
+      describe();
+      seed();
+    }
+
+    // Both halves go through here, so the page and the file are handed the same
+    // bytes at every moment. The colour is written as an attribute rather than
+    // through el.style, because the CSSOM reserializes the entire declaration
+    // block on the way in: one preview respaces declarations no gesture touched
+    // and prints #fef7b9 back out as rgb(254, 247, 185), and the next read off
+    // the element carries all of that into the file.
+    function write(value) {
+      const style = withDeclaration(target.getAttribute('style'), property, value);
+      if (style) target.setAttribute('style', style);
+      else target.removeAttribute('style');
+      hexOut.textContent = value ?? 'unset';
+      return style;
+    }
+
+    // A colour under a moving pointer is not a decision yet, so it stays in the
+    // page: an op per pointermove would be a hundred splices for one gesture.
+    function preview(value) {
+      if (alive()) write(value);
+    }
+
+    // And this is the decision — one op, on release.
+    function commit(value) {
+      if (!alive()) return;
+      const id = marble.id(target);
+      if (!id) return;
+      const style = write(value);
+      marble.op(
+        { type: 'setAttr', id, name: 'style', value: style || null },
+        { immediate: true },
+      );
+    }
+
+    toggle.addEventListener('click', () => {
+      const opening = picker.dataset.open === '0';
+      open(opening);
+      arm(opening && !alive());
+    });
+
+    pick.addEventListener('click', () => arm(!armed));
+
+    clear.addEventListener('click', () => commit(null));
+
+    props.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-property]');
+      if (!button) return;
+      property = button.dataset.property;
+      describe();
+      seed();
+    });
+
+    // Pointing at a target. A paintable node is usually also editable or
+    // draggable, so the aim has to be taken away from those before they act on
+    // it — which is what capturing and preventing the event does. Holding Alt
+    // aims without arming first, for a hand that already knows what it wants.
+    document.addEventListener(
+      'pointerdown',
+      (event) => {
+        if (event.button !== 0 || picker.contains(event.target)) return;
+        // The chrome's own controls keep their clicks — one of which may be
+        // about to delete whatever is currently selected.
+        if (event.target.closest?.('.marble-grip')) {
+          setTimeout(forget);
+          return;
+        }
+
+        const hit = event.target.closest?.(`[${PAINT}]`);
+        if (!hit || !(armed || event.altKey)) {
+          if (armed && !hit) arm(false);
+          return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+        open(true);
+        arm(false);
+        choose(hit);
+      },
+      true,
+    );
+
+    addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (armed) arm(false);
+      else if (picker.dataset.open === '1') open(false);
+    });
+
+    function aim(event) {
+      const rect = disc.getBoundingClientRect();
+      const dx = event.clientX - rect.left - rect.width / 2;
+      const dy = event.clientY - rect.top - rect.height / 2;
+      hue = Math.round(((Math.atan2(dx, -dy) * 180) / Math.PI + 360) % 360);
+      saturation = Math.min(100, Math.round((Math.hypot(dx, dy) / (rect.width / 2)) * 140));
+      preview(draw());
+    }
+
+    disc.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      disc.setPointerCapture(event.pointerId);
+      aim(event);
+      const drag = (move) => move.buttons && aim(move);
+      const drop = () => {
+        disc.removeEventListener('pointermove', drag);
+        commit(draw());
+      };
+      disc.addEventListener('pointermove', drag);
+      disc.addEventListener('pointerup', drop, { once: true });
+      disc.addEventListener('pointercancel', drop, { once: true });
+    });
+
+    // A run of arrow keys is one gesture too, so it files one op once the hand
+    // stops rather than one per key.
+    let settling = null;
+    disc.addEventListener('keydown', (event) => {
+      const step = event.shiftKey ? 12 : 3;
+      if (event.key === 'ArrowLeft') hue = (hue - step + 360) % 360;
+      else if (event.key === 'ArrowRight') hue = (hue + step) % 360;
+      else if (event.key === 'ArrowUp') saturation = Math.min(100, saturation + step);
+      else if (event.key === 'ArrowDown') saturation = Math.max(0, saturation - step);
+      else return;
+      event.preventDefault();
+      preview(draw());
+      clearTimeout(settling);
+      settling = setTimeout(() => commit(draw()), 350);
+    });
+
+    light.addEventListener('input', () => preview(draw()));
+    light.addEventListener('change', () => commit(draw()));
+
+    // The native picker is the same colour said exactly, for the eyedropper and
+    // for the hand that arrived with a hex already in mind.
+    exact.addEventListener('input', () => {
+      const [r, g, b] = [1, 3, 5].map((at) => parseInt(exact.value.slice(at, at + 2), 16));
+      const hsl = toHsl(r, g, b);
+      hue = hsl.h;
+      saturation = hsl.s;
+      light.value = String(Math.min(94, Math.max(12, hsl.l)));
+      preview(draw());
+    });
+    exact.addEventListener('change', () => commit(draw()));
+
+    swatches.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-token]');
+      if (!button) return;
+      commit(`var(${button.dataset.token})`);
+      seed();
+    });
+
+    // ==== part: add ====
+
+    // <button data-marble-add="#tpl-section" data-marble-into="#outline">
+    wirers.push(wireAdders);
+
+    function wireAdders(root) {
+      for (const button of within(root, '[data-marble-add]')) {
+        if (!claim(button, 'adder')) continue;
+
+        button.addEventListener('click', () => {
+          const template = document.querySelector(button.dataset.marbleAdd);
+          const into = button.dataset.marbleInto;
+          // "prev" targets the list right before the button, so per-item adders
+          // don't each need a unique selector.
+          const container =
+            into === 'prev' ? button.previousElementSibling : document.querySelector(into);
+          const seed = template?.content?.firstElementChild;
+          if (!seed || !container) {
+            console.error('[marble] add: missing template or container', button.dataset);
+            return;
+          }
+
+          const node = seed.cloneNode(true);
+          assignIdsIn(node);
+          // Serialized before wiring, so no transient chrome lands in the file.
+          const html = marble.source.outer(node);
+
+          container.append(node);
+          marble.adopt(node);
+          const op = { type: 'insert', html, parentId: marble.id(container), beforeId: null };
+          const inverse = marble.invert(op);
+          if (inverse) marble.record({ redo: [op], undo: [inverse] });
+          marble.op(op, { immediate: true });
+
+          node.querySelector('[data-marble-editable]')?.focus();
+        });
+      }
+    }
+
+
+    // ==== part: history ====
+
+    // Undo/redo is a carrier capability; binding the keys is the app's call,
+    // same as drawing a save indicator. Native inputs keep the browser's own
+    // undo — marble editables preventDefault so the stacks do not fight.
+    addEventListener('keydown', (event) => {
+      const mod = event.metaKey || event.ctrlKey;
+      if (!mod || event.altKey) return;
+      const key = event.key.toLowerCase();
+      const isUndo = key === 'z' && !event.shiftKey;
+      const isRedo = (key === 'z' && event.shiftKey) || key === 'y';
+      if (!isUndo && !isRedo) return;
+
+      const target = event.target;
+      if (
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        (target instanceof HTMLElement &&
+          target.isContentEditable &&
+          !target.hasAttribute('data-marble-editable') &&
+          !target.closest('[data-marble-editable]'))
+      ) {
+        return;
+      }
+
+      // A staged proposal is not history yet — Mod+Z discards it instead.
+      if (isUndo && typeof marble.discardStaged === 'function' && marble.discardStaged()) {
+        event.preventDefault();
+        return;
+      }
+
+      if (isUndo && marble.canUndo) {
+        event.preventDefault();
+        marble.undo();
+      } else if (isRedo && marble.canRedo) {
+        event.preventDefault();
+        marble.redo();
+      }
+    });
+
+    // ==== part: status ====
+
+    // The carrier reports whether a change reached the file; drawing that is
+    // the app's call, and an app that wants no save indicator deletes this.
+
+    css.push(`
+      .marble-status {
+        position: fixed; right: 1rem; bottom: 1rem; z-index: 9999;
+        padding: .3rem .6rem; border-radius: 999px;
+        font: 500 11px ui-monospace, SFMono-Regular, Menlo, monospace;
+        letter-spacing: .04em; pointer-events: none;
+        opacity: 0; transition: opacity .25s ease;
+        background: rgba(20, 22, 26, .92); color: #b7c0cc; border: 1px solid rgba(255,255,255,.12);
+      }
+      .marble-status[data-state="saving"] { opacity: 1; }
+      .marble-status[data-state="saved"]  { opacity: .55; }
+      .marble-status[data-state="error"]  { opacity: 1; background: #46201f; color: #ff9b9b; }
+    `);
+
+    const status = document.createElement('div');
+    status.className = 'marble-status';
+    status.setAttribute(TRANSIENT, '');
+    document.body.append(status);
+
+    let statusTimer = null;
+    document.addEventListener('marble:status', ({ detail }) => {
+      status.dataset.state = detail.state;
+      status.textContent =
+        detail.state === 'saving'
+          ? 'saving…'
+          : detail.state === 'saved'
+            ? 'saved'
+            : `error — ${detail.message}`;
+      clearTimeout(statusTimer);
+      if (detail.state === 'saved') {
+        statusTimer = setTimeout(() => (status.dataset.state = 'idle'), 1200);
+      }
+    });
+
+    // ==== part: tail ====
+
+    const style = document.createElement('style');
+    style.setAttribute(TRANSIENT, '');
+    style.textContent = css.join('\n');
+    document.head.append(style);
+
+    // Anything a hand can act on has to be addressable in the file first.
+    const ADDRESSABLE = addressable.join(', ');
+    marble.address(document.querySelectorAll(ADDRESSABLE));
+
+    // Runs now over the document as it stands, and again over anything that
+    // arrives later — an insert, an accepted proposal, an edit made to the file
+    // in another window.
+    marble.register((root) => {
+      for (const wirer of wirers) wirer(root);
+    });
+  };
+
+  // The carrier is injected after the document has been parsed, so this waits
+  // rather than the other way round. No carrier, no affordances: the document
+  // is still a page you can read, it just isn't one you can change.
+  if (window.marble) begin(window.marble);
+  else addEventListener('marble:ready', (event) => begin(event.detail), { once: true });
+})();
+</script>
+
+<script>
+// The tools this document has been taught, kept by this document.
+//
+// A factory is a pure function from an example element to a list of ops. Pure
+// on purpose: a button that asks a model on every press is an instruction in
+// costume, re-decided and re-priced each time it is used. Registering the
+// function instead means the model is paid once, when the factory is written,
+// and every tool it makes afterwards is free and exact.
+//
+// Not hung on window.marble, because which tools this document owns is this
+// document's affair. The carrier's job is to write ops to the file; it has no
+// opinion about who generated them.
+(() => {
+  const factories = new Map();
+
+  window.sandbox = {
+    // Called by generated code, which is why the surface is this small.
+    defineTool: (id, fn) => {
+      if (typeof fn !== 'function') throw new Error(`defineTool("${id}") needs a function`);
+      factories.set(id, fn);
+    },
+    // Ops out, nothing written: the caller decides whether they reach the file,
+    // so the same call serves a click and a replay during a cascade.
+    runTool: (id, input) => {
+      const fn = factories.get(id);
+      if (!fn) return [];
+      const ops = fn(input);
+      return Array.isArray(ops) ? ops : [];
+    },
+    hasTool: (id) => factories.has(id),
+    // The cascade needs to know what it is about to replay over.
+    toolIds: () => [...factories.keys()],
+  };
+})();
+</script>
+
+<script>
+// The intent layer this document carries, copied from lib/intent.js.
+//
+// Selection, the gestures too ambiguous to be ops on their own, and the review
+// pass that decides whether a model's answer reaches the file. It lives here
+// rather than in the carrier because "what is worth pointing at" is a question
+// about this document and not about documents in general: the sandbox says its
+// blocks, notes and widgets are worth pointing at, and another app is entitled
+// to disagree. The carrier is only the thing that can write the answer down.
+//
+// Written against window.marble and fetch('/intent'), and nothing else.
+
+// ==== part: shared ====
+(() => {
+  const begin = (marble) => {
+    const TRANSIENT = 'data-marble-transient';
+    const SELECTED = 'data-marble-selected';
+    const PROPOSED = 'data-marble-proposed';
+    // What is being worked on right now. A question takes seconds to answer and
+    // the selection that asked it does not last that long, so the mark goes on the
+    // elements rather than on the box that was drawn round them.
+    const PENDING = 'data-marble-pending';
+
+    // What a person is allowed to point at. Affordances imply selectability, and
+    // `data-marble-selectable` marks the rest — a figure, a widget, a panel.
+    const SELECTABLE = [
+      '[data-marble-selectable]',
+      '[data-marble-widget]',
+      '[data-marble-editable]',
+      '[data-marble-removable]',
+      '[data-marble-sortable] > *',
+      // Anything a model generated, so a promoted tool can be pointed at and
+      // read back as the sentence that specified it. Without this the ladder
+      // only goes up.
+      '[data-marble-instruction]',
+    ].join(',');
+
+    // Controls whose own drag means something. `.wheel` and `.note-lift` are
+    // this document's, which is the sort of thing only this document knows:
+    // dragging across a colour wheel is picking a colour, not drawing a box.
+    const NON_MARQUEE =
+      'a, button, input, select, textarea, [contenteditable],' +
+      ' .marble-sel, .marble-grip, .wheel, .note-lift';
+
+    const transient = (el) => el.hasAttribute(TRANSIENT);
+
+    // ==== part: chrome ====
+
+    // ------------------------------------------------------------------- chrome
+
+    const style = document.createElement('style');
+    style.setAttribute(TRANSIENT, '');
+    style.textContent = `
+      [${SELECTED}] { outline: 1px dashed rgba(77, 126, 168, .85); outline-offset: 3px; }
+      .marble-band {
+        position: fixed; z-index: 9997; pointer-events: none;
+        border: 1px solid rgba(77, 126, 168, .8);
+        background: rgba(77, 126, 168, .08);
+      }
+      .marble-sel { position: fixed; z-index: 9998; pointer-events: none; }
+      .marble-sel-box {
+        position: absolute; inset: 0;
+        border: 1px solid rgba(77, 126, 168, .55); border-radius: 2px;
+      }
+      .marble-sel-handle {
+        position: absolute; width: 9px; height: 9px; pointer-events: auto;
+        background: #fff; border: 1.5px solid #4d7ea8; border-radius: 1px;
+      }
+      .marble-sel-handle[data-corner="nw"] { left: -5px; top: -5px; cursor: nwse-resize; }
+      .marble-sel-handle[data-corner="ne"] { right: -5px; top: -5px; cursor: nesw-resize; }
+      .marble-sel-handle[data-corner="sw"] { left: -5px; bottom: -5px; cursor: nesw-resize; }
+      .marble-sel-handle[data-corner="se"] { right: -5px; bottom: -5px; cursor: nwse-resize; }
+      .marble-bar {
+        position: absolute; left: 0; bottom: calc(100% + 9px);
+        display: flex; align-items: center; gap: 6px; pointer-events: auto;
+        padding: 5px 6px; border-radius: 7px; white-space: nowrap;
+        background: rgba(20, 22, 26, .95); border: 1px solid rgba(255, 255, 255, .13);
+        box-shadow: 0 6px 22px rgba(0, 0, 0, .28);
+        font: 500 11.5px/1 ui-sans-serif, system-ui, sans-serif; color: #d7dee8;
+      }
+      .marble-bar-count {
+        padding: 0 6px; color: #8c98a8; letter-spacing: .03em;
+        font: 500 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .marble-bar input {
+        width: 15rem; padding: 5px 8px; border-radius: 5px;
+        border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .06);
+        color: #eef2f7; font: inherit; outline: none;
+      }
+      .marble-bar input:focus { border-color: rgba(155, 182, 207, .7); }
+      .marble-bar input::placeholder { color: #6f7a89; }
+      .marble-bar button {
+        padding: 5px 9px; border-radius: 5px; cursor: pointer; font: inherit;
+        border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .07);
+        color: #e7edf4;
+      }
+      .marble-bar button:hover { background: rgba(155, 182, 207, .22); }
+      .marble-bar button[disabled] { opacity: .45; cursor: default; }
+      .marble-bar .marble-bar-primary { background: #3f6d94; border-color: #4d7ea8; color: #fff; }
+      .marble-bar .marble-bar-primary:hover { background: #4d7ea8; }
+      .marble-bar[data-state="busy"] .marble-bar-count { color: #cbd6e4; }
+      .marble-bar[data-state="error"] .marble-bar-count { color: #ff9b9b; }
+
+      /* After the selection outline, so a thing being worked on says so even
+         while it is still selected. The outline breathes rather than the
+         background filling, because the element's own background is content. */
+      [${PENDING}] {
+        outline: 1.5px dashed rgba(155, 182, 207, .95); outline-offset: 3px;
+        animation: marble-waiting 1.4s ease-in-out infinite;
+      }
+      @keyframes marble-waiting {
+        0%, 100% { outline-color: rgba(155, 182, 207, .22); }
+        50% { outline-color: rgba(155, 182, 207, .95); }
+      }
+
+      .marble-runs {
+        position: fixed; right: 14px; bottom: 14px; z-index: 9996;
+        display: flex; flex-direction: column; gap: 6px; width: 16.5rem;
+        max-height: 62vh; overflow-y: auto;
+        font: 400 11.5px/1.45 ui-sans-serif, system-ui, sans-serif;
+      }
+      .marble-run {
+        flex: none; padding: 7px 8px 8px; border-radius: 7px; cursor: pointer;
+        background: rgba(20, 22, 26, .95); border: 1px solid rgba(255, 255, 255, .13);
+        box-shadow: 0 6px 22px rgba(0, 0, 0, .28); color: #d7dee8;
+      }
+      .marble-run:hover { border-color: rgba(155, 182, 207, .5); }
+      .marble-run-head {
+        display: flex; align-items: center; gap: 6px; color: #8c98a8;
+        font: 500 10px ui-monospace, SFMono-Regular, Menlo, monospace;
+        letter-spacing: .03em;
+      }
+      .marble-run-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: #8c98a8; }
+      .marble-run-time { margin-left: auto; font-variant-numeric: tabular-nums; }
+      .marble-run-drop {
+        margin: -4px -4px -4px 0; padding: 0 3px; border: 0; background: none;
+        color: #6f7a89; cursor: pointer;
+        font: 400 14px/1 ui-sans-serif, system-ui, sans-serif;
+      }
+      .marble-run-drop:hover { color: #e7edf4; }
+      .marble-run-said, .marble-run-note {
+        display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
+        overflow: hidden;
+      }
+      .marble-run-said { margin-top: 5px; color: #e7edf4; }
+      .marble-run-note { margin-top: 4px; color: #9fb0c2; }
+      .marble-run-actions { display: flex; gap: 5px; margin-top: 7px; }
+      .marble-run-actions button {
+        padding: 3px 8px; border-radius: 5px; cursor: pointer;
+        font: 500 11px ui-sans-serif, system-ui, sans-serif;
+        border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .07);
+        color: #e7edf4;
+      }
+      .marble-run-actions button:hover { background: rgba(155, 182, 207, .22); }
+      .marble-run-actions .marble-bar-primary { background: #3f6d94; border-color: #4d7ea8; color: #fff; }
+      .marble-run[data-status="thinking"] .marble-run-dot {
+        background: #4d7ea8; animation: marble-pulse 1.2s ease-in-out infinite;
+      }
+      @keyframes marble-pulse { 0%, 100% { opacity: .3; } 50% { opacity: 1; } }
+      .marble-run[data-status="ready"] { border-color: rgba(155, 182, 207, .45); }
+      .marble-run[data-status="ready"] .marble-run-dot { background: #cbd6e4; }
+      .marble-run[data-status="showing"] .marble-run-dot { background: #7fc9a5; }
+      .marble-run[data-status="failed"] .marble-run-dot { background: #ff9b9b; }
+      .marble-run[data-status="failed"] .marble-run-note { color: #ff9b9b; }
+
+      [${PROPOSED}] {
+        outline: 1px solid rgba(77, 126, 168, .9); outline-offset: 3px;
+        background: rgba(77, 126, 168, .08);
+        animation: marble-land .5s ease-out;
+      }
+      @keyframes marble-land {
+        from { background: rgba(77, 126, 168, .3); }
+        to { background: rgba(77, 126, 168, .08); }
+      }
+      .marble-review {
+        position: fixed; z-index: 9999; max-width: 30rem;
+        padding: 9px 10px; border-radius: 7px;
+        background: rgba(20, 22, 26, .96); border: 1px solid rgba(255, 255, 255, .13);
+        box-shadow: 0 8px 26px rgba(0, 0, 0, .3);
+        font: 400 12px/1.45 ui-sans-serif, system-ui, sans-serif; color: #d7dee8;
+      }
+      .marble-review-note { margin-bottom: 8px; color: #e7edf4; }
+      .marble-review-actions { display: flex; gap: 6px; align-items: center; }
+      .marble-review button {
+        padding: 4px 10px; border-radius: 5px; cursor: pointer;
+        font: 500 11.5px ui-sans-serif, system-ui, sans-serif;
+        border: 1px solid rgba(255, 255, 255, .14); background: rgba(255, 255, 255, .07);
+        color: #e7edf4;
+      }
+      .marble-review button:hover { background: rgba(155, 182, 207, .22); }
+      .marble-review .marble-bar-primary { background: #3f6d94; border-color: #4d7ea8; color: #fff; }
+      .marble-review-toggle { margin-left: auto; color: #8c98a8 !important; }
+      .marble-review-ops {
+        margin: 8px 0 0; max-height: 11rem; overflow: auto; white-space: pre-wrap;
+        font: 400 10px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; color: #9fb0c2;
+        border-top: 1px solid rgba(255, 255, 255, .1); padding-top: 7px;
+      }
+    `;
+    document.head.append(style);
+
+    const overlay = document.createElement('div');
+    overlay.className = 'marble-sel';
+    overlay.setAttribute(TRANSIENT, '');
+    overlay.hidden = true;
+    overlay.innerHTML = `
+      <div class="marble-sel-box"></div>
+      <div class="marble-sel-handle" data-corner="nw"></div>
+      <div class="marble-sel-handle" data-corner="ne"></div>
+      <div class="marble-sel-handle" data-corner="sw"></div>
+      <div class="marble-sel-handle" data-corner="se"></div>
+      <div class="marble-bar">
+        <span class="marble-bar-count"></span>
+        <input type="text" placeholder="tell it what to do…" aria-label="Instruction">
+        <button data-act="prose" hidden>prose</button>
+        <button data-act="factory">Make a tool</button>
+        <button class="marble-bar-primary" data-act="dtrt">Do The Right Thing</button>
+      </div>
+    `;
+    document.body.append(overlay);
+
+    const bar = overlay.querySelector('.marble-bar');
+    const count = overlay.querySelector('.marble-bar-count');
+    const prompt = overlay.querySelector('.marble-bar input');
+    const proseButton = overlay.querySelector('[data-act="prose"]');
+
+    // A node either carries the prose that generated it, or a pointer to the
+    // record of the instruction that touched it.
+    const provenanceOf = (el) =>
+      el?.getAttribute('data-marble-instruction') ? 'instruction' :
+      el?.getAttribute('data-marble-intent') ? 'intent' : null;
+
+    // ==== part: selection ====
+
+    // ---------------------------------------------------------------- selection
+
+    const selection = new Set();
+
+    // What the count chip says when it is saying something other than a count —
+    // scrolling repositions the box, and a reflow must not eat the message.
+    let label = null;
+
+    // Something the toolbar has to refuse outright. An answer that goes wrong has a
+    // card in the tray to say so on; a gesture turned away never got that far, and
+    // the chip is the only place left to say it.
+    let complaint = null;
+
+    // The toolbar can only speak for the selection it is attached to, so the one
+    // thing it has to ask `pending` is whether that selection is being worked on.
+    // Everything else a run has to say, it says in the tray.
+    let working = () => null;
+
+    const candidates = () =>
+      [...document.querySelectorAll(SELECTABLE)].filter(
+        (el) => !transient(el) && !el.closest(`[${TRANSIENT}]`),
+      );
+
+    // The nearest thing worth pointing at, so a click on a caption selects the
+    // caption and not the whole figure.
+    const selectableFrom = (node) => {
+      const el = node instanceof Element ? node : node?.parentElement;
+      const found = el?.closest(SELECTABLE);
+      return found && !found.closest(`[${TRANSIENT}]`) ? found : null;
+    };
+
+    // A selection containing both a parent and its child is almost never what was
+    // meant, and it makes the source slices sent to a model redundant.
+    function dropNested() {
+      for (const el of [...selection]) {
+        for (const other of selection) {
+          if (other !== el && other.contains(el)) selection.delete(el);
+        }
+      }
+    }
+
+    function render() {
+      for (const el of document.querySelectorAll(`[${SELECTED}]`)) {
+        if (!selection.has(el)) el.removeAttribute(SELECTED);
+      }
+      for (const el of selection) el.setAttribute(SELECTED, '');
+
+      if (!selection.size) {
+        overlay.hidden = true;
+        return;
+      }
+
+      let left = Infinity;
+      let top = Infinity;
+      let right = -Infinity;
+      let bottom = -Infinity;
+      for (const el of selection) {
+        const r = el.getBoundingClientRect();
+        left = Math.min(left, r.left);
+        top = Math.min(top, r.top);
+        right = Math.max(right, r.right);
+        bottom = Math.max(bottom, r.bottom);
+      }
+      const pad = 4;
+      overlay.hidden = false;
+      overlay.style.left = `${left - pad}px`;
+      overlay.style.top = `${top - pad}px`;
+      overlay.style.width = `${right - left + pad * 2}px`;
+      overlay.style.height = `${bottom - top + pad * 2}px`;
+      const busy = !complaint && !label && working();
+      count.textContent = complaint ?? label ?? busy ?? `${selection.size} selected`;
+      bar.dataset.state = complaint ? 'error' : busy ? 'busy' : 'idle';
+      // Anything a model wrote can be read back as the sentence that wrote it.
+      const only = selection.size === 1 ? [...selection][0] : null;
+      proseButton.hidden = !provenanceOf(only);
+      // Keep the toolbar on screen when the selection runs off the top.
+      bar.style.bottom = top < 56 ? 'auto' : '';
+      bar.style.top = top < 56 ? 'calc(100% + 9px)' : '';
+    }
+
+    // The box tracks the page, so it has to follow scrolling and reflow.
+    let frame = null;
+    const reposition = () => {
+      if (frame || !selection.size) return;
+      frame = requestAnimationFrame(() => {
+        frame = null;
+        render();
+      });
+    };
+    addEventListener('scroll', reposition, { passive: true, capture: true });
+    addEventListener('resize', reposition, { passive: true });
+
+    // Saying no to a gesture. It holds until the selection changes, which is the
+    // next thing anyone does after being told no.
+    function refuse(message) {
+      complaint = message;
+      render();
+    }
+
+    function setSelection(elements) {
+      label = null;
+      complaint = null;
+      selection.clear();
+      for (const el of elements) selection.add(el);
+      dropNested();
+      render();
+    }
+
+    function toggle(el) {
+      if (selection.has(el)) {
+        selection.delete(el);
+        render();
+        return;
+      }
+      // Shift-clicking inside something already selected reads as "this, more
+      // precisely" rather than "both", so the ancestor gives way.
+      for (const other of [...selection]) if (other.contains(el)) selection.delete(other);
+      selection.add(el);
+      dropNested();
+      render();
+    }
+
+    const clear = () => setSelection([]);
+
+    // ==== part: marquee ====
+
+    // ------------------------------------------------------------------ marquee
+
+    let band = null;
+    let anchor = null;
+
+    addEventListener('mousedown', (event) => {
+      if (event.button !== 0 || overlay.contains(event.target)) return;
+
+      const target = event.target;
+      const hit = selectableFrom(target);
+
+      // Shift-click builds the selection up one element at a time, and has to win
+      // over the browser's own click behaviour on editable text.
+      if (event.shiftKey && hit) {
+        event.preventDefault();
+        toggle(hit);
+        return;
+      }
+
+      // A drag that starts on live content is that content's own business.
+      if (target.closest?.(NON_MARQUEE)) return;
+
+      // Only the Widgets zone trades a drag for a box. Everywhere else in this
+      // document a drag across words is the browser's own text selection — the
+      // Prose zone depends on it — so selection elsewhere is shift-click.
+      if (!target.closest?.('.widgets')) return;
+
+      anchor = { x: event.clientX, y: event.clientY, moved: false };
+    });
+
+    addEventListener('mousemove', (event) => {
+      if (!anchor) return;
+      const dx = event.clientX - anchor.x;
+      const dy = event.clientY - anchor.y;
+      if (!anchor.moved && Math.hypot(dx, dy) < 5) return;
+
+      if (!anchor.moved) {
+        anchor.moved = true;
+        band = document.createElement('div');
+        band.className = 'marble-band';
+        band.setAttribute(TRANSIENT, '');
+        document.body.append(band);
+      }
+      event.preventDefault();
+      getSelection()?.removeAllRanges();
+
+      const rect = {
+        left: Math.min(anchor.x, event.clientX),
+        top: Math.min(anchor.y, event.clientY),
+        right: Math.max(anchor.x, event.clientX),
+        bottom: Math.max(anchor.y, event.clientY),
+      };
+      Object.assign(band.style, {
+        left: `${rect.left}px`,
+        top: `${rect.top}px`,
+        width: `${rect.right - rect.left}px`,
+        height: `${rect.bottom - rect.top}px`,
+      });
+      anchor.rect = rect;
+    });
+
+    addEventListener('mouseup', (event) => {
+      if (!anchor) return;
+      const dragged = anchor.moved;
+      const rect = anchor.rect;
+      anchor = null;
+      band?.remove();
+      band = null;
+
+      if (!dragged) {
+        // A plain click on the background dismisses; on content, leaves it alone.
+        if (!selectableFrom(event.target) && !overlay.contains(event.target)) clear();
+        return;
+      }
+
+      const caught = candidates().filter((el) => {
+        const r = el.getBoundingClientRect();
+        return (
+          r.width > 0 &&
+          r.right > rect.left &&
+          r.left < rect.right &&
+          r.bottom > rect.top &&
+          r.top < rect.bottom
+        );
+      });
+      setSelection(event.shiftKey ? [...selection, ...caught] : caught);
+    });
+
+    addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      if (document.activeElement === prompt) prompt.blur();
+      else if (selection.size) clear();
+    });
+
+    // ==== part: handles ====
+
+    // ------------------------------------------------------------ corner handles
+
+    // Dragging a corner is the one gesture in this layer that carries a magnitude,
+    // and `scale` is deliberately not an op: it is a request for an interpretation.
+    let onScale = () => {};
+
+    for (const handle of overlay.querySelectorAll('.marble-sel-handle')) {
+      handle.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const start = overlay.getBoundingClientRect();
+        const corner = handle.dataset.corner;
+        const outward = { nw: [-1, -1], ne: [1, -1], sw: [-1, 1], se: [1, 1] }[corner];
+        let scale = { x: 1, y: 1 };
+
+        const onMove = (move) => {
+          const dx = (move.clientX - event.clientX) * outward[0];
+          const dy = (move.clientY - event.clientY) * outward[1];
+          scale = {
+            x: Math.max(0.15, (start.width + dx) / start.width),
+            y: Math.max(0.15, (start.height + dy) / start.height),
+          };
+          overlay.style.width = `${Math.max(24, start.width * scale.x)}px`;
+          overlay.style.height = `${Math.max(24, start.height * scale.y)}px`;
+          if (corner === 'nw' || corner === 'ne') {
+            overlay.style.top = `${start.bottom - start.height * scale.y}px`;
+          }
+          if (corner === 'nw' || corner === 'sw') {
+            overlay.style.left = `${start.right - start.width * scale.x}px`;
+          }
+        };
+
+        const onUp = () => {
+          removeEventListener('mousemove', onMove);
+          removeEventListener('mouseup', onUp);
+          render();
+          const changed = Math.abs(scale.x - 1) > 0.06 || Math.abs(scale.y - 1) > 0.06;
+          if (changed && selection.size) onScale(scale);
+        };
+
+        addEventListener('mousemove', onMove);
+        addEventListener('mouseup', onUp);
+      });
+    }
+
+    bar.addEventListener('click', (event) => {
+      const act = event.target.closest('[data-act]')?.dataset.act;
+      if (act === 'dtrt') start({ kind: 'dtrt' });
+      else if (act === 'factory') makeFactory();
+      else if (act === 'prose') openProse([...selection][0]);
+    });
+
+    prompt.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || !prompt.value.trim()) return;
+      const text = prompt.value.trim();
+      const target = regenerating;
+      regenerating = null;
+      prompt.value = '';
+      prompt.placeholder = 'tell it what to do…';
+      // The field empties rather than locking. Asking takes seconds, and someone
+      // who has asked one thing is free to ask another or to let go of the
+      // selection entirely — the question is the tray's business now.
+      //
+      // Editing the prose a tool was made from and running it again is the
+      // downward half of promotion: the sentence remains the source of truth.
+      // For a factory that goes further — the rewrite is replayed over
+      // everything the old version made, so the family does not drift apart.
+      if (factoryName(target)) {
+        // Its own source goes along as a target: the rewrite has to remove the
+        // script that registers the old function, and an op cannot name an
+        // element the model was never shown.
+        const source = marble.byId(target.getAttribute(SOURCE));
+        start({
+          kind: 'factory',
+          instruction: text,
+          targets: source ? [target, source] : [target],
+          where: WORKSHOP,
+          expand: () => cascade(target),
+        });
+        return;
+      }
+      start(
+        target
+          ? { kind: 'promote', instruction: text, targets: [target] }
+          : { kind: 'instruct', instruction: text },
+      );
+    });
+
+    // Reading a generated thing back as the prose that made it.
+    let regenerating = null;
+
+    async function openProse(el) {
+      const kind = provenanceOf(el);
+      if (!kind) return;
+
+      let text = el.getAttribute('data-marble-instruction');
+      let origin = 'carried by the tool itself';
+
+      if (!text) {
+        const id = el.getAttribute('data-marble-intent');
+        const entry = await fetch(
+          `/intents?app=${encodeURIComponent(marble.app)}&id=${encodeURIComponent(id)}`,
+        )
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null);
+        text = entry?.instruction || entry?.note || '';
+        origin = entry ? `${entry.kind} · ${new Date(entry.t).toLocaleString()}` : `no record of ${id}`;
+      }
+
+      regenerating = el;
+      prompt.value = text;
+      prompt.placeholder = 'edit the prose, then press Enter to regenerate';
+      label = origin;
+      render();
+      prompt.focus();
+      prompt.select();
+    }
+    // The toolbar is chrome, not content: clicking it must not clear the box.
+    bar.addEventListener('mousedown', (event) => event.stopPropagation());
+
+    // ==== part: pending ====
+
+    // ------------------------------------------------------------------ pending
+
+    // A question outlives the pointing that asked it. Everything else in this
+    // layer is anchored to a selection — the box, the handles, the toolbar — so
+    // letting go of one used to take away the only sign that a model was still
+    // working, and the answer, when it came, either landed on a page whose person
+    // had moved on or was shoved aside by the next question.
+    //
+    // So a run is a thing in its own right: what was asked, of what, how long it
+    // has been going, and whether it has been looked at yet. The tray is the one
+    // piece of chrome here anchored to the viewport rather than to a selection,
+    // because it is the only piece that has to outlive one.
+
+    const STATUS = {
+      thinking: 'thinking…',
+      ready: 'ready to review',
+      showing: 'on the page',
+      failed: 'failed',
+    };
+
+    // A gesture has no sentence of its own, so the tray says what was asked of it
+    // — the same reading the server's prompt takes.
+    const GIST = {
+      dtrt: 'the selection is the question',
+      scale: 'a corner drag, read as a restyle',
+      promote: 'keep this as something that runs without a model',
+    };
+
+    const runs = [];
+    const cards = new Map();
+    let hovered = null;
+    let ticking = null;
+    let counter = 0;
+
+    const tray = document.createElement('div');
+    tray.className = 'marble-runs';
+    tray.setAttribute(TRANSIENT, '');
+    tray.hidden = true;
+    document.body.append(tray);
+
+    const asked = (run) => run.instruction || GIST[run.kind] || run.kind;
+
+    // Before the model has said anything there is nothing to show but the stage it
+    // is at, which is still more than a spinner: one of these means the question
+    // has left, and the other means it came back and is being asked again.
+    const PHASE = {
+      requesting: 'sending the question…',
+      // A model that is thinking is often not saying anything, and with the Claude
+      // CLI it cannot: it forwards the thinking deltas with the words stripped out.
+      // Which block it is in survives, and so does the token count, so that is what
+      // is shown rather than a spinner standing in for both.
+      thinking: 'thinking…',
+      writing: 'writing the answer…',
+      correcting: 'refused — asking again',
+    };
+
+    // A model thinks in paragraphs and the tray is three lines wide, so what is
+    // shown is where it has got to rather than everything it has said.
+    const tail = (text) => {
+      const lines = (text ?? '').split('\n').filter((line) => line.trim());
+      return lines[lines.length - 1]?.trim() ?? '';
+    };
+
+    const answered = (run) => {
+      if (run.status === 'failed') return run.error;
+      if (run.status === 'thinking') return tail(run.thinking) || PHASE[run.phase] || '';
+      return run.note;
+    };
+
+    const clock = (ms) => {
+      const seconds = Math.round(ms / 1000);
+      if (seconds < 60) return `${seconds}s`;
+      return `${Math.floor(seconds / 60)}m${String(seconds % 60).padStart(2, '0')}`;
+    };
+
+    // The count is the evidence. A question that has been going for two minutes and
+    // is still producing tokens is working; one that has produced none is stuck,
+    // and now you can tell which without waiting to find out.
+    const elapsed = (run) =>
+      clock((run.ended ?? Date.now()) - run.started) + (run.tokens ? ` · ${run.tokens} tok` : '');
+
+    // What a run is about, said on the page and not only in the tray: while it is
+    // thinking, and while the pointer is over its card. This is what a selection
+    // you have let go of leaves behind.
+    function marks() {
+      const wanted = new Set();
+      for (const run of runs) {
+        if (run.status !== 'thinking' && run !== hovered) continue;
+        for (const el of run.targets) if (el.isConnected) wanted.add(el);
+      }
+      for (const el of document.querySelectorAll(`[${PENDING}]`)) {
+        if (!wanted.has(el)) el.removeAttribute(PENDING);
+      }
+      for (const el of wanted) el.setAttribute(PENDING, '');
+    }
+
+    function card(run) {
+      const node = document.createElement('div');
+      node.className = 'marble-run';
+      node.dataset.run = run.id;
+      node.innerHTML = `
+        <div class="marble-run-head">
+          <span class="marble-run-dot"></span>
+          <span class="marble-run-where"></span>
+          <span class="marble-run-time"></span>
+          <button class="marble-run-drop" data-act="drop" title="Forget this">×</button>
+        </div>
+        <div class="marble-run-said"></div>
+        <div class="marble-run-note"></div>
+        <div class="marble-run-actions">
+          <button class="marble-bar-primary" data-act="show" hidden>Review</button>
+          <button data-act="retry" hidden>Ask again</button>
+          <button data-act="stop" hidden>Stop</button>
+        </div>
+      `;
+      return node;
+    }
+
+    // Which action a run is at the stage for.
+    const OFFERED = { show: 'ready', retry: 'failed', stop: 'thinking' };
+
+    function fill(node, run) {
+      const size = run.targets.length;
+      node.dataset.status = run.status;
+      node.querySelector('.marble-run-where').textContent =
+        `${STATUS[run.status]} · ${size} element${size === 1 ? '' : 's'}`;
+      node.querySelector('.marble-run-time').textContent = elapsed(run);
+      node.querySelector('.marble-run-said').textContent = asked(run);
+
+      const note = node.querySelector('.marble-run-note');
+      note.textContent = answered(run) ?? '';
+      note.hidden = !note.textContent;
+
+      const actions = node.querySelector('.marble-run-actions');
+      for (const button of actions.children) {
+        button.hidden = OFFERED[button.dataset.act] !== run.status;
+      }
+      actions.hidden = ![...actions.children].some((button) => !button.hidden);
+    }
+
+    // Cards are kept and updated rather than rebuilt, so a run does not lose the
+    // pointer that is hovering it every time the clock ticks.
+    function renderRuns() {
+      for (const [id, node] of cards) {
+        if (runs.some((run) => run.id === id)) continue;
+        node.remove();
+        cards.delete(id);
+      }
+      for (const run of runs) {
+        let node = cards.get(run.id);
+        if (!node) {
+          node = card(run);
+          cards.set(run.id, node);
+          tray.append(node);
+        }
+        fill(node, run);
+      }
+      tray.hidden = !runs.length;
+      marks();
+
+      // A clock is only worth running while something is being timed.
+      const timing = runs.some((run) => run.status === 'thinking');
+      if (timing && !ticking) ticking = setInterval(tickRuns, 1000);
+      if (!timing && ticking) {
+        clearInterval(ticking);
+        ticking = null;
+      }
+      // Whether what you are pointing at is being worked on may just have changed.
+      if (selection.size) render();
+    }
+
+    function tickRuns() {
+      for (const run of runs) {
+        if (run.status !== 'thinking') continue;
+        cards.get(run.id).querySelector('.marble-run-time').textContent = elapsed(run);
+      }
+    }
+
+    // Tokens arrive far faster than a card needs repainting, and rebuilding the
+    // tray on each one would cost the pointer whatever it was hovering. So the
+    // card is written to directly, once a frame.
+    function paint(run) {
+      if (run.painting) return;
+      run.painting = true;
+      requestAnimationFrame(() => {
+        run.painting = false;
+        if (run.status !== 'thinking') return;
+
+        // An app that shows its own waiting — chat puts it in the reply — is told
+        // the same thing the tray is, rather than having to reach in for it.
+        run.onProgress?.({
+          text: answered(run),
+          tokens: run.tokens,
+          phase: run.phase,
+          since: Date.now() - run.started,
+        });
+
+        const node = cards.get(run.id);
+        if (!node) return;
+        const note = node.querySelector('.marble-run-note');
+        note.textContent = answered(run);
+        note.hidden = !note.textContent;
+        node.querySelector('.marble-run-time').textContent = elapsed(run);
+      });
+    }
+
+    function open(request) {
+      const run = {
+        ...request,
+        // Page-local. The server mints its own id for the record it keeps of the
+        // exchange, and that one arrives with the answer.
+        id: `run${++counter}`,
+        status: 'thinking',
+        started: Date.now(),
+        ended: null,
+        controller: new AbortController(),
+        intentId: null,
+        note: '',
+        // What the model is saying on its way to an answer, and how much of it
+        // there has been. Neither reaches the file: this is the page watching.
+        thinking: '',
+        tokens: 0,
+        phase: null,
+        error: null,
+        ops: null,
+        // Only a factory rewrite proposes more than it was answered; for everything
+        // else `ops` is the answer and this stays null.
+        answer: null,
+        inverses: null,
+        touched: [],
+      };
+      runs.push(run);
+      renderRuns();
+      return run;
+    }
+
+    function forget(run) {
+      const at = runs.indexOf(run);
+      if (at >= 0) runs.splice(at, 1);
+      if (run === hovered) hovered = null;
+      renderRuns();
+    }
+
+    function fail(run, message) {
+      run.status = 'failed';
+      run.error = message;
+      run.ended = Date.now();
+      renderRuns();
+    }
+
+    // Dismissing an answer that is on the page is discarding it: it was never
+    // going to reach the file, but it is in front of you and has to come off.
+    const drop = (run) => (run === showing ? discard() : forget(run));
+
+    const stop = (run) => {
+      run.controller.abort();
+      forget(run);
+    };
+
+    function retry(run) {
+      if (run.status !== 'failed') return;
+      run.status = 'thinking';
+      run.started = Date.now();
+      run.ended = null;
+      run.error = null;
+      run.thinking = '';
+      run.tokens = 0;
+      run.phase = null;
+      run.controller = new AbortController();
+      renderRuns();
+      ask(run);
+    }
+
+    // Coming back to a run, which means something different at each stage: a
+    // waiting answer is brought onto the page, one already there is scrolled back
+    // to, and a question still in flight or one that failed hands back the
+    // selection it was asked of — with its sentence, so it can be edited and
+    // asked again.
+    function reopen(run) {
+      if (run.status === 'ready') return show(run);
+      if (run.status === 'showing') {
+        placeReview();
+        run.touched
+          .find((el) => el.isConnected)
+          ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+        return;
+      }
+      const alive = run.targets.filter((el) => el.isConnected);
+      if (alive.length) {
+        setSelection(alive);
+        alive[0].scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+      if (run.status === 'failed' && run.instruction) {
+        prompt.value = run.instruction;
+        render();
+        prompt.focus();
+      }
+    }
+
+    const runAt = (node) => {
+      const id = node?.closest?.('.marble-run')?.dataset.run;
+      return runs.find((run) => run.id === id) ?? null;
+    };
+
+    // The tray is chrome, not content: pointing at it must neither clear the box
+    // nor start a marquee.
+    tray.addEventListener('mousedown', (event) => event.stopPropagation());
+
+    tray.addEventListener('click', (event) => {
+      const run = runAt(event.target);
+      if (!run) return;
+      const act = event.target.closest('[data-act]')?.dataset.act;
+      if (act === 'drop') drop(run);
+      else if (act === 'stop') stop(run);
+      else if (act === 'retry') retry(run);
+      else reopen(run);
+    });
+
+    tray.addEventListener('mouseover', (event) => {
+      const run = runAt(event.target);
+      if (run === hovered) return;
+      hovered = run;
+      marks();
+    });
+    tray.addEventListener('mouseleave', () => {
+      hovered = null;
+      marks();
+    });
+
+    working = () =>
+      runs.some((run) => run.status === 'thinking' && run.targets.some((el) => selection.has(el)))
+        ? STATUS.thinking
+        : null;
+
+    // ==== part: review ====
+
+    // ------------------------------------------------------------------- review
+
+    // A proposal is applied to the page immediately and to the file not at all.
+    // Reviewing a rendered change in place, rather than as a text diff, is the
+    // point: someone who has been dragging things should not have to leave the
+    // medium they were working in to say yes.
+    //
+    // One at a time, though. Two answers rendered over each other is not something
+    // a person can be asked to judge, and the second one's inverses would have been
+    // captured against a page the first had already changed. The rest wait in the
+    // tray, which is what makes the single slot a queue rather than a race.
+
+    const review = document.createElement('div');
+    review.className = 'marble-review';
+    review.setAttribute(TRANSIENT, '');
+    review.hidden = true;
+    review.innerHTML = `
+      <div class="marble-review-note"></div>
+      <div class="marble-review-actions">
+        <button data-act="accept" class="marble-bar-primary">Keep</button>
+        <button data-act="reject">Discard</button>
+        <button data-act="promote" hidden>Promote to a tool</button>
+        <button data-act="ops" class="marble-review-toggle" title="Show the operations">ops</button>
+      </div>
+      <pre class="marble-review-ops" hidden></pre>
+    `;
+    document.body.append(review);
+
+    const reviewNote = review.querySelector('.marble-review-note');
+    const reviewOps = review.querySelector('.marble-review-ops');
+    const promoteButton = review.querySelector('[data-act="promote"]');
+
+    // The run whose ops are on the page, or null.
+    let showing = null;
+
+    function rootIdOf(html) {
+      const template = document.createElement('template');
+      template.innerHTML = html;
+      return template.content.firstElementChild?.getAttribute('data-marble-id') ?? null;
+    }
+
+    const touchedBy = (op) =>
+      marble.byId(op.type === 'insert' ? rootIdOf(op.html) : op.id ?? op.parentId);
+
+    function placeReview() {
+      if (!showing) return;
+      // A touched <style> has no box; anchoring to it would put the panel in the
+      // corner, away from the change a person is being asked to judge.
+      const rects = showing.touched
+        .filter((el) => el.isConnected)
+        .map((el) => el.getBoundingClientRect())
+        .filter((r) => r.width > 0 && r.height > 0);
+      if (!rects.length) return;
+      const top = Math.min(...rects.map((r) => r.top));
+      const left = Math.min(...rects.map((r) => r.left));
+      review.style.top = `${Math.max(12, top - review.offsetHeight - 10)}px`;
+      review.style.left = `${Math.max(12, left)}px`;
+    }
+    addEventListener('scroll', placeReview, { passive: true, capture: true });
+    addEventListener('resize', placeReview, { passive: true });
+
+    // A `dtrt` run had no instruction to begin with — the model's own account of
+    // what it did becomes the prose, which is what makes it promotable.
+    const prose = (run) => run.instruction || run.note;
+
+    function revert(inverses) {
+      for (const op of [...inverses].reverse()) {
+        if (!op) continue;
+        try {
+          marble.apply(op);
+        } catch (err) {
+          console.error('[marble] could not undo a proposal:', err, op);
+        }
+      }
+    }
+
+    // Each op has to be inverted against the state it is about to change, not the
+    // state we started in, so capture and apply one at a time — and a batch that
+    // fails halfway is taken back rather than left standing.
+    function applyAll(ops) {
+      const inverses = [];
+      try {
+        for (const op of ops) {
+          inverses.push(marble.invert(op));
+          marble.apply(op);
+        }
+      } catch (err) {
+        revert(inverses);
+        return { error: err };
+      }
+      return { inverses };
+    }
+
+    function show(run) {
+      if (run.status !== 'ready') return;
+      if (showing) park(showing);
+
+      const { inverses, error } = applyAll(run.ops);
+      if (error) {
+        // The ops were checked against the file as it stood when the question was
+        // asked. Anything since — an answer that was kept, an edit in an editor —
+        // can have taken the ground out from under them. That is a run that
+        // failed, not a page that broke.
+        fail(run, `the page moved on — ${error.message}`);
+        return;
+      }
+
+      // Rewriting a factory is only half the change: whatever it already made was
+      // built by the code that just went away. Expanding here rather than in a
+      // second proposal means the new factory is applied — and so registered,
+      // because the carrier revives an inserted script — before it is replayed,
+      // and one Keep covers the whole family. It is worked out at each showing
+      // rather than when the answer arrived, because the family it has to cover is
+      // the one the page has now, which a parked answer may have missed.
+      if (run.expand) {
+        try {
+          const remakes = run.expand();
+          const spread = applyAll(remakes);
+          if (spread.error) throw spread.error;
+          // What the model said is kept apart, because parking undoes the whole
+          // proposal and showing it again has to start from the answer.
+          run.answer = run.ops;
+          run.ops = [...run.ops, ...remakes];
+          inverses.push(...spread.inverses);
+        } catch (err) {
+          // The rewrite still stands on its own; it is the offspring that could
+          // not be brought along, and saying so beats refusing the lot.
+          console.error('[marble] could not remake what the factory made:', err);
+        }
+      }
+
+      const ops = run.ops;
+      run.inverses = inverses;
+      run.touched = ops.map(touchedBy).filter(Boolean);
+      for (const el of run.touched) el.setAttribute(PROPOSED, '');
+      run.status = 'showing';
+      showing = run;
+      clear();
+
+      reviewNote.textContent =
+        run.note || `${ops.length} change${ops.length === 1 ? '' : 's'} proposed`;
+      reviewOps.textContent = ops.map((op) => JSON.stringify(op)).join('\n');
+      reviewOps.hidden = true;
+      // Promoting a promotion is just running it again, so offer it once. A factory
+      // is already the durable form, and one that made a factory is the recursion
+      // this deliberately does not invite.
+      promoteButton.hidden = run.kind === 'promote' || run.kind === 'factory' || !prose(run);
+      review.hidden = false;
+      renderRuns();
+      placeReview();
+      run.touched[0]?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
+
+    // Off the page, but not gone: the answer goes back to the tray with everything
+    // it arrived with, so making room for one proposal never costs another.
+    function park(run) {
+      revert(run.inverses ?? []);
+      close();
+      run.status = 'ready';
+      run.inverses = null;
+      run.ops = run.answer ?? run.ops;
+      run.answer = null;
+      run.touched = [];
+      renderRuns();
+    }
+
+    function close() {
+      for (const el of document.querySelectorAll(`[${PROPOSED}]`)) el.removeAttribute(PROPOSED);
+      review.hidden = true;
+      showing = null;
+    }
+
+    function accept() {
+      const run = showing;
+      if (!run) return;
+      const ops = run.ops;
+      close();
+      forget(run);
+
+      // Provenance is written into the document rather than kept beside it, so a
+      // node that a model touched says so wherever the file ends up. Its inverses
+      // are captured before anything is applied, so that Keep is one undo step
+      // together with the proposal it accepts.
+      const provenance = [];
+      const provenanceUndo = [];
+      for (const el of run.touched) {
+        const nodeId = run.intentId && el.isConnected && marble.id(el);
+        if (!nodeId) continue;
+        const op = { type: 'setAttr', id: nodeId, name: 'data-marble-intent', value: run.intentId };
+        provenanceUndo.push(marble.invert(op));
+        provenance.push(op);
+      }
+
+      // The run's own inverses were captured when it was put on the page, which
+      // may have been long before this — that is what a parked answer is.
+      const redo = [...ops, ...provenance];
+      const undo = [
+        ...provenanceUndo.filter(Boolean).reverse(),
+        ...[...(run.inverses ?? [])].reverse().filter(Boolean),
+      ];
+      if (redo.length && undo.length) marble.record({ redo, undo });
+
+      // The page already shows the result; this is the same op batch a hand would
+      // have produced, taking the same route to the file.
+      for (const op of ops) marble.op(op);
+      for (const op of provenance) {
+        // Applied as well as sent, so the page and the file agree without a
+        // round trip — the same discipline every other op follows.
+        marble.apply(op);
+        marble.op(op);
+      }
+      marble.flush();
+    }
+
+    // "Keep this, and make me a control for it." The instruction that just ran is
+    // handed back with a different question attached.
+    function promote() {
+      const run = showing;
+      if (!run) return;
+      const instruction = prose(run);
+      const targets = run.targets ?? [];
+      accept();
+      const alive = targets.filter((el) => el.isConnected);
+      if (alive.length) start({ kind: 'promote', instruction, targets: alive });
+    }
+
+    // Reports whether there was anything to discard, because Mod+Z asks: a
+    // proposal on the page is not history yet, so the key takes it off rather
+    // than popping the carrier's stack.
+    function discard() {
+      const run = showing;
+      if (!run) return false;
+      revert(run.inverses ?? []);
+      close();
+      forget(run);
+      // Rejection costs the file nothing, but the names minted to ask the question
+      // are still owed to it.
+      marble.flush();
+      return true;
+    }
+
+    review.addEventListener('mousedown', (event) => event.stopPropagation());
+    review.addEventListener('click', (event) => {
+      const act = event.target.closest('[data-act]')?.dataset.act;
+      if (act === 'accept') accept();
+      else if (act === 'reject') discard();
+      else if (act === 'promote') promote();
+      else if (act === 'ops') {
+        reviewOps.hidden = !reviewOps.hidden;
+        placeReview();
+      }
+    });
+
+    addEventListener('keydown', (event) => {
+      if (!showing) return;
+      if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) accept();
+      else if (event.key === 'Escape') discard();
+    });
+
+    // ==== part: factory ====
+
+    // ------------------------------------------------------------------ factory
+
+    // The rung above promotion. Promoting an instruction buys one tool with one
+    // model call; making a factory buys a tool that makes tools, and every tool
+    // after the first is free and exact. What separates the two is determinism:
+    // a control that asks a model each time it is pressed is the instruction it
+    // was supposed to replace, wearing a button.
+
+    // Where generated machinery lands. Two ids, because an insert op needs an
+    // addressable parent and <body> has none: one visible home for controls, one
+    // out-of-the-way home for the templates and handlers behind them. Point these
+    // at whatever ids the document carrying this actually offers.
+    const WORKSHOP = { shelf: 'sbxshelf', bench: 'sbxbench' };
+
+    // This document's tools, kept by this document — a registry of what one file
+    // has been taught is not the carrier's business. A cascade has to call a
+    // factory rather than click it, which is the whole reason it is registered
+    // under a name instead of only wired to an element.
+    const tools = () => window.sandbox;
+
+    const FACTORY = 'data-marble-factory';
+    const MADE_BY = 'data-marble-made-by';
+    const MADE_FROM = 'data-marble-from';
+    // A factory control points at the <script> that registers it, because a
+    // rewrite has to replace that script and a model can only name what it has
+    // been shown.
+    const SOURCE = 'data-marble-source';
+
+    // Two is the cap. A factory whose output is a factory is the obvious next
+    // step and also the way this stops being reviewable, so the chain recorded in
+    // the file is what decides — not a counter someone has to remember to keep.
+    const GENERATIONS = 2;
+
+    const factoryName = (el) => el?.getAttribute?.(FACTORY) ?? null;
+
+    function generationOf(el) {
+      let depth = 0;
+      let at = el?.closest?.(`[${MADE_BY}]`);
+      while (at && depth < GENERATIONS + 4) {
+        depth += 1;
+        at = marble.byId(at.getAttribute(MADE_FROM))?.closest?.(`[${MADE_BY}]`);
+      }
+      return depth;
+    }
+
+    // "Do this to things like this, from now on." The typed sentence describes
+    // the maker rather than the change, which is the only difference at the
+    // gesture level between this and pressing Enter.
+    function makeFactory() {
+      const text = prompt.value.trim();
+      if (!text) {
+        refuse('say what the tool should make');
+        prompt.focus();
+        return;
+      }
+      if (!selection.size) return;
+
+      const depth = Math.max(0, ...[...selection].map(generationOf));
+      if (depth >= GENERATIONS) {
+        refuse(`${GENERATIONS} generations is the limit`);
+        return;
+      }
+      // Past the first generation the lineage stops being something anyone can
+      // hold in their head, so the step is taken on purpose or not at all.
+      if (depth >= 1 && !confirm('This example was itself generated. Make a tool out of a generated tool?')) {
+        return;
+      }
+
+      prompt.value = '';
+      prompt.placeholder = 'tell it what to do…';
+      start({ kind: 'factory', instruction: text, where: WORKSHOP });
+    }
+
+    // Replaying a rewritten factory over everything the old one made. Returns ops
+    // rather than applying them, so the remakes are reviewed beside the rewrite
+    // that caused them instead of arriving as a separate surprise.
+    function cascade(factoryEl) {
+      const name = factoryName(factoryEl);
+      const registry = tools();
+      if (!name || !registry?.hasTool(name)) return [];
+
+      const ops = [];
+      for (const made of document.querySelectorAll(`[${MADE_BY}="${name}"]`)) {
+        const from = marble.byId(made.getAttribute(MADE_FROM));
+        const id = marble.id(made);
+        // An offspring whose example is gone has nothing to be remade from, and
+        // guessing would be worse than leaving it exactly as it is.
+        if (!from || !id) continue;
+        const remade = registry.runTool(name, from);
+        if (!remade.length) continue;
+        ops.push({ type: 'remove', id }, ...remade);
+      }
+      return ops;
+    }
+
+    // A factory's own button. The tool it names does the work; nothing here waits
+    // on a network, which is the property the whole rung rests on.
+    addEventListener('click', (event) => {
+      const control = event.target.closest?.(`[${FACTORY}]`);
+      if (!control || overlay.contains(control) || review.contains(control)) return;
+      // Shift-click is how you point at a thing rather than use it, and a factory
+      // has to be pointable to have its prose edited.
+      if (event.shiftKey) return;
+
+      const name = factoryName(control);
+      const registry = tools();
+      if (!registry?.hasTool(name)) {
+        console.warn(`[marble] no factory registered as "${name}"`);
+        return;
+      }
+
+      const from = marble.byId(control.getAttribute(MADE_FROM)) ?? control;
+      const ops = registry.runTool(name, from);
+      if (!ops.length) return;
+
+      // Made things go straight to the file. There was no decision to review:
+      // the factory was reviewed once, when it was written.
+      for (const op of ops) {
+        marble.apply(op);
+        marble.op(op);
+      }
+      marble.flush();
+    });
+
+    // ==== part: call ====
+
+    // ----------------------------------------------------------------- the call
+
+    // Asking is two steps, and only the first belongs to the gesture: a run is
+    // opened, and from there it is the run that is waited on. Nothing past this
+    // point may assume the selection is still what it was, because by the time an
+    // answer arrives it usually isn't.
+    function start({ kind, instruction, gesture, targets, where, expand, onProgress }) {
+      const elements = (targets ?? [...selection]).filter((el) => el?.isConnected);
+      if (!elements.length) return null;
+      return ask(
+        open({ kind, instruction, gesture, targets: elements, where, expand, onProgress }),
+      );
+    }
+
+    // The answer arrives as a stream of events ending in the body a plain POST
+    // would have returned. Only the ending is load-bearing; everything before it
+    // is the model thinking out loud, which is worth showing because an answer can
+    // take minutes and "Working on it…" is the same sentence at two seconds and at
+    // two hundred.
+    async function readEvents(res, on) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() ?? '';
+
+        for (const frame of frames) {
+          let name = 'message';
+          const data = [];
+          for (const line of frame.split('\n')) {
+            if (line.startsWith('event:')) name = line.slice(6).trim();
+            else if (line.startsWith('data:')) data.push(line.slice(5).trim());
+          }
+          if (!data.length) continue;
+          try {
+            on(name, JSON.parse(data.join('')));
+          } catch {
+            // A frame we do not understand is not a reason to lose the ones we do.
+          }
+        }
+      }
+    }
+
+    async function ask(run) {
+      try {
+        // A model can only name what has a name. Selection is by pointing, so the
+        // ids may not exist yet — mint them, and write them to the file first.
+        await marble.ensureIds(run.targets);
+        // Stopped while we were naming. The names stay; the question doesn't.
+        if (run.status !== 'thinking') return null;
+
+        const res = await fetch(`/intent?app=${encodeURIComponent(marble.app)}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            // Asked for, not assumed. A host that answers with one JSON object
+            // instead is handled below, because the document has no business
+            // requiring this of whatever is carrying it.
+            Accept: 'text/event-stream',
+          },
+          signal: run.controller.signal,
+          body: JSON.stringify({
+            kind: run.kind,
+            instruction: run.instruction,
+            gesture: run.gesture,
+            // Where generated machinery is allowed to land. The model is told the
+            // names; it does not get to choose them.
+            where: run.where,
+            targets: run.targets.map((el) => marble.id(el)).filter(Boolean),
+          }),
+        });
+
+        if (!res.ok) {
+          const failed = await res.json().catch(() => ({}));
+          throw new Error(failed.error ?? res.statusText);
+        }
+
+        let body = null;
+        if ((res.headers.get('Content-Type') ?? '').includes('text/event-stream')) {
+          let refusal = null;
+          await readEvents(res, (name, data) => {
+            switch (name) {
+              case 'status':
+                // The CLI says 'requesting' again partway through a stream, and a
+                // question that has been thinking for twenty seconds has not gone
+                // back to being sent. A phase never moves backwards within an answer.
+                if (data.phase === 'requesting' && run.phase && run.phase !== 'requesting') break;
+                run.phase = data.phase;
+                // Being asked again is a fresh answer, so what it said the first
+                // time stops being what it is saying.
+                if (data.phase === 'correcting') run.thinking = '';
+                paint(run);
+                break;
+              case 'delta':
+                // Only the thinking channel. The text channel is the answer being
+                // typed, and with a provider whose answer is JSON that means showing
+                // somebody a half-built object — the phase and the clock say more.
+                if (data.channel !== 'thinking') break;
+                // A long think does not need keeping, only its end.
+                run.thinking = `${run.thinking}${data.text}`.slice(-2000);
+                paint(run);
+                break;
+              case 'usage':
+                run.tokens = data.output ?? run.tokens;
+                paint(run);
+                break;
+              case 'done':
+                body = data;
+                break;
+              case 'error':
+                refusal = data.error;
+                break;
+            }
+          });
+          if (refusal) throw new Error(refusal);
+          if (!body) throw new Error('the answer stopped before it arrived');
+        } else {
+          body = await res.json();
+        }
+
+        run.intentId = body.id ?? null;
+        run.note = body.note ?? '';
+        run.ops = body.ops ?? [];
+        run.ended = Date.now();
+        run.status = 'ready';
+        renderRuns();
+
+        // An answer to the only question in the air arrives where the person
+        // already is. One that arrives while another is being judged waits to be
+        // asked for.
+        if (!showing) show(run);
+        return body;
+      } catch (err) {
+        // A stopped run has already been forgotten, so there is nobody to tell.
+        if (err.name === 'AbortError') return null;
+        fail(run, err.message);
+        console.error('[marble] intent failed:', err);
+        return null;
+      }
+    }
+
+    onScale = (scale) => start({ kind: 'scale', gesture: scale });
+
+    const api = {
+      selection,
+      selected: () => [...selection],
+      set: setSelection,
+      clear,
+      render,
+      run: start,
+      accept,
+      discard,
+      promote,
+      factory: makeFactory,
+      cascade,
+      generationOf,
+      prose: openProse,
+      // Work in progress: every question asked and not yet resolved, in the order
+      // they were asked.
+      runs: () => [...runs],
+      show,
+      stop,
+      staged: () => showing,
+      bar,
+      prompt,
+    };
+
+    // ==== part: tail ====
+
+    // The carrier keeps no list of what belongs to the page rather than to the
+    // file, so an app that invents page-only attributes has to say so.
+    marble.pageOnly(SELECTED, PROPOSED, PENDING);
+
+    // Exposed so the document's own code can drive a selection — a widget that
+    // wants to act on what is selected has no other way in.
+    marble.intent = api;
+    // Affordances bind Mod+Z; a proposal on the page is not history yet, so the
+    // key discards it instead of popping the carrier stack. An answer still
+    // waiting in the tray is not on the page and so is not what Mod+Z is about.
+    marble.discardStaged = discard;
+  };
+
+  // The carrier is injected after the document has been parsed, so this waits
+  // rather than the other way round.
+  if (window.marble) begin(window.marble);
+  else addEventListener('marble:ready', (event) => begin(event.detail), { once: true });
+})();
+</script>
+
+<script>
+// The two widgets in the Widgets zone.
+//
+// Nothing here calls window.marble, so nothing here reaches the file: the palette
+// reads the document's tokens, the wheel reads the pointer, and both stop
+// there. That is deliberate. They are the operands for a question the document
+// cannot answer on its own — select them together and press Do The Right Thing.
+(() => {
+  const TOKENS = [
+    '--ink', '--muted', '--faint', '--line',
+    '--accent', '--note-a', '--note-b', '--note-c',
+  ];
+
+  // ------------------------------------------------------------------ palette
+
+  const palette = document.querySelector('#palette');
+  if (palette) {
+    const swatches = palette.querySelector('[data-role="swatches"]');
+    const readout = palette.querySelector('[data-role="readout"]');
+    // Read from :root rather than from a list of hexes, so retuning a token in
+    // the stylesheet retunes the palette with no second edit.
+    const theme = getComputedStyle(document.documentElement);
+
+    for (const token of TOKENS) {
+      const value = theme.getPropertyValue(token).trim();
+      if (!value) continue;
+      const swatch = document.createElement('button');
+      swatch.className = 'swatch';
+      swatch.type = 'button';
+      swatch.title = token;
+      swatch.dataset.token = token;
+      swatch.setAttribute('aria-pressed', 'false');
+      swatch.style.background = `var(${token})`;
+      swatches.append(swatch);
+    }
+
+    swatches.addEventListener('click', (event) => {
+      const swatch = event.target.closest('.swatch');
+      if (!swatch) return;
+      for (const other of swatches.children) other.setAttribute('aria-pressed', 'false');
+      swatch.setAttribute('aria-pressed', 'true');
+      readout.textContent = `${swatch.dataset.token} — ${theme.getPropertyValue(swatch.dataset.token).trim()}`;
+    });
+  }
+
+  // -------------------------------------------------------------- colour wheel
+
+  const wheel = document.querySelector('#wheel');
+  if (wheel) {
+    const disc = wheel.querySelector('[data-role="disc"]');
+    const thumb = wheel.querySelector('[data-role="thumb"]');
+    const chip = wheel.querySelector('[data-role="chip"]');
+    const light = wheel.querySelector('[data-role="light"]');
+    const readout = wheel.querySelector('[data-role="readout"]');
+
+    let hue = 152;
+    let sat = 28;
+
+    const toHex = (h, s, l) => {
+      const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+      const channel = (n) => {
+        const k = (n + h / 30) % 12;
+        const v = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+        return Math.round(255 * v).toString(16).padStart(2, '0');
+      };
+      return `#${channel(0)}${channel(8)}${channel(4)}`;
+    };
+
+    function paint() {
+      const value = toHex(hue, sat, Number(light.value));
+      chip.style.background = value;
+      readout.textContent = value;
+      // The conic gradient starts at the top, so the thumb has to as well.
+      const radians = ((hue - 90) * Math.PI) / 180;
+      const reach = (sat / 100) * 50;
+      thumb.style.left = `${50 + Math.cos(radians) * reach}%`;
+      thumb.style.top = `${50 + Math.sin(radians) * reach}%`;
+    }
+
+    function pick(event) {
+      const box = disc.getBoundingClientRect();
+      const dx = event.clientX - (box.left + box.width / 2);
+      const dy = event.clientY - (box.top + box.height / 2);
+      hue = Math.round((((Math.atan2(dy, dx) * 180) / Math.PI + 90) % 360 + 360) % 360);
+      sat = Math.round(Math.min(1, Math.hypot(dx, dy) / (box.width / 2)) * 100);
+      paint();
+    }
+
+    disc.addEventListener('pointerdown', (event) => {
+      event.preventDefault();
+      disc.setPointerCapture(event.pointerId);
+      pick(event);
+      const move = (e) => pick(e);
+      const up = () => {
+        disc.removeEventListener('pointermove', move);
+        disc.removeEventListener('pointerup', up);
+      };
+      disc.addEventListener('pointermove', move);
+      disc.addEventListener('pointerup', up);
+    });
+
+    light.addEventListener('input', paint);
+    paint();
+  }
+})();
+</script>
+
+<script>
+// Semantic zoom over the Prose zone.
+//
+// The gesture is an interpretation request, like dragging a corner handle: the
+// person is not choosing new words, they are choosing an altitude, and a model
+// writes the words. Three decisions carry the interaction:
+//
+// 1. Every altitude a phrase visits is kept in the file as a <marble-alt>
+//    alternative, so a level is written exactly once — coming back to it is a
+//    single setAttr and no model is consulted.
+// 2. Pinching sizes, releasing writes. During the pinch nothing is generated:
+//    the phrase gives way to a shaded space that stretches and squeezes with
+//    the gesture — the room the rewrite would take, measured in words. Only
+//    when the pinch settles is the model asked, once, at that length.
+// 3. An unseen level streams. The words grow in place as the model writes
+//    them, over the /zoom fast path — text in, text out, no ops envelope to
+//    finish before the first word can show. The model writes words only; this
+//    script composes the ops from the finished text, the way the editable
+//    affordance files what a person typed.
+(() => {
+  const begin = (marble) => {
+    const prose = document.querySelector('[data-marble-id="sbxprose"]');
+    if (!prose) return;
+
+    const MIN = -4;
+    const MAX = 4;
+    const LABELS = {
+      '-4': 'z−4 · barest',
+      '-3': 'z−3 · sparse',
+      '-2': 'z−2 · gist',
+      '-1': 'z−1 · tighter',
+      0: 'z0 · original',
+      1: 'z+1 · fuller',
+      2: 'z+2 · fullest',
+      3: 'z+3 · expansive',
+      4: 'z+4 · a passage',
+    };
+
+    const levelOf = (alt) => {
+      const m = /^z(-?\d+)$/.exec(alt.getAttribute('data-marble-active') ?? '');
+      return m ? Number(m[1]) : 0;
+    };
+
+    // One generation per phrase, at most. Redirecting a pinch aborts the
+    // stream rather than queueing behind it.
+    const inflight = new Map(); // alt -> { controller, to, span, visible, prior }
+
+    // The pinch in progress, if any: a shaded space standing where the phrase
+    // was, sized in words, with nothing generated yet.
+    let gesture = null; // { alt, span, ghost, words, factor, timer }
+
+    const escapeHtml = (s) =>
+      s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+    // The same SSE reader the intent layer carries, compact. Its copy lives in
+    // its own closure, and the two speak to different routes anyway.
+    async function readEvents(res, on) {
+      const reader = res.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const frames = buffer.split('\n\n');
+        buffer = frames.pop() ?? '';
+        for (const frame of frames) {
+          let name = 'message';
+          const data = [];
+          for (const line of frame.split('\n')) {
+            if (line.startsWith('event:')) name = line.slice(6).trim();
+            else if (line.startsWith('data:')) data.push(line.slice(5).trim());
+          }
+          if (!data.length) continue;
+          try {
+            on(name, JSON.parse(data.join('')));
+          } catch {
+            // A frame we do not understand is not a reason to lose the ones we do.
+          }
+        }
+      }
+    }
+
+    // ==== part: the bar ====
+
+    const bar = document.createElement('div');
+    bar.className = 'marble-zoom';
+    bar.setAttribute('data-marble-transient', '');
+    bar.hidden = true;
+    bar.innerHTML = `
+      <button type="button" data-zoom="-1" title="Say it tighter (or ⌘-scroll down)">−</button>
+      <span class="marble-zoom-level"></span>
+      <button type="button" data-zoom="1" title="Say it fuller (or ⌘-scroll up)">+</button>`;
+    document.body.append(bar);
+
+    // What the bar is currently speaking for: either { alt } for a phrase that
+    // is already zoomable, or { p, range } for a fresh highlight. `held` keeps
+    // the bar on a phrase after a step collapses the text selection.
+    let target = null;
+    let held = null;
+
+    function place(rect) {
+      if (!rect || (!rect.width && !rect.height)) {
+        bar.hidden = true;
+        return;
+      }
+      bar.hidden = false;
+      const width = bar.offsetWidth || 140;
+      bar.style.left = `${Math.max(8, Math.min(innerWidth - width - 8, rect.left + rect.width / 2 - width / 2))}px`;
+      bar.style.top = `${Math.max(8, rect.top - bar.offsetHeight - 10)}px`;
+    }
+
+    function renderBar() {
+      // Mid-pinch the bar reads out the one number the gesture is choosing.
+      if (gesture) {
+        bar.querySelector('.marble-zoom-level').textContent = `≈ ${targetWords()} words`;
+        bar.querySelector('[data-zoom="-1"]').disabled = false;
+        bar.querySelector('[data-zoom="1"]').disabled = false;
+        return;
+      }
+      const run = target?.alt ? inflight.get(target.alt) : null;
+      // While a level is being written the pinch is already there, so bounds
+      // are measured from where it is heading rather than where it left.
+      const level = run ? run.to : target?.alt ? levelOf(target.alt) : 0;
+      bar.querySelector('.marble-zoom-level').textContent = run
+        ? `z${run.to} · writing…`
+        : (LABELS[level] ?? `z${level}`);
+      bar.querySelector('[data-zoom="-1"]').disabled = level <= MIN;
+      bar.querySelector('[data-zoom="1"]').disabled = level >= MAX;
+    }
+
+    // ==== part: what the highlight means ====
+
+    const altOf = (node) => {
+      const el = node?.nodeType === 1 ? node : node?.parentElement;
+      const alt = el?.closest('marble-alt');
+      return alt && prose.contains(alt) ? alt : null;
+    };
+
+    function readSelection() {
+      const sel = getSelection();
+      if (!sel || sel.isCollapsed || !sel.rangeCount) return null;
+      const range = sel.getRangeAt(0);
+      const el =
+        range.commonAncestorContainer.nodeType === 1
+          ? range.commonAncestorContainer
+          : range.commonAncestorContainer.parentElement;
+      const p = el?.closest('.prose > p');
+      if (!p || !prose.contains(p)) return null;
+
+      // Inside a phrase that already zooms: the bar drives that phrase.
+      const alt = altOf(range.commonAncestorContainer);
+      if (alt) return { alt, rect: range.getBoundingClientRect() };
+
+      // A fresh highlight can only be wrapped if it covers plain text. A range
+      // that half-covers an element would be split by the wrap, and a split
+      // element means its data-marble-id in the file twice.
+      if (range.startContainer.nodeType !== 3 || range.endContainer.nodeType !== 3) return null;
+      if (range.cloneContents().querySelector('*')) return null;
+      if (!range.toString().trim()) return null;
+      return { p, range: range.cloneRange(), rect: range.getBoundingClientRect() };
+    }
+
+    function sync() {
+      const found = readSelection();
+      if (found) {
+        held = found.alt ?? null;
+        target = found;
+      } else if (held?.isConnected) {
+        target = { alt: held, rect: held.getBoundingClientRect() };
+      } else {
+        target = null;
+        bar.hidden = true;
+        return;
+      }
+      renderBar();
+      place(target.rect);
+    }
+
+    document.addEventListener('selectionchange', () => requestAnimationFrame(sync));
+    addEventListener('scroll', () => { if (!bar.hidden) sync(); }, { passive: true });
+
+    // Clicking a zoomed phrase summons the bar without a text selection;
+    // clicking anywhere else lets go of it.
+    addEventListener('pointerdown', (event) => {
+      if (bar.contains(event.target)) return;
+      held = altOf(event.target);
+      requestAnimationFrame(sync);
+    });
+    addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      // A pinch let go of is a question never asked.
+      cancelGesture();
+      held = null;
+      bar.hidden = true;
+    });
+
+    // A hand edit or an external write can move data-marble-active under the
+    // bar, so it re-reads while it is on screen.
+    setInterval(() => { if (!bar.hidden) renderBar(); }, 600);
+
+    // ==== part: the steps ====
+
+    // Wrapping a highlight is the one structural edit here, and a mid-text
+    // split has no `insert` spelling, so the paragraph's new contents are
+    // filed as one setInner — serialized by the carrier, not the browser.
+    function wrap(p, range) {
+      const pid = marble.id(p);
+      if (!pid) return null;
+      const alt = document.createElement('marble-alt');
+      alt.setAttribute('data-marble-id', marble.newId());
+      alt.setAttribute('data-marble-active', 'z0');
+      const span = document.createElement('span');
+      span.setAttribute('data-marble-alt', 'z0');
+      span.setAttribute('data-marble-id', marble.newId());
+      span.setAttribute('data-marble-editable', '');
+      span.textContent = range.toString();
+      alt.append(span);
+      range.deleteContents();
+      range.insertNode(alt);
+      p.normalize();
+      marble.adopt(alt);
+      marble.op({ type: 'setInner', id: pid, html: marble.source.inner(p) });
+      // The wrap has to be in the file before a model is asked about it, or the
+      // target it is shown is a phrase the file does not hold yet.
+      marble.flush();
+      return alt;
+    }
+
+    // A stream that is no longer wanted is stopped, not waited out. The
+    // half-written span was never the file's — it goes, and the phrase shows
+    // the level it was on before the question was asked.
+    function abortGeneration(alt) {
+      const run = inflight.get(alt);
+      if (!run) return;
+      inflight.delete(alt);
+      run.controller.abort();
+      run.span.remove();
+      if (run.visible) alt.setAttribute('data-marble-active', `z${run.prior}`);
+    }
+
+    // Writing one unseen level. The words stream into the page as they arrive;
+    // the file learns nothing until they are final, and then it learns
+    // everything in one op batch this script composes itself — the model wrote
+    // words, the way a person types them, and the ops are the document's own.
+    async function generate(alt, to, { visible, words = null }) {
+      const id = marble.id(alt);
+      if (!id || inflight.has(alt)) return;
+      const from = levelOf(alt);
+      const base = alt.querySelector(`:scope > [data-marble-alt="z${from}"]`);
+      const paragraphEl = alt.closest('.prose > p');
+      if (!base || !paragraphEl || from === to) return;
+
+      const span = document.createElement('span');
+      span.setAttribute('data-marble-alt', `z${to}`);
+      span.setAttribute('data-marble-id', marble.newId());
+      span.setAttribute('data-marble-editable', '');
+      // Not the file's yet: half a sentence must not be what a reconcile keeps.
+      span.setAttribute('data-marble-transient', '');
+      span.classList.add('marble-zoom-writing');
+      alt.append(span);
+
+      const controller = new AbortController();
+      const run = { controller, to, span, visible, prior: from };
+      inflight.set(alt, run);
+      // The page moves now; the file moves when the words are final.
+      if (run.visible) alt.setAttribute('data-marble-active', `z${to}`);
+      renderBar();
+
+      try {
+        const res = await fetch(`/zoom?app=${encodeURIComponent(marble.app)}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Accept: 'text/event-stream' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            phrase: marble.text(base),
+            paragraph: marble.text(paragraphEl),
+            from,
+            to,
+            words,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error((await res.json().catch(() => ({}))).error ?? res.statusText);
+        }
+
+        let body = null;
+        if ((res.headers.get('Content-Type') ?? '').includes('text/event-stream')) {
+          let refusal = null;
+          await readEvents(res, (name, data) => {
+            if (name === 'delta' && data.channel === 'text') {
+              span.textContent += data.text;
+              // The phrase is reflowing under the bar as it grows.
+              if (run.visible && target?.alt === alt) sync();
+            } else if (name === 'done') body = data;
+            else if (name === 'error') refusal = data.error;
+          });
+          if (refusal) throw new Error(refusal);
+          if (!body) throw new Error('the answer stopped before it arrived');
+        } else {
+          body = await res.json();
+        }
+
+        const text = (body.text ?? '').trim();
+        if (!text) throw new Error('the model answered with nothing');
+
+        // The words are final: the span stops being the page's and becomes
+        // the file's, in one insert this script composes.
+        span.textContent = text;
+        span.removeAttribute('data-marble-transient');
+        span.classList.remove('marble-zoom-writing');
+        inflight.delete(alt);
+
+        marble.op({
+          type: 'insert',
+          parentId: id,
+          beforeId: null,
+          html:
+            `<span data-marble-alt="z${to}" data-marble-id="${span.getAttribute('data-marble-id')}"` +
+            ` data-marble-editable>${escapeHtml(text)}</span>`,
+        });
+        if (run.visible) {
+          marble.op({ type: 'setAttr', id, name: 'data-marble-active', value: `z${to}` });
+        }
+        marble.flush();
+      } catch (err) {
+        // Only clean up a run that was not already retargeted or aborted.
+        if (inflight.get(alt) === run) {
+          inflight.delete(alt);
+          span.remove();
+          if (run.visible) alt.setAttribute('data-marble-active', `z${run.prior}`);
+        }
+        if (err.name !== 'AbortError') console.error('[marble] zoom failed:', err.message);
+      } finally {
+        renderBar();
+      }
+    }
+
+    function step(dir) {
+      if (!target) return;
+      let alt = target.alt;
+      if (!alt) {
+        alt = wrap(target.p, target.range);
+        if (!alt) return;
+      }
+
+      // A click that lands while a level is being written retargets: the step
+      // is taken from where the stream was heading, and a stream nobody wants
+      // any more is stopped rather than finished.
+      const run = inflight.get(alt);
+      const level = run ? run.to : levelOf(alt);
+      const next = Math.max(MIN, Math.min(MAX, level + dir));
+      if (next !== level) {
+        if (run) abortGeneration(alt);
+        const cached = alt.querySelector(`:scope > [data-marble-alt="z${next}"]`);
+        const id = marble.id(alt);
+        if (cached && id) {
+          // The level was written once already; going back is one attribute.
+          alt.setAttribute('data-marble-active', `z${next}`);
+          marble.op({ type: 'setAttr', id, name: 'data-marble-active', value: `z${next}` });
+        } else {
+          generate(alt, next, { visible: true });
+        }
+      }
+      getSelection()?.removeAllRanges();
+      held = alt;
+      sync();
+    }
+
+    // Pressing a bar button must not collapse the highlight it speaks for.
+    bar.addEventListener('pointerdown', (event) => event.preventDefault());
+    bar.addEventListener('click', (event) => {
+      const dir = Number(event.target.closest('[data-zoom]')?.dataset.zoom);
+      if (dir) step(dir);
+    });
+
+    // ==== part: the pinch ====
+
+    // ⌘/Ctrl + scroll, which is also trackpad pinch. The pinch generates
+    // nothing: it swaps the phrase for a shaded space and stretches or
+    // squeezes it — the room the rewrite would take, in words. Release is
+    // what asks, once, at the length the gesture settled on.
+
+    function targetWords() {
+      return Math.max(2, Math.round(gesture.words.length * gesture.factor));
+    }
+
+    // The space is shaped like text — the phrase's own words, cut short or
+    // cycled longer — so it wraps and measures the way the rewrite will.
+    // What makes it a space rather than words is the stylesheet: the text is
+    // transparent and only the shading shows.
+    function ghostText(words, n) {
+      const out = [];
+      for (let i = 0; i < n; i += 1) out.push(words[i % words.length]);
+      return out.join(' ');
+    }
+
+    function beginGesture(alt) {
+      // A stream in flight is a length already decided; pinching again is
+      // deciding otherwise.
+      if (inflight.has(alt)) abortGeneration(alt);
+      const span = alt.querySelector(`:scope > [data-marble-alt="z${levelOf(alt)}"]`);
+      if (!span) return null;
+      const words = marble.text(span).trim().split(/\s+/).filter(Boolean);
+      if (!words.length) return null;
+
+      const ghost = document.createElement('span');
+      ghost.className = 'marble-zoom-ghost';
+      ghost.setAttribute('data-marble-transient', '');
+      span.after(ghost);
+      span.classList.add('marble-zoom-hide');
+      held = alt;
+      return { alt, span, ghost, words, factor: 1, timer: 0 };
+    }
+
+    function paintGesture() {
+      gesture.ghost.textContent = ghostText(gesture.words, targetWords());
+      renderBar();
+      target = { alt: gesture.alt, rect: gesture.ghost.getBoundingClientRect() };
+      place(target.rect);
+    }
+
+    function cancelGesture() {
+      if (!gesture) return;
+      clearTimeout(gesture.timer);
+      gesture.ghost.remove();
+      gesture.span.classList.remove('marble-zoom-hide');
+      gesture = null;
+      renderBar();
+    }
+
+    function commitGesture() {
+      const g = gesture;
+      if (!g) return;
+      clearTimeout(g.timer);
+      const level = levelOf(g.alt);
+      // The dial is continuous; the shelf it lands on is not. Each level is
+      // about a doubling, so the settled ratio picks the nearest one.
+      const next = Math.max(MIN, Math.min(MAX, level + Math.round(Math.log2(g.factor))));
+      const words = targetWords();
+      g.ghost.remove();
+      g.span.classList.remove('marble-zoom-hide');
+      gesture = null;
+
+      if (next === level) {
+        renderBar();
+        return;
+      }
+      const cached = g.alt.querySelector(`:scope > [data-marble-alt="z${next}"]`);
+      const id = marble.id(g.alt);
+      if (cached && id) {
+        g.alt.setAttribute('data-marble-active', `z${next}`);
+        marble.op({ type: 'setAttr', id, name: 'data-marble-active', value: `z${next}` });
+      } else {
+        generate(g.alt, next, { visible: true, words });
+      }
+      held = g.alt;
+      sync();
+    }
+
+    prose.addEventListener(
+      'wheel',
+      (event) => {
+        if (!event.metaKey && !event.ctrlKey) return;
+
+        let alt = gesture?.alt ?? altOf(event.target) ?? target?.alt ?? null;
+        // A fresh highlight is wrapped the moment the pinch starts, so there
+        // is a phrase to stand the shaded space in front of.
+        if (!alt && target && !target.alt) {
+          alt = wrap(target.p, target.range);
+          getSelection()?.removeAllRanges();
+        }
+        if (!alt) return;
+        event.preventDefault();
+
+        if (!gesture) {
+          gesture = beginGesture(alt);
+          if (!gesture) return;
+        }
+        // Pinch out for fuller, in for tighter — and accelerating: the
+        // further the dial is from the original, the more each unit of travel
+        // moves it. Fingers have a small reach; the dial should not.
+        const gain = 1 + Math.abs(Math.log2(gesture.factor));
+        gesture.factor = Math.min(
+          18,
+          Math.max(0.055, gesture.factor * Math.exp((-event.deltaY / 260) * gain)),
+        );
+        paintGesture();
+        clearTimeout(gesture.timer);
+        gesture.timer = setTimeout(commitGesture, 380);
+      },
+      { passive: false },
+    );
+  };
+
+  // With no carrier this zone is paragraphs you can read, which is the whole
+  // point of a document that works anywhere.
+  if (window.marble) begin(window.marble);
+  else addEventListener('marble:ready', (event) => begin(event.detail), { once: true });
+})();
+</script>
+
+<!-- The other half of the workshop: templates and handlers a factory writes.
+     Last in the body on purpose. A generated <script> here calls
+     sandbox.defineTool, so it has to run after the registry above exists —
+     on a fresh load document order decides that, and there is no ordering
+     to argue about if this is the final element. -->
+<div data-marble-id="sbxbench" hidden></div>
+</body>
+</html>

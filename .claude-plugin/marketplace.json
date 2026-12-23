@@ -1,0 +1,22 @@
+{
+  "name": "bdhmin",
+  "owner": {
+    "name": "Bryan Min",
+    "url": "https://github.com/bdhmin"
+  },
+  "plugins": [
+    {
+      "name": "marble",
+      "source": "./",
+      "description": "Build and edit .mrbl documents — HTML files that are their own source, editable in place and by an agent at the same time.",
+      "version": "0.4.1",
+      "author": {
+        "name": "Bryan Min",
+        "url": "https://github.com/bdhmin"
+      },
+      "homepage": "https://github.com/marble-app/marble",
+      "license": "MIT",
+      "keywords": ["mrbl", "marble", "html", "malleable-software", "direct-manipulation"]
+    }
+  ]
+}
