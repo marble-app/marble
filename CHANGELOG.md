@@ -4,7 +4,7 @@
 
 Documentation only; the language, the host and the commands are those of 0.4.0.
 
-- The pictures show on npm. They ship in the package and the README names them there.
+- The pictures show on npm. The README names them by their address on GitHub.
 - The pictures, the diagrams, `docs/tour.mrbl` and the starters are set in one clean
   sans: the system's on Apple, Geist where there is none. The recipe starter is no longer
   in a serif.

@@ -8,8 +8,8 @@ You can build one by hand or ask a coding agent for it. Either way you can keep 
 it while it is open.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/bills-dark.webp">
-  <img src="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/bills-light.webp" alt="A Marble app: household bills, with who paid each one, each person’s share, and who owes whom." width="620">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/bills-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/bills-light.webp" alt="A Marble app: household bills, with who paid each one, each person’s share, and who owes whom." width="620">
 </picture>
 
 ## Get started
@@ -44,8 +44,8 @@ write the code that keeps the four in agreement. Where that code misses a case, 
 is gone after a reload, or your roommate never sees it.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/four-copies-dark.webp">
-  <img src="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/four-copies-light.webp" alt="Ticking milk. In most apps four things change: the screen, the page’s memory, a message to the server and a row in the database. In Marble one thing changes: the item in the file.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/four-copies-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/four-copies-light.webp" alt="Ticking milk. In most apps four things change: the screen, the page’s memory, a message to the server and a row in the database. In Marble one thing changes: the item in the file.">
 </picture>
 
 Undo, working offline, two people at once, and copying a thing from one app to another
@@ -97,8 +97,8 @@ get is a working app to change.
 <td width="33%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/bills-dark.webp">
-  <img src="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/bills-light.webp" alt="A list of household bills, each with who paid, the share and a Settle button.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/bills-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/bills-light.webp" alt="A list of household bills, each with who paid, the share and a Settle button.">
 </picture>
 
 **Bills**<br>Split the rent and utilities, and see who owes whom<br>`--starter bills`
@@ -107,8 +107,8 @@ get is a working app to change.
 <td width="33%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/groceries-dark.webp">
-  <img src="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/groceries-light.webp" alt="A grocery list with a tick, an amount, an aisle and a price on each item.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/groceries-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/groceries-light.webp" alt="A grocery list with a tick, an amount, an aisle and a price on each item.">
 </picture>
 
 **Groceries**<br>Plan the list on a laptop, tick it off on a phone<br>`--starter groceries`
@@ -117,8 +117,8 @@ get is a working app to change.
 <td width="33%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/day-dark.webp">
-  <img src="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/day-light.webp" alt="A day from nine o’clock with a dentist appointment and a team meeting on it.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/day-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/day-light.webp" alt="A day from nine o’clock with a dentist appointment and a team meeting on it.">
 </picture>
 
 **Day**<br>Drag across a free hour to book it<br>`--starter day`
@@ -129,8 +129,8 @@ get is a working app to change.
 <td width="33%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/jobs-dark.webp">
-  <img src="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/jobs-light.webp" alt="Three columns of job applications: applied, interviewing and offer.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/jobs-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/jobs-light.webp" alt="Three columns of job applications: applied, interviewing and offer.">
 </picture>
 
 **Jobs**<br>Move an application along, once it has an interview date<br>`--starter jobs`
@@ -139,8 +139,8 @@ get is a working app to change.
 <td width="33%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/recipe-dark.webp">
-  <img src="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/recipe-light.webp" alt="A recipe for chicken tacos with a card of ingredients set into the words.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/recipe-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/recipe-light.webp" alt="A recipe for chicken tacos with a card of ingredients set into the words.">
 </picture>
 
 **Recipe**<br>Change how many it serves, and drag the ingredients to the step you are on<br>`--starter recipe`
@@ -149,8 +149,8 @@ get is a working app to change.
 <td width="33%" valign="top">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/savings-dark.webp">
-  <img src="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/savings-light.webp" alt="A calculator with a price, the amount saved so far and the months to go.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/savings-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/savings-light.webp" alt="A calculator with a price, the amount saved so far and the months to go.">
 </picture>
 
 **Savings**<br>See what to put away each month<br>`--starter savings`
@@ -167,8 +167,8 @@ A change travels as one small edit, called an op, that names one element. Here i
 on its way from your finger to the file and to your roommate's phone.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/a-change-travels-dark.webp">
-  <img src="https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/a-change-travels-light.webp" alt="A tick in five steps. The page changes the element at once, sends an op naming it, Marble writes only those bytes in the file, the edit gets a number, and every open copy of the page is told.">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/a-change-travels-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/a-change-travels-light.webp" alt="A tick in five steps. The page changes the element at once, sends an op naming it, Marble writes only those bytes in the file, the edit gets a number, and every open copy of the page is told.">
 </picture>
 
 If your roommate added eggs in the same moment, their edit also carries a number, so

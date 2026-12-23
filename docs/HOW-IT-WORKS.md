@@ -5,13 +5,13 @@ how an edit reaches the file, what the format adds to HTML, and what the example
 this repository were built to find out. To use Marble you only need the
 [README](../README.md) and the [quickstart](QUICKSTART.md).
 
-![Two rows. Above: changing a generated interface means describing it in words, an agent rewriting the file, and a reload to find out what happened. Below: the interface and the file are one thing, so the gesture is the edit.](https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/leaving-the-app.svg)
+![Two rows. Above: changing a generated interface means describing it in words, an agent rewriting the file, and a reload to find out what happened. Below: the interface and the file are one thing, so the gesture is the edit.](figures/leaving-the-app.svg)
 
 ## One drag, from your finger to the diff
 
 Here is one drag, followed all the way from your finger to the diff:
 
-![A single drag followed across six columns — the hand, the page, the carrier, the server, the file, and other open tabs. The element moves first, the carrier files a move op, the server guards it and splices it into the file by byte range, and every other tab reconciles from the file. The result is a git diff in which one element moved and every other byte is identical.](https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/one-drag.svg)
+![A single drag followed across six columns — the hand, the page, the carrier, the server, the file, and other open tabs. The element moves first, the carrier files a move op, the server guards it and splices it into the file by byte range, and every other tab reconciles from the file. The result is a git diff in which one element moved and every other byte is identical.](figures/one-drag.svg)
 
 Two things in that picture are worth naming. **The element moves first** — the page
 is not waiting for a round trip, so the drag feels like a drag. And the file is
@@ -128,7 +128,7 @@ when `ANTHROPIC_API_KEY` is set because it validates ops as tool calls.
 
 A `.mrbl` file is an ordinary HTML file, and everything it needs is inside it:
 
-![The layers of a .mrbl file as an exploded stack — one stylesheet that is the whole look, named content where every element carries a data-marble-id, marble-alt holding the versions that lost, the document's own behaviour scripts, and affordances copied from lib/affordances.js. Off to one side, the carrier: a script tag injected at serve time and never written into the file.](https://cdn.jsdelivr.net/npm/@bdhmin/marble@0.4.1/docs/figures/anatomy.svg)
+![The layers of a .mrbl file as an exploded stack — one stylesheet that is the whole look, named content where every element carries a data-marble-id, marble-alt holding the versions that lost, the document's own behaviour scripts, and affordances copied from lib/affordances.js. Off to one side, the carrier: a script tag injected at serve time and never written into the file.](figures/anatomy.svg)
 
 The one thing in that drawing that is *not* in the file is the carrier — a single
 `<script>` the host injects when it serves the document. Open the same file with no
