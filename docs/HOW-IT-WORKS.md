@@ -35,8 +35,8 @@ identically, which is the property the whole format rests on.
 Affordances therefore live in the document. `lib/affordances.js` is a template each
 app copies rather than a library anything imports, because a host that shipped
 drag-to-reorder would have decided, for every document it ever opened, what a drag
-looks like and how it moves. The price is that the same code sits in four apps —
-argued out in figure 15 of `marble-spec-v1.mrbl`.
+looks like and how it moves. The price is that the same code sits in
+every app that took a copy.
 
 **The patcher** (`server/patcher.js`) resolves each op to a byte range in the source
 and splices it. It deliberately never calls `outerHTML`, because the serializer is a
@@ -171,7 +171,7 @@ costs the file no bytes — the alternative was already in it. Which one *displa
 the app's own stylesheet, pairing each name against `data-marble-active`, so a document
 opened with no host shows the version it was left on rather than all of them stacked.
 The control for switching is the app's too: `lib/affordances.js` offers a segmented
-pill, and `marble-spec-v1.mrbl` replaces it with a line of small caps that suits the
+pill, and another document can replace it with a line of small caps that suits the
 rest of the page. Both write the same attribute, so an editor or a model changing it
 moves the page the same way a click does.
 
