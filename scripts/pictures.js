@@ -10,10 +10,8 @@
 // They are drawn in Geist from docs/fonts, whatever this machine has: a Linux
 // machine otherwise photographs its own fallback, which is not what anyone sees.
 //
-// The README names each picture at its address inside the published package
-// (cdn.jsdelivr.net/npm/@bdhmin/marble@<version>/docs/figures/…). npm shows a README
-// but not the files beside it, and a version on npm never changes, so after new
-// pictures the README has to name the version they go out with.
+// The README names each picture by its address on GitHub, because npm shows a README
+// but not the files beside it.
 
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -46,7 +44,7 @@ const TYPE = `${FACES()}
 :root { --ui: Geist, sans-serif !important; --mono: "Geist Mono", monospace !important; }
 body { font-family: Geist, sans-serif !important; }`;
 const webp = await browser.newPage();
-// WebP, because everyone who installs the package downloads these.
+// WebP, at about half the size of a PNG.
 const small = async (png) => Buffer.from(await webp.evaluate(async (from) => {
   const picture = await createImageBitmap(await (await fetch(from)).blob());
   const canvas = Object.assign(document.createElement('canvas'), { width: picture.width, height: picture.height });

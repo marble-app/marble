@@ -192,19 +192,18 @@ test('the skill teaches the language the primer does, and every example in it is
   }
 });
 
-// npm shows the README and nothing beside it, so a picture has to be named by an
-// address anyone can load, and be in the package that address reads from.
-test('every picture in the documentation is one the package carries', () => {
-  const files = manifest();
-  for (const page of ['README.md', 'docs/HOW-IT-WORKS.md']) {
-    const text = fs.readFileSync(path.join(ROOT, page), 'utf8');
-    const named = [...text.matchAll(/(?:src|srcset)="([^"]+)"|!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1] ?? m[2]);
-    assert.ok(named.length, page);
-    for (const url of named) {
-      const [, file] = url.match(/^https:\/\/cdn\.jsdelivr\.net\/npm\/@bdhmin\/marble@\d+\.\d+\.\d+\/(.+)$/) ?? [];
-      assert.ok(file && files.includes(file), `${page}: ${url}`);
-    }
+// npm shows the README and nothing beside it, so its pictures are named by an address
+// anyone can load. That address is this repository's main branch.
+test('every picture in the documentation is here, and the README names it in full', () => {
+  const RAW = 'https://raw.githubusercontent.com/marble-app/marble/main/';
+  const pictures = (page) => [...fs.readFileSync(path.join(ROOT, page), 'utf8')
+    .matchAll(/(?:src|srcset)="([^"]+)"|!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1] ?? m[2]);
+  const readme = pictures('README.md');
+  assert.ok(readme.length);
+  for (const url of readme) {
+    assert.ok(url.startsWith(RAW) && fs.existsSync(path.join(ROOT, url.slice(RAW.length))), url);
   }
+  for (const file of pictures('docs/HOW-IT-WORKS.md')) assert.ok(fs.existsSync(path.join(ROOT, 'docs', file)), file);
 });
 
 test('a scaffolded document is valid JavaScript inside valid HTML', async () => {
