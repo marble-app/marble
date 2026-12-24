@@ -19,6 +19,11 @@ now any of those changes can be seen and taken back by any of them.
   `person`.
 - A file rewritten from outside is filed as the ops that make it, including when
   it adds elements with no ids. It used to be one "whole document" change.
+- Whatever can be seen can be selected, declared or not: a card, a row of links, a
+  link in a sentence, a cell, a bar of a chart. What is a thing is worked out from the
+  layout instead of a list of tags. A selection has a new level, `group`, for things
+  that sit together. A drag may begin on a link or a button, and what is held is lit
+  also when it is solid.
 - `marble.op` takes a `note` and a `change`. The host's routes are `GET /changes`, and `note`,
   `change` and `back` on `POST /ops`.
 

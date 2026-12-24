@@ -195,7 +195,32 @@ and the page works that out from the parts:
 | two items of a list | every item between them, and both of those |
 | two different lists | the part that holds both |
 
-⌥-click takes the element under the pointer and again the one around it. ⌥↑ and
+Nothing has to be declared to be held. What is declared has a name and values.
+Everything else is found by how the page is laid out, so whatever can be seen can
+be selected:
+
+| On the page | What it is |
+|---|---|
+| a box with words, a picture, a control or an edge of its own | a thing |
+| a box that only wraps one other | that other thing |
+| boxes that sit together | a group, called by its heading ("Friday") or by what it is made of ("3 links") |
+| cards beside each other, rows of a table | taken whole when a drag goes from one to another, as items are |
+| a link, a tag or a bit of code in a sentence | letters to a drag, a thing to ⌥-click |
+| a bar, a line or a label in a drawing | the drawing to a drag, a thing to ⌥-click |
+| a closed `details` | one thing, with what is folded in it |
+
+A drag may begin anywhere, on a link or a button too. Once it leaves the control it
+is a selection and no press. A control the page itself drags (it takes the pointer,
+or has `touch-action: none`) is left alone.
+
+So what helps is ordinary good markup. Put all of one thing in one element: a
+card holds its picture, its words and its links. Give words an element of their own
+rather than leaving them loose beside boxes. In a chart, make each datum a `<g>`
+with a `<title>`. Draw nothing a person would want with CSS alone, since a
+background or a `::before` cannot be held.
+
+⌥-click takes the element under the pointer and again the one around it. On another
+thing inside what is held, it takes that one. ⌥↑ and
 ⌥↓ widen and narrow from the keyboard, and Esc lets go. A plain click still puts
 the caret in the words. Letters held inside one field can be typed over or
 deleted like any others. Delete removes whole items as one step, and copy takes
@@ -209,7 +234,8 @@ for what is not content. A stretch may be empty, since a free hour is what most
 people drag a calendar for.
 
 A page can act on what is held. The `marble:select` event and
-`marbleRecords.selection()` give the level, a phrase for it ("2 bills"), the
+`marbleRecords.selection()` give the level (`text`, `field`, `group`, `item`,
+`list`, `part` or `page`), a phrase for it ("2 bills"), the
 path from the page down to it, and each thing with its kind and its values. A
 drag along a line also gives its `span`, as two numbers from 0 to 1. An agent
 asked about "this" is handed the same description, so "move the report here" has

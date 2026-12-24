@@ -508,6 +508,67 @@ test('9. an element says what a drag means on it: along a line, in a box, over c
   await shut(page);
 });
 
+test('9. whatever can be seen can be held, declared or not: a card, a row of links, a link in a sentence, a bar of a chart', async () => {
+  const cardOf = (n, name) => `<div class="card" data-marble-id="k${n}"><h3 data-marble-id="k${n}h">${name}</h3><p data-marble-id="k${n}p">Words about ${name}, with <a href="#more" data-marble-id="k${n}m">a link</a> in them.</p><nav data-marble-id="k${n}n"><a href="#a" data-marble-id="k${n}a">Website</a> <a href="#b" data-marble-id="k${n}b">Photos</a></nav></div>`;
+  await fs.writeFile(path.join(dir, 'seen.mrbl'), wrap(`<!doctype html><html data-marble-id="h"><head data-marble-id="hd"><style data-marble-id="st">.card { border: 1px solid #ccc; background: #fff; border-radius: 12px; padding: 14px; margin: 10px 0; width: 420px } nav { display: flex; gap: 10px } nav a, .grab { display: inline-block; padding: 4px 10px; border: 1px solid #ccc } .cells { display: grid; grid-template-columns: 80px 80px } .grab { touch-action: none }</style></head><body data-marble-id="b"><main data-marble-id="m" data-marble-part="answer {}"><h2 data-marble-id="t">Two games</h2><div data-marble-id="wrap"><div data-marble-id="two">${cardOf(1, 'Chess')}${cardOf(2, 'Draughts')}</div></div><div class="cells" data-marble-id="cells"><span data-marble-id="s1">One</span><span data-marble-id="s2">Two</span></div><svg data-marble-id="chart" width="200" height="60" viewBox="0 0 200 60"><rect data-marble-id="bar" x="10" y="10" width="40" height="50"/><rect data-marble-id="bar2" x="70" y="30" width="40" height="30"/></svg><p data-marble-id="end">The end. <button data-marble-id="go" onclick="this.dataset.n = +(this.dataset.n || 0) + 1">Go</button></p><button class="grab" data-marble-id="knob">Knob</button><p data-marble-id="last">Last words</p></main></body></html>`));
+  const page = await open('seen');
+  const mid = async (id) => { const b = await page.box(id); return [b.x + b.width / 2, b.y + b.height / 2]; };
+  const ids = async () => (await page.sel())?.things.map((t) => t.id) ?? null;
+  const picks = async (id, times = 1) => { await page.keyboard.press('Escape'); const [x, y] = await mid(id); for (let i = 0; i < times; i++) await page.alt(x, y); return ids(); };
+  // Pointing: the thing itself, then what holds it.
+  assert.deepEqual(await picks('k1a'), ['k1a']);
+  assert.equal((await page.sel()).what, 'The Website link');
+  assert.deepEqual(await picks('k1a', 2), ['k1n']);
+  assert.equal((await page.sel()).what, '2 links');
+  assert.deepEqual(await picks('k1a', 3), ['k1']);
+  assert.deepEqual([(await page.sel()).what, (await page.sel()).level], ['“Chess”', 'group']);
+  assert.deepEqual(await picks('k1a', 4), ['two'], 'a box that only wraps another is not a step');
+  assert.deepEqual(await picks('k1m'), ['k1m'], 'a link in a sentence');
+  assert.deepEqual(await picks('k1m', 2), ['k1p']);
+  assert.deepEqual(await picks('s2'), ['s2'], 'a cell of a grid, whatever its tag');
+  assert.deepEqual(await picks('bar'), ['bar']);
+  assert.deepEqual(await picks('bar', 2), ['chart']);
+  // On another thing inside what is held, it is that thing.
+  await picks('k1a', 3);
+  await page.alt(...await mid('k1h'));
+  assert.deepEqual(await ids(), ['k1h']);
+  // A drag from the words of one card to the words of the next holds both, with everything in them.
+  await page.keyboard.press('Escape');
+  const p1 = await page.box('k1p'), p2 = await page.box('k2p');
+  await page.drag([p1.x + 30, p1.y + 8], [p2.x + 60, p2.y + 8]);
+  assert.deepEqual(await ids(), ['two']);
+  await page.alt(...await mid('k2b'));
+  assert.deepEqual(await ids(), ['k2b'], 'pointing into what a drag took is that one thing');
+  // Over everything, nothing is left out.
+  await page.keyboard.press('Escape');
+  const t = await page.box('t'), last = await page.box('last');
+  await page.drag([t.x + 1, t.y + 4], [last.x + last.width - 2, last.y + last.height - 2]);
+  assert.equal((await page.sel()).whole, true);
+  // A drag may begin on a link or a button, and is then no press of it.
+  await page.keyboard.press('Escape');
+  await page.drag(await mid('k1a'), await mid('k1b'));
+  assert.deepEqual(await ids(), ['k1n']);
+  assert.equal(new URL(page.url()).hash, '');
+  await page.keyboard.press('Escape');
+  await page.drag(await mid('go'), await mid('last'));
+  assert.ok(await page.sel());
+  assert.equal(await page.el('go').getAttribute('data-n'), null);
+  // A press is still a press, and a control that is dragged by the page is the page's.
+  await page.keyboard.press('Escape');
+  await page.el('go').click();
+  assert.equal(await page.el('go').getAttribute('data-n'), '1');
+  await page.el('k2b').click();
+  assert.equal(new URL(page.url()).hash, '#b');
+  await page.drag(await mid('knob'), await mid('last'));
+  assert.equal(await page.sel(), null);
+  // The mark shows on a card with a ground of its own.
+  await picks('k1a', 3);
+  assert.match(await page.el('k1').evaluate((e) => getComputedStyle(e).boxShadow), /inset/);
+  await page.keyboard.press('Escape');
+  assert.doesNotMatch(await saved('seen'), /marble-sel/);
+  await shut(page);
+});
+
 test('9. a row made only of controls is an item like any other, also when it is the only one', async () => {
   const K = 'session { kind: run | yoga; minutes: number, min 1 }';
   const row = (id, k) => `<li data-marble-id="${id}" data-marble-part="${K}" data-kind="${k}" data-minutes="30" style="padding:14px;display:flex;gap:20px"><select data-marble-id="${id}k" data-marble-field="kind"></select><label data-marble-id="${id}l"><input data-marble-id="${id}m" type="number" data-marble-field="minutes"> min</label><button data-marble-id="${id}x" data-marble-do="remove">Remove</button></li>`;

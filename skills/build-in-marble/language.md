@@ -141,8 +141,17 @@ parts around it. Inside a list's `where`, a name is the item's own and
 ## Selecting
 
 People select by dragging, and what they get is things: words within one line,
-then the item, several items, the list, the part. This needs nothing from you
-where parts are declared. Say so when an element means something else:
+then the item, several items, the list, the part. ⌥-click takes the one thing under
+the pointer, and again what holds it. Whatever can be seen can be held, declared
+or not, as long as it is there in the markup:
+
+- one element round all of a thing: a card holds its picture, words and links;
+- words in an element of their own, never loose beside boxes;
+- a heading or an `aria-label` in each group, which is what it is called;
+- in a drawing, a `<g>` with a `<title>` for each bar, dot or label;
+- nothing worth holding drawn only by CSS (a background picture, `::before`).
+
+Say so when an element means something else by a drag:
 
 - `data-marble-select="along x"` or `"along y"` on a timeline or an axis;
 - `"box"` on a canvas or a scatter of items, `"cells"` on a grid;
