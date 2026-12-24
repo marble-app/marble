@@ -208,11 +208,13 @@ export function reidentify(prior, incoming, opts = {}) {
     for (const [p, c] of parents) if (p.tag === n.tag && c / Math.max(n.kids.length, p.kids.length) >= 0.6) { pair(n, p); stats.up++; break; }
   }
 
-  // Write the ids back. A kept id that now names something else is dropped.
+  // Write the ids back. A kept id that now names something else is dropped; one
+  // the writer made up for something new is that thing's name from here on.
   const edits = [];
   for (const n of N.nodes) {
     const want = n.match ? n.match.id : null;
     if (want === n.id) continue;
+    if (!want && n.id && !byId.has(n.id) && seen.get(n.id) === 1) continue;
     if (!want && n.id) stats.dropped++;
     edits.push({ n, want });
   }
@@ -260,7 +262,7 @@ export function rewriteOps(prior, incoming, opts = {}) {
   const re = opts.exact ? { source: incoming, stats: { matched: 0 } } : reidentify(prior, incoming, opts);
   // Every element gets an id for the ops to address (new ones are minted here).
   let mint = 0;
-  const mintId = () => `n${Date.now().toString(36)}${(mint++).toString(36)}`;
+  const mintId = opts.stampId || (() => `n${Date.now().toString(36)}${(mint++).toString(36)}`);
   const target = parseHTML(re.source);
   const stamp = (el) => { if (el.hasAttribute(TRANSIENT)) return; if (!el.getAttribute(ID)) el.setAttribute(ID, mintId()); for (const c of el.children) stamp(c); };
   stamp(target.documentElement);
@@ -359,7 +361,31 @@ export function rewriteOps(prior, incoming, opts = {}) {
     faithful = canon(applied) === canon(serialize(target));
     if (!faithful) why = 'the ops do not make the rewrite';
   } catch (e) { why = e.message; }
-  return { ...re, prior, ops, faithful, why };
+  return { ...re, prior, target, ops, faithful, why };
+}
+
+// A file somebody rewrote without naming what they added or changed, said as
+// ops all the same: the elements the ops are about are named first, by place,
+// the way a page names what it is about to change. Only those get a name, so the
+// writer finds the rest of the file as they left it.
+//
+// namedOps(prior, incoming) → { ops, source } or null when ops cannot say it.
+export function namedOps(prior, incoming, mintId) {
+  const minted = new Set();
+  const fresh = () => { const id = mintId(); minted.add(id); return id; };
+  const r = rewriteOps(prior, incoming, { mintId: fresh, stampId: fresh });
+  if (!r.faithful || !r.ops.length) return null;
+  const used = new Set(r.ops.flatMap((o) => [o.id, o.parentId, o.beforeId, o.type === 'insert' ? o.html.match(/^\s*<[^>]*?\sdata-marble-id="([^"]+)"/)?.[1] : null]).filter((x) => minted.has(x)));
+  const bare = (html) => html.replace(/ data-marble-id="([^"]+)"/g, (all, id) => (minted.has(id) && !used.has(id) ? '' : all));
+  const ops = [];
+  const walk = (el, path) => {
+    if (used.has(el.getAttribute(ID))) ops.push({ type: 'assignId', path, id: el.getAttribute(ID) });
+    el.children.filter((c) => !c.hasAttribute(TRANSIENT)).forEach((c, i) => walk(c, [...path, i]));
+  };
+  walk(parseHTML(r.prior).documentElement, []);
+  for (const o of r.ops) ops.push(o.html === undefined ? o : { ...o, html: bare(o.html) });
+  const edits = [r.target.documentElement, ...r.target.documentElement.querySelectorAll(`[${ID}]`)].filter((el) => used.has(el.getAttribute(ID)) && !el.loc?.attrs?.[ID]).map((el) => ({ n: { el }, want: el.getAttribute(ID) }));
+  return { ops, source: bare(spliceIds(r.source, edits)) };
 }
 
 // Words and parts in order, for an element that holds both.

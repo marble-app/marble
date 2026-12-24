@@ -33,6 +33,7 @@ These hold for every page written in the language, without code in the page.
 | 8. UI can be copied and pasted | You copy three ingredients out of a recipe, and in your shopping list they are items you can tick. |
 | 9. Each UI decides what selecting means | You drag from 1 to 3 on a calendar and hold those two hours, not the words between them. |
 | 10. Answers in a chat are working UI | You ask how much to save each month, and the answer has numbers you can change. |
+| 11. People and agents change it the same way | An agent gave every bill a tip and you do not want it. You take that one change back, and the rent you paid since stays paid. Next week you add a due date to every bill yourself. |
 
 This is what each one asks of the page, and what keeps it:
 
@@ -48,6 +49,7 @@ This is what each one asks of the page, and what keeps it:
 | 8. Copy and paste | nothing | a copy is the element's own markup with what it leans on settled into it | `language-browser` 8 |
 | 9. Selecting | `data-marble-select`, or nothing | a drag holds words, a value, an item, a list or a part, by where its ends are | `language-browser` 9 |
 | 10. Answers | a part in the answer | the answer is checked and filed like any edit, and keeps what is done in it | `language-browser` 10 |
+| 11. One way to change it | nothing | what a person does, what an agent does and what a part *is* are all ops in one numbered list, and any one of them can be taken back | `changes`, `panels`, `shape`, `unsaved` |
 
 The numbers in the last column are the names of the tests in
 `test/language-browser.test.js`, which drive a real browser against Marble's own
@@ -84,8 +86,28 @@ Every part carries its declaration in full, including each item of a list and
 the template new items are made from. This repeats text, and it is deliberate.
 An item that relied on its list to say what it is would stop working the moment
 it was dragged into a document. The checker reports items of one kind that
-disagree, and `marble parts declare <file> "bill { … }"` changes them all
-together.
+disagree.
+
+What a kind of part has is changed for all of them at once, by the `declare`
+gesture. A person, a script and an agent make the same one:
+
+```js
+marbleRecords.do({ do: 'declare', kind: 'bill', line: 'tip: money, min 0' })
+marbleRecords.do({ do: 'declare', kind: 'bill', remove: 'tip' })
+```
+
+```sh
+marble parts do <file or address> '{"do":"declare","kind":"bill","line":"tip: money, min 0"}'
+```
+
+It is one step: the line on every bill and in the template, and a control on each
+to fill it in with (`show: false` leaves that to you). A line that is there
+already is replaced by one of the same name. Values already kept are put in the
+new type's form. It is refused, in words, when a value cannot be read the new way
+or when something else still reads the line being removed. In the page, ⌥E or a
+button with `data-marble-do="show fields"` opens a panel that does this.
+`marble parts declare <file> "bill { … }"` sets the whole declaration and touches
+nothing else.
 
 A part inside a list is an item of that list. A part anywhere else stands alone.
 Both are read and changed the same way, and parts nest to any depth. A part is
@@ -136,7 +158,7 @@ the drop is refused and the page says what the place is for.
 
 `data-marble-do` says what a button does: `add bills`, `add bills paid-by=maya`,
 `remove`, `set stage=2`, `toggle settled`, `cycle split 1 2`, `up`, `down`, `undo`,
-`redo`, or an act by name. A button whose act cannot be done now is dimmed and
+`redo`, `show changes`, `show fields`, or an act by name. A button whose act cannot be done now is dimmed and
 carries the reason in `data-marble-cannot`, and pressing it says that reason.
 
 A change that would break a `must` that held before is refused, and the person is
@@ -319,6 +341,39 @@ was made and by whom.
 is empty where the host has no record. The page's own `html`, `head` and `body` go
 back with the whole document rather than one at a time.
 
+### The list of changes
+
+An element's versions answer what one thing was. The list of changes answers what
+has been done to the document, by whom, and takes any of it back:
+
+| | |
+|---|---|
+| `marble.changes({ of, limit })` | `[{ id, vs, t, by, what, note, ids, takenBack }]`, newest first |
+| `marble.takeBack(change)` | take that one back, and keep what came after |
+| ⌥H, or a button with `data-marble-do="show changes"` | the list in the page, each with Take back |
+| `marble parts changes <address> [id]`, `marble parts takeback <address> <v,…>` | the same for an agent |
+
+Undo belongs to one tab and goes in order. Taking back does not: it works on
+another person's change, on an agent's, after a reload, and out of order. The host
+works out ops that undo what that change did where it still stands. A value
+somebody has changed since is left as it is and named in `kept`. Words, scripts,
+styles, classes and declarations are merged, so an agent's paragraph can go while
+your sentence in it stays. When later changes cannot do without it (you filled in
+tips, and are taking back the tip) it is refused and `needs` lists the changes to
+take back with it. Taking back is itself a change, and can be taken back.
+
+`by` is `person`, `person:<name>`, `agent:<name>`, `outside`, or `page` for an edit
+the page's own script filed with nobody's hand on it. A writer can say what a
+change was with `note` (`marble.op(op, { note })`, `--note`).
+
+### What is not in the file
+
+A page's script can still change the page and file nothing. After a person has used
+the page, the carrier looks for what they can see in the file's own bytes. What is
+missing is in `marble.unsaved`, a `marble:unsaved` event names it, and
+`marble.status` says `unsaved` instead of `saved`. What a page only draws belongs in
+an element marked `data-marble-transient`, and is not counted.
+
 ## Many writers
 
 Each batch that lands gives the document its next number. A page is served with
@@ -358,6 +413,7 @@ The page needs very little, so it is useful to say what is lost with less.
 - **A host that numbers batches**: work together and offline without losing
   anything.
 - **A host that answers `GET /element`**: versions of each element.
+- **A host that answers `GET /changes`**: the list of changes, and taking one back.
 
 Marble's own host does all of these. The routes are:
 
@@ -365,16 +421,26 @@ Marble's own host does all of these. The routes are:
 |---|---|
 | `GET /a/<name>` | the page, with its number in `X-Marble-Version` and `<meta name="marble-version">` |
 | `GET /source?app=` | the file's own bytes, with the number |
-| `POST /ops?app=&client=&batch=&base=&by=` | ops → `{ v, ops, forks, over, dropped, fixes, … }`; `fixes` are the elements the sender must replace because the merge differed from what it shows |
+| `POST /ops?app=&client=&batch=&base=&by=&note=&change=&back=` | ops → `{ v, ops, forks, over, dropped, fixes, … }`; `fixes` are the elements the sender must replace because the merge differed from what it shows |
 | `GET /ops?app=&since=` | the batches after a number, or `{ reset: true }` when the page has to read the document again |
 | `GET /events?app=&client=&since=` | each batch as it lands: `event: batch`, `id: <number>` |
 | `GET /element?app=&id=` | one element's versions; with `&sha=` its markup then; with `&plan` the ops that make it that again |
+| `GET /changes?app=&id=&limit=` | the list of changes, or those that touched one element; with `&take=v,v` the ops that take those back, for the asker to file with `back=` |
 
 A host may leave `by` to the page only where everyone who can reach it is
 trusted. One that serves more than its owner has to set `by` from who is signed
 in.
 
 ## Limits
+
+- A script is one piece of text to Marble. Rewriting a page's code is one change
+  that can be taken back and is merged with other edits to it, but the list says
+  only that the code changed. What a part has, does and must keep is better
+  declared, where each line is a change of its own.
+- What lives outside the file (a sign-in, a payment, another service's data) is not
+  in the list and cannot be taken back.
+- Looking for what is unsaved is a check on what a person can see. It does not find
+  a value kept in a variable that nothing on the page shows.
 
 - An element's versions reach as far back as the host's kept documents. Those are
   every change for the last hour, up to 400 of them, one an hour for the last day, and one a day

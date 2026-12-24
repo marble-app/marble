@@ -7,8 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lib/records');
-const ORDER = ['expr', 'decl', 'core', 'parts', 'look', 'tools', 'select', 'fit', 'reflow', 'runtime'];
-const PAGE = new Set(['select', 'fit', 'reflow', 'runtime']); // only a page that runs the runtime needs these
+const ORDER = ['expr', 'decl', 'core', 'parts', 'look', 'tools', 'select', 'fit', 'reflow', 'shape', 'panels', 'runtime'];
+const PAGE = new Set(['select', 'fit', 'reflow', 'shape', 'panels', 'runtime']); // only a page that runs the runtime needs these
 
 function transform(name, src) {
   const exported = [];

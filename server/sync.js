@@ -1366,3 +1366,18 @@ export function textOfElement(doc, id) {
   const node = doc.node(id);
   return node ? textOf(doc, node) : null;
 }
+
+// The same reading of one element for anything else that decides an edit against
+// an open document (server/changes.js): an attribute as it would be compared, the
+// nearest addressed element around it, and the element after it.
+export function attrOfElement(doc, id, name) {
+  const node = doc.node(id);
+  return node ? attrOf(doc, node, String(name).toLowerCase()) : null;
+}
+export function placeOfElement(doc, id) {
+  const node = doc.node(id);
+  if (!node) return null;
+  const kids = node.p?.c ?? [];
+  const next = kids.slice(kids.indexOf(node) + 1).find((n) => n.id !== null);
+  return { parent: addressedAbove(node), next: next?.id ?? null };
+}

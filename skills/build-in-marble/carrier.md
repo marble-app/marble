@@ -13,9 +13,9 @@ just stops remembering.
 
 | | |
 |---|---|
-| `marble.op(op, {immediate, look})` | Queue a code change. The only write path to the file, and what every affordance ends in. `look: true` says it only moves where someone is looking (a step, a tab, the open note): filed like any op here, so the page opens where its owner left it, while a host that lets someone else open the page keeps theirs in their own tab. Unlike pageOnly, which nobody files. |
+| `marble.op(op, {immediate, look, note, change})` | Queue a code change. The only write path to the file, and what every affordance ends in. `look: true` says it only moves where someone is looking (a step, a tab, the open note): filed like any op here, so the page opens where its owner left it, while a host that lets someone else open the page keeps theirs in their own tab. Unlike pageOnly, which nobody files. `note` says what the change is in a few words, for the list `changes()` gives; `change` is a name that makes several calls one change in it. |
 | `marble.flush()` | Send what is waiting now. Resolves once each batch is saved, refused, or waiting to retry, never later; check `status.pending` after it. |
-| `marble.status` | The last `marble:status`, as an object: `state` (saving, saved, error), `sync` (saved, saving, retrying, offline, refused, signed-out, held), `pending` edits, the host's last `sha` for the document, and `v`, the version of the document this page has applied (0 on a host that does not number them). |
+| `marble.status` | The last `marble:status`, as an object: `state` (saving, saved, error), `sync` (saved, saving, retrying, offline, refused, signed-out, held, unsaved), `pending` edits, the host's last `sha` for the document, and `v`, the version of the document this page has applied (0 on a host that does not number them). |
 | `marble.outbox.held() / .send() / .discard()` | Edits from an earlier visit over a week old, kept rather than sent on their own. List them, send them, or let them go. |
 | `marble.newId()` | Mint an id nothing in the document is using. Use this for every id an op introduces. |
 | `marble.id(el)` | The element's data-marble-id, or null if it has none. |
@@ -28,6 +28,9 @@ just stops remembering.
 | `marble.versions(el)` | What this one element has been, newest first: `{ sha, t, by, now }`, where `by` lists who made it so (`person`, `agent:claude`, `outside` for a write nobody signed). Takes an element or an id, so a removed one can be asked about too. Rejects on a host that keeps only whole documents. |
 | `marble.versionAt(el, sha)` | The markup of that version, to show beside the present one. |
 | `marble.rewind(el, sha)` | Make this element what it was, and nothing else on the page. Ordinary ops, filed and one undo step. A piece that has since moved elsewhere stays there; a removed element is put back. |
+| `marble.changes({of, limit})` | What has been changed in this document and by whom, newest first: `{ id, vs, t, by, what, note, ids, takenBack }`, where `by` is `person`, `agent:claude`, `page` for an edit this page's own script made, or `outside`, and `what` says it in words. `of` is an element, for what happened to it. |
+| `marble.takeBack(change)` | Take one change back, whoever made it and whenever. What was done since stays, and what somebody changed over it is left and listed in `kept`. Resolves to `{ changed, kept }`, or `{ refused, says, needs }` when later changes lean on it: `needs` are the versions to take back with it. Taking that back again does the change over. |
+| `marble.unsaved` | What the person made on this page that is not in the file and will be gone when it is opened again: `[{ el, words }]`. Also a `marble:unsaved` event, and `status.sync` says "unsaved". It should always be empty; when it is not, a script changed the page without `op`. |
 | `marble.undo()` | Reverse the last recorded step. |
 | `marble.redo()` | Re-apply the last reversed step. |
 | `marble.canUndo` | Whether there is a step to reverse. |

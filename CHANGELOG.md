@@ -1,5 +1,27 @@
 # Changes
 
+## Unreleased
+
+People, agents and the page's own script change a document by the same ops, and
+now any of those changes can be seen and taken back by any of them.
+
+- `marble.changes()` lists what was done to a document, by whom and in words.
+  `marble.takeBack(change)` takes one back, whoever made it and however long ago,
+  and keeps what came after. In a page of parts it is ⌥H, or a button with
+  `data-marble-do="show changes"`. For an agent it is `marble parts changes` and
+  `marble parts takeback`.
+- The `declare` gesture changes what every part of a kind has, in one step: a line
+  added, changed or removed, with its values and its control. In the page it is ⌥E or
+  `data-marble-do="show fields"`.
+- A page no longer says "saved" when it is not. What a person can see that is not
+  in the file is in `marble.unsaved`, and `marble.status` says `unsaved`.
+- An edit the page's script makes with nobody's hand on it is signed `page`, not
+  `person`.
+- A file rewritten from outside is filed as the ops that make it, including when
+  it adds elements with no ids. It used to be one "whole document" change.
+- `marble.op` takes a `note` and a `change`. The host's routes are `GET /changes`, and `note`,
+  `change` and `back` on `POST /ops`.
+
 ## 0.4.1
 
 Documentation only; the language, the host and the commands are those of 0.4.0.

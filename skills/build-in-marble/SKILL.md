@@ -61,6 +61,10 @@ Then you write no script for saving, undo, adding, dragging, selecting, copying 
 fitting, and none of it can be left out by mistake. [language.md](language.md) is
 the whole language on one page. Read it before writing the first part.
 
+A person must be able to change and take back what you build, by the operations you
+used. So add a feature as declared lines and ops (language.md, *Adding a feature*),
+one batch with a note, and write a script only for what the language cannot say.
+
 What makes an element selectable is that it is declared, so this is the order to
 work in:
 

@@ -117,6 +117,7 @@ const HELP = `marble — documents that are their own source
       check                     what its declarations get wrong
       runtime                   put the script its parts need into the file
       read | do | declare       and copy, paste, reply, versions, rewind
+      changes | takeback        what was done to an open page, and undoing any of it
 
   marble rollback <doc|path>  what a document can be taken back to
       --back                    take it back a step

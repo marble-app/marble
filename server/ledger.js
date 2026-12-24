@@ -10,7 +10,7 @@
 //
 // One line per batch is appended to `.marble/<name>.batches.jsonl`:
 //
-//   { v, t, batch, client, by, sha, ops, record, own?, undid?, reset? }
+//   { v, t, batch, client, by, sha, ops, record, own?, undid?, reset?, note?, change?, back? }
 //
 //   ops     what was applied, as the other pages apply it; null for a change
 //           that could not be said as ops, which a page answers by reading the
@@ -23,6 +23,9 @@
 //   own     what the sender's next batch needs when it was made before this one
 //           was answered: the text it put in each element, and what a fork
 //           renamed
+//   note    what the sender said it was doing, in words
+//   change  a name the sender gave several batches that are one change
+//   back    the versions this batch takes back (server/changes.js)
 //   undid   the version just before, whose line was written and whose document
 //           was not
 //
@@ -80,9 +83,9 @@ export function createLedger() {
     }
     doc.bytes += line.length;
   }
-  async function add(name, doc, { batch = null, client = null, by = null, sha, ops, record = null, own = null, undid = null }) {
+  async function add(name, doc, { batch = null, client = null, by = null, sha, ops, record = null, own = null, undid = null, note = null, change = null, back = null }) {
     const said = own && (Object.keys(own.names).length || Object.keys(own.texts).length) ? { own } : {};
-    const entry = { v: doc.v + 1, t: Date.now(), batch, client, by, sha, ops, record, ...said, ...(undid ? { undid } : {}), ...(ops ? {} : { reset: true }) };
+    const entry = { v: doc.v + 1, t: Date.now(), batch, client, by, sha, ops, record, ...said, ...(undid ? { undid } : {}), ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back?.length ? { back } : {}), ...(ops ? {} : { reset: true }) };
     await write(name, doc, entry);
     doc.v = entry.v;
     doc.sha = entry.sha;
@@ -218,10 +221,13 @@ export function createLedger() {
     return { v: doc.v, batches: after.map(frameOf) };
   }
 
-  return { of, landed, begin, lastText, seen, answered, missed, own, since };
+  // Everything kept, oldest first, for whoever asks what has changed.
+  const all = async (name) => (await of(name)).entries;
+
+  return { of, all, landed, begin, lastText, seen, answered, missed, own, since };
 }
 
-export const frameOf = ({ v, batch, client, by, ops }) => ({ v, batch, client, by, ops });
+export const frameOf = ({ v, batch, client, by, ops, note }) => ({ v, batch, client, by, ops, ...(note ? { note } : {}) });
 
 // The elements a sender has to put right after its batch met others', as they
 // are now: [{ id, html }], outermost only. A forked element is answered under

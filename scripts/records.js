@@ -12,6 +12,8 @@
 //   (paste checks a part first: what would run by itself is left out, kinds and agent buttons are held; --trust skips it)
 //   node scripts/records.js reply <file.mrbl> <parent-id> [before-id] < answer.md   an answer with parts in it, as one piece of the page
 //   node scripts/records.js declare <file.mrbl> 'task { … }'   give every part of a kind this declaration
+//   node scripts/records.js changes  <page-url> [id]         what has been changed and by whom, newest first (or to one element)
+//   node scripts/records.js takeback <page-url> <v[,v…]>     take a change back (its vs), whoever made it, keeping what came after
 //   node scripts/records.js versions <page-url> <id>         what one element has been, and who made it so
 //   node scripts/records.js rewind   <page-url> <id> <sha>   make it that again, and nothing else
 //
@@ -37,6 +39,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const argv = process.argv.slice(2);
 const asAt = argv.indexOf('--as');
 const who = asAt >= 0 ? argv.splice(asAt, 2)[1] : process.env.MARBLE_WHO || null;
+// What the change is, in a few words, for whoever reads the list of changes.
+const noteAt = argv.indexOf('--note');
+const said = noteAt >= 0 ? argv.splice(noteAt, 2)[1] : null;
 const [cmd, file, arg, arg2] = argv;
 const out = (v) => process.stdout.write(JSON.stringify(v, null, 1) + '\n');
 
@@ -64,7 +69,9 @@ const save = async (next) => {
   if (fs.readFileSync(file, 'utf8') !== source) throw new Error(`${file} changed while this was being worked out; nothing was written`);
   await writeAtomic(fs.realpathSync(file), next);
 };
-const land = async (p) => { if (at) await ask('/ops', { by, client, ...(version === null ? {} : { base: version }) }, p.ops); else await save(p.source); };
+const send = (ops, more = {}) => ask('/ops', { by, client, ...(version === null ? {} : { base: version }), ...(said ? { note: said } : {}), ...more }, ops);
+const land = async (p, more) => { if (at) await send(p.ops, more); else await save(p.source); };
+const onHost = () => { if (!at) throw new Error('changes are kept by the host: name the page (http://…/a/Name), not the file'); };
 
 switch (cmd) {
   case 'read': out(records(read())); break;
@@ -73,7 +80,7 @@ switch (cmd) {
   case 'do': {
     const p = change(read(), JSON.parse(arg), { me: who || 'Agent', why: process.env.MARBLE_WHY || null });
     if (p.refused) { out({ refused: true, says: p.says }); process.exitCode = 2; break; }
-    if (cmd === 'do' && p.ops.length) await land(p);
+    if (cmd === 'do' && p.ops.length) await land(p, !said && JSON.parse(arg).do === 'declare' ? { note: p.what } : {});
     out({ ops: p.ops, undo: p.undo, what: p.what });
     break;
   }
@@ -106,16 +113,25 @@ switch (cmd) {
   case 'declare': {
     const d = declare(read(), arg);
     if (d.refused) { out(d); process.exitCode = 2; break; }
-    if (at) await ask('/ops', { by, client, ...(version === null ? {} : { base: version }) }, d.ops); else await save(d.source);
+    if (d.ops.length) await land(d);
     const v = check(d.source);
     out({ kind: d.kind, changed: d.changed, errors: v.errors, warnings: v.warnings });
     process.exitCode = v.errors.length ? 1 : 0;
     break;
   }
+  case 'changes': onHost(); out((await ask('/changes', arg ? { id: arg } : {})).changes); break;
+  case 'takeback': {
+    onHost();
+    const p = await ask('/changes', { take: arg });
+    if (p.refused) { out(p); process.exitCode = 2; break; }
+    if (p.ops.length) { version = p.v; await send(p.ops, { back: p.vs.join(',') }); }
+    out({ changed: !!p.ops.length, kept: p.kept });
+    break;
+  }
   case 'versions': out((await ask('/element', { id: arg })).versions); break;
   case 'rewind': {
     const p = await ask('/element', { id: arg, sha: arg2, plan: '' });
-    if (p.ops.length) await ask('/ops', { by, client, ...(version === null ? {} : { base: version }) }, p.ops);
+    if (p.ops.length) await send(p.ops);
     out(p);
     break;
   }
@@ -136,6 +152,6 @@ switch (cmd) {
     break;
   }
   default:
-    process.stderr.write('usage: marble parts read|check|plan|do <file or page url> [gesture JSON] | copy <file> <id> | paste|reply <file> <parent-id> [before-id] | declare <file> "kind { … }" | versions|rewind <page url> <id> [sha] | runtime [file]\n');
+    process.stderr.write('usage: marble parts read|check|plan|do <file or page url> [gesture JSON] | copy <file> <id> | paste|reply <file> <parent-id> [before-id] | declare <file> "kind { … }" | changes <page url> [id] | takeback <page url> <v,…> | versions|rewind <page url> <id> [sha] | runtime [file]\n');
     process.exitCode = 64;
 }
