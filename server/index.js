@@ -13,6 +13,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { applyOps } from './patcher.js';
+import { changesOf, planTakeBack } from './changes.js';
 import { createTouched, diffSources, idsOfOps, mergeOps, mergeWrite } from './collab.js';
 import { createLedger, frameOf, settleFixes, shaOf } from './ledger.js';
 import { openDocument } from './engine.js';
@@ -29,7 +30,7 @@ import {
 import { ROOT, appPath, appsDir, displayPath, exists, isValidName, logDir } from './paths.js';
 import { chooseProvider, loadProvider } from './providers/index.js';
 import { safeIds } from '../lib/records/merge.js';
-import { canon, reidentify } from './reidentify.js';
+import { canon, namedOps, reidentify } from './reidentify.js';
 import { authorOf, planRewind, versionAt, versionsOf } from './versions.js';
 
 const WANTED_PORT = Number(process.env.PORT) || 4321;
@@ -445,6 +446,13 @@ const server = http.createServer(async (req, res) => {
       const batch = url.searchParams.get('batch');
       const said = url.searchParams.get('base');
       const base = /^\d+$/.test(said ?? '') ? Number(said) : null;
+      // What the sender says about it: in words, as part of a larger change, or
+      // as the taking back of earlier ones.
+      const about = {
+        note: (url.searchParams.get('note') ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || null,
+        change: /^[\w:.-]{1,64}$/.test(url.searchParams.get('change') ?? '') ? url.searchParams.get('change') : null,
+        back: (url.searchParams.get('back') ?? '').split(',').filter((x) => /^\d+$/.test(x)).map(Number).slice(0, 2000),
+      };
 
       const ops = JSON.parse(await readBody(req));
       if (!Array.isArray(ops)) return json(res, 400, { error: 'expected an array of ops' });
@@ -456,7 +464,7 @@ const server = http.createServer(async (req, res) => {
         const { source, v: at } = await take(name);
         if (source === null) throw new Error(`there is no document "${name}"`);
         const doc = openDocument(source);
-        const who = { client, by: (by ?? 'person').split(':')[0], batch: batch ?? undefined };
+        const who = { client, by: by === 'page' ? 'person' : (by ?? 'person').split(':')[0], batch: batch ?? undefined };
         // A batch that says which version it was made on is rebased over what
         // its sender had not seen. One that does not is compared with what
         // every other open page has touched, where records settle what they can.
@@ -482,7 +490,7 @@ const server = http.createServer(async (req, res) => {
         let v = at;
         if (changed || fixes.length || reload || (base !== null && base !== at)) {
           const forked = base === null && next.forks.length;
-          const entry = await ledger.landed(name, { batch, client: forked ? null : client, by, source: next.source, ops: next.ops, record: next.record, own: next.own }, changed && (async () => {
+          const entry = await ledger.landed(name, { batch, client: forked ? null : client, by, source: next.source, ops: next.ops, record: next.record, own: next.own, ...about }, changed && (async () => {
             lastKnown.set(name, next.source);
             try { await writeAtomic(appPath(name), next.source); } catch (err) { lastKnown.set(name, source); throw err; }
           }));
@@ -517,6 +525,29 @@ const server = http.createServer(async (req, res) => {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
       if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
       return json(res, 200, await listCheckpoints(name));
+    }
+
+    // What has been changed here and by whom, newest first; and the ops that take
+    // one of those changes back. A plan again: whoever asked files it, saying what
+    // it takes back (`back=`), so a person and an agent do it the same way.
+    if (route === '/changes' && req.method === 'GET') {
+      const name = url.searchParams.get('app') ?? DEFAULT_APP;
+      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      const { source, v } = await current(name);
+      if (source === null) return json(res, 404, { error: `there is no document "${name}"` });
+      const entries = await ledger.all(name);
+      const take = url.searchParams.get('take');
+      if (take !== null) {
+        if (!/^\d+(,\d+)*$/.test(take)) return json(res, 400, { error: 'bad change' });
+        const { source: _, ...plan } = planTakeBack(source, entries, take.split(',').map(Number));
+        return json(res, 200, { v, ...plan });
+      }
+      const id = url.searchParams.get('id');
+      if (id !== null && !/^[\w-]{1,64}$/.test(id)) return json(res, 400, { error: 'bad element id' });
+      const limit = Math.min(500, Number(url.searchParams.get('limit')) || 100);
+      const doc = id === null ? null : openDocument(source);
+      const within = id === null ? null : new Set([id, ...[...(doc.outerOf(id) ?? '').matchAll(/data-marble-id="([^"]+)"/g)].map((m) => m[1])]);
+      return json(res, 200, { v, changes: changesOf(entries, { source, limit, within }) });
     }
 
     // The same two questions, asked of one element: what it has been, and what
@@ -773,10 +804,24 @@ async function take(name) {
     const merged = mergeWrite(known, source, { touchedIds: touched.all(name) });
     if (merged.source !== source) ({ source, ops } = merged);
   }
+  const outside = { client: null, by: 'outside' };
+  let landing = whole(known, source, ops, outside);
+  if (landing.ops === null && source !== known && source.length < 1_000_000) {
+    // It holds things nobody has named, so the ops above could not say all of it.
+    // They are named now: a change that is said as ops can be merged, shown in the
+    // list and taken back, and one that is not is only a document read again.
+    try {
+      const said = namedOps(known, source, () => crypto.randomBytes(5).toString('hex').slice(0, 8));
+      const next = said && whole(known, said.source, said.ops, outside);
+      if (next?.ops) { landing = next; source = said.source; }
+    } catch (err) {
+      console.error(`[marble] could not say what changed in ${name}: ${err.message}`);
+    }
+  }
   lastKnown.set(name, source);
   if (source !== found) await writeAtomic(appPath(name), source);
   await prune(name).catch(() => {});
-  if (source !== known) broadcast(name, await ledger.landed(name, { by: 'outside', ...whole(known, source, ops, { client: null, by: 'outside' }) }));
+  if (source !== known) broadcast(name, await ledger.landed(name, { by: 'outside', ...landing }));
   return { source, v: (await ledger.of(name)).v };
 }
 

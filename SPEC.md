@@ -109,7 +109,7 @@ that uses it. Nothing else crosses the boundary.
 
 | | |
 |---|---|
-| `marble.op(op, {immediate})` | queue a code change |
+| `marble.op(op, {immediate, note, change})` | queue a code change, and say what it is |
 | `marble.flush()` | force the queue out now |
 | `marble.record({redo, undo}, {coalesce})` | push one session-local undo step |
 | `marble.undo()` / `marble.redo()` | reverse or re-apply a recorded step |
@@ -122,6 +122,9 @@ that uses it. Nothing else crosses the boundary.
 | `marble.register(fn)` | run `fn(root)` whenever a subtree is inserted |
 | `marble.versions(el)` / `marble.versionAt(el, sha)` | what one element has been, and who made it so |
 | `marble.rewind(el, sha)` | make one element that again, as an ordinary edit |
+| `marble.changes({of})` | what has been changed here and by whom: people, agents, the page's own script |
+| `marble.takeBack(change)` | take one of them back, whoever made it, and keep what came after |
+| `marble.unsaved` | what the person can see that the file does not hold |
 
 `marble.register` is what keeps (3) honest: the carrier cannot know what an affordance
 is, so it does not wire anything. It hands newly inserted subtrees to whatever the

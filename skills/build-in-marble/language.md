@@ -129,7 +129,7 @@ in quotes. A choice starts at its first option.
 
 `data-marble-do` on a button: `add bills`, `add bills kind=food`, `remove`,
 `set stage=2`, `toggle settled`, `cycle split 1 2`, `up`, `down`, `undo`, `redo`,
-or an act by its name (`settle`).
+`show changes`, `show fields`, or an act by its name (`settle`).
 
 Expressions: `+ - * /`, `=`, `!=`, `<`, `<=`, `and`, `or`, `not`, `if(c, a, b)`,
 `round(x, 1)`, `min(a, b)`, `max(a, b)`, `days(due)`, `today`, `has(tags, "x")`,
@@ -184,6 +184,21 @@ For a drawing or gesture the language has no word for, change values only with
 with `collection` and `values`, `remove`, `move` with `before`), read them with
 `marbleRecords.table()`, and redraw in `marbleRecords.on(fn)`. Put what you draw
 in an element marked `data-marble-transient`.
+
+## Adding a feature
+
+Build it out of what a person using the page could change afterwards. A tip on
+every bill is a line in the declaration and a control, not a script:
+
+```sh
+marble parts do <address> '{"do":"declare","kind":"bill","line":"tip: money, min 0"}' --as claude
+```
+
+That is the same change the page's own ⌥E panel makes, so the person can rename
+it, remove it or take it back without you. Prefer, in this order: a field, a
+`calc`, a rule, an act with a button, and a script only for what none of these can
+say. Send one feature as one batch with a `--note` saying what it is, because that
+is the line they will see in the list of changes (⌥H) beside Take back.
 
 ## Don't
 

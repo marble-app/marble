@@ -141,10 +141,10 @@ test('the carrier contributes no chrome of its own', async (t) => {
   // kind of thing: the host's connection, not a drawing. `versions`,
   // `versionAt` and `rewind` ask it what one element has been.
   assert.deepEqual(injected.surface, [
-    'address', 'adopt', 'app', 'apply', 'byId', 'canRedo', 'canUndo', 'client', 'clone',
+    'address', 'adopt', 'app', 'apply', 'byId', 'canRedo', 'canUndo', 'changes', 'client', 'clone',
     'docs', 'ensureIds', 'flush', 'href', 'id', 'invert', 'newId', 'op',
     'outbox', 'pageOnly', 'patch', 'record', 'redo', 'register', 'rewind', 'source',
-    'status', 'stream', 'text', 'transient', 'undo', 'versionAt', 'versions',
+    'status', 'stream', 'takeBack', 'text', 'transient', 'undo', 'unsaved', 'versionAt', 'versions',
   ]);
   assert.equal(errors.length, 0, `page errors: ${errors.join(', ')}`);
 });

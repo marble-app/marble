@@ -116,8 +116,20 @@
   // where its owner left it, and travels as `"look": true` on the op: a host that
   // lets someone else open the page keeps their looking in their tab, and a look
   // never conflicts with anyone's content.
-  function push(op, { immediate = false, look = false } = {}) {
+  //
+  // `note` is what the change is, in words, for the document's list of changes.
+  // `change` names several gestures as one change, and `back` says which earlier
+  // versions this one takes back (marble.takeBack fills it in).
+  function push(op, { immediate = false, look = false, note = null, change = null, back = null } = {}) {
     if (look && op && !op.look) op = { ...op, look: true };
+    touchedLately(op);
+    const said = {
+      ...(note ? { note: String(note).slice(0, 200) } : {}),
+      ...(change ? { change } : {}),
+      ...(back?.length ? { back: back.join(',') } : {}),
+      ...(byHand() ? {} : { by: 'page' }),
+    };
+    if (Object.keys(said).length) saidOf.set(op, said);
     // Typing produces one op per keystroke; only the last one matters.
     const last = queue[queue.length - 1];
     if (op.type === 'setText' && last?.type === 'setText' && last.id === op.id) {
@@ -137,6 +149,24 @@
     if (!queuedSince) queuedSince = now;
     timer = setTimeout(flush, Math.max(0, Math.min(DEBOUNCE, queuedSince + MAX_WAIT - now)));
   }
+
+  // Whose hand it was. The page's own script files edits too (a timer, something
+  // fetched, a tidy-up as it opens), and they used to be signed as the person's.
+  // An edit is the person's when they were pressing, typing or dropping just
+  // before it, the pause that typing waits out included; otherwise the page's.
+  // What a script does in answer to a press is the person's: they asked for it.
+  const HAND = TUNE.hand ?? 2500;
+  let handAt = -Infinity;
+  const byHand = () => performance.now() - handAt < HAND;
+  for (const type of ['pointerdown', 'pointerup', 'pointermove', 'click', 'keydown', 'keyup', 'beforeinput', 'input', 'change', 'compositionend', 'dragstart', 'drop', 'cut', 'copy', 'paste']) {
+    addEventListener(type, (e) => {
+      // Moving over a page is not touching it; dragging is.
+      if (e.isTrusted && (type !== 'pointermove' || e.buttons)) handAt = performance.now();
+    }, { capture: true, passive: true });
+  }
+  // What an op was filed with, kept beside it: it goes in the batch's address.
+  const saidOf = new WeakMap();
+  const saidKey = (said) => (said ? JSON.stringify(said) : '');
 
   // --------------------------------------------------------------- undo / redo
 
@@ -317,7 +347,7 @@
         }
       });
     };
-    const record = (b) => ({ doc: b.doc, id: b.id, client: b.client, ops: b.ops, created: b.created, base: b.base ?? null });
+    const record = (b) => ({ doc: b.doc, id: b.id, client: b.client, ops: b.ops, created: b.created, base: b.base ?? null, ...(b.said ? { said: b.said } : {}) });
     return {
       put: (b) => run('readwrite', (store) => store.put(record(b))),
       remove: (b) => run('readwrite', (store) => store.delete([b.doc, b.id])),
@@ -380,7 +410,8 @@
 
   const opsUrl = (batch) =>
     `/ops?app=${encodeURIComponent(batch.doc)}&client=${encodeURIComponent(batch.client)}` +
-    `&batch=${batch.id}` + (Number.isInteger(batch.base) ? `&base=${batch.base}` : '');
+    `&batch=${batch.id}` + (Number.isInteger(batch.base) ? `&base=${batch.base}` : '') +
+    Object.entries(batch.said ?? {}).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
 
   const pending = () => queue.length > 0 || outbox.length > 0 || sending !== null;
 
@@ -401,6 +432,7 @@
   //   refused     the host said no; reason. The page is put back to the file
   //   signed-out  the host wants a sign-in; the edits are kept
   //   held        edits from more than a week ago, kept and not sent
+  //   unsaved     nothing waiting, but the page shows something nobody filed
   let status = { state: 'saved', sync: 'saved', message: '', pending: 0, held: 0, sha: null, v: 0 };
 
   function report(sync, { reason = '' } = {}) {
@@ -411,6 +443,7 @@
       sync === 'retrying' ? 'Not saved yet · retrying'
       : sync === 'offline' ? `Offline · ${edits(waiting)} waiting`
       : sync === 'held' ? `${edits(kept)} from an earlier visit not sent`
+      : sync === 'unsaved' ? `Not saved${unsaved[0]?.words ? `: “${unsaved[0].words}”` : ''}`
       : reason;
     status = {
       state: sync === 'saved' || sync === 'saving' ? sync : 'error',
@@ -470,15 +503,28 @@
     timer = null;
     queuedSince = 0;
     if (!queue.length) return;
-    const ops = queue.splice(0);
-    const written = draft ?? { doc: APP, client: CLIENT, id: batchId(), created: Date.now() };
+    const all = queue.splice(0);
+    let written = draft;
     draft = null;
+    // Gestures that say different things about themselves are batches of their
+    // own, so each is one line in the document's list of changes.
+    while (all.length) {
+      const said = saidOf.get(all[0]) ?? null;
+      let n = 1;
+      while (n < all.length && saidKey(saidOf.get(all[n])) === saidKey(said)) n += 1;
+      cutOne(all.splice(0, n), said, written ?? { doc: APP, client: CLIENT, id: batchId(), created: Date.now() });
+      written = null;
+    }
+    // While a retry is waiting, the count of what is waiting is the news.
+    if (retryTimer) report(status.sync === 'signed-out' ? 'signed-out' : isOffline() ? 'offline' : 'retrying');
+  }
+  function cutOne(ops, said, written) {
     const tail = outbox[outbox.length - 1];
     // A batch says which version it was formed at, so ops formed after the page
     // moved on go in a batch of their own.
     const base = version;
     if (
-      tail && !tail.tries && tail.client === CLIENT && (tail.base ?? null) === base &&
+      tail && !tail.tries && tail.client === CLIENT && (tail.base ?? null) === base && saidKey(tail.said) === saidKey(said) &&
       tail.ops.length + ops.length <= 2000
     ) {
       for (const op of ops) {
@@ -492,14 +538,12 @@
       noteTexts(tail, ops);
       tail.stored = outboxStore.swap(tail, written);
     } else {
-      const batch = { ...written, base, ops, tries: 0, texts: {} };
+      const batch = { ...written, base, ops, ...(said ? { said } : {}), tries: 0, texts: {} };
       noteTexts(batch, ops);
       if (batch.client === CLIENT) mine.add(batch.id);
       batch.stored = outboxStore.put(batch);
       outbox.push(batch);
     }
-    // While a retry is waiting, the count of what is waiting is the news.
-    if (retryTimer) report(status.sync === 'signed-out' ? 'signed-out' : isOffline() ? 'offline' : 'retrying');
   }
 
   const reasonOf = (body, text, res) => {
@@ -640,7 +684,7 @@
       }
       return;
     }
-    if (refused === null) report('saved');
+    if (refused === null) report(stillUnsaved().length ? 'unsaved' : 'saved');
   }
 
   function startDrain() {
@@ -2803,6 +2847,170 @@
     return { ...plan, changed: true };
   };
 
+  // ------------------------------------------------- the document's changes
+
+  // One list for everybody: what a person did, what an agent did and what the
+  // page's own script did, newest first. Any of them can be taken back, whoever
+  // made it and however long ago, and what has been done since stays.
+  const askChanges = async (query) => {
+    await flush();
+    const res = await fetch(`/changes?app=${encodeURIComponent(APP)}${query}`, { cache: 'no-store' });
+    if (res.status === 404 && !(res.headers.get('Content-Type') ?? '').includes('json')) throw new Error('this host does not keep a list of changes');
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the host could not say');
+    return body;
+  };
+  const changes = async ({ of = null, limit = null } = {}) => {
+    const id = of === null || typeof of === 'string' ? of : idOf(of);
+    if (of !== null && !id) return [];
+    return (await askChanges((id ? `&id=${encodeURIComponent(id)}` : '') + (limit ? `&limit=${limit}` : ''))).changes;
+  };
+  const takeBack = async (change) => {
+    const vs = Array.isArray(change) ? change : change?.vs ?? [change];
+    const plan = await askChanges(`&take=${vs.join(',')}`);
+    if (plan.refused || !plan.ops.length) return { ...plan, changed: false };
+    // The ops are for the document as the host has it, which this page may be a
+    // moment behind.
+    for (let i = 0; version !== null && version < plan.v && i < 60; i += 1) await new Promise((r) => setTimeout(r, 50));
+    for (const op of plan.ops) applyOpToDom(op);
+    for (const op of plan.ops) push(op, { back: plan.vs });
+    record({ redo: plan.ops, undo: plan.undo });
+    await flush();
+    return { ...plan, changed: true };
+  };
+
+  // --------------------------------------------------- what nobody has saved
+
+  // A page may change itself in answer to a press and file nothing: a list kept
+  // in a script's own variable, a box ticked with no attribute behind it. It
+  // looks saved, every light says saved, and it is gone when the tab closes. So
+  // a moment after the person stops, what appeared is looked for in the file, and
+  // what is not there is said: in `marble:status` (sync "unsaved") and in
+  // `marble:unsaved`, with the elements and the words.
+  //
+  // Not everything that appears is meant to last. Left alone: what is marked
+  // transient, what floats over the page (menus, dialogs, a passing message),
+  // the words on buttons, and what a script had drawn before the person came to
+  // it, unless what they typed is in it.
+  const unsaved = [];
+  const suspects = new Map(); // element whose content changed → { added: Set, removed: [] }
+  const typedWords = new Set();
+  const ticked = new Set();
+  const lately = new Map(); // id → when an op last said what is in it
+  const valued = new Map(); // id → when an op last gave it a value
+  let lookTimer = null;
+  let lookAgain = 0;
+  function touchedLately(op) {
+    const t = performance.now();
+    if (op.type === 'setText' || op.type === 'setInner') lately.set(op.id, t);
+    if (op.type === 'setAttr') valued.set(op.id, t);
+    if (op.html && op.html.length < 100_000) for (const m of op.html.matchAll(/data-marble-id="([^"]+)"/g)) lately.set(m[1], t);
+    for (const map of [lately, valued]) if (map.size > 5000) for (const [id, at] of map) if (t - at > 30_000) map.delete(id);
+  }
+  const wordsIn = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
+  const kept = (el, map = lately) => {
+    for (let n = el; n; n = n.parentElement) if (performance.now() - (map.get(idOf(n)) ?? -Infinity) < 30_000) return true;
+    return false;
+  };
+  const stillUnsaved = () => {
+    const left = unsaved.filter((u) => u.el.isConnected && !kept(u.el));
+    unsaved.length = 0;
+    unsaved.push(...left);
+    return unsaved;
+  };
+  const LEFT_ALONE = `[${TRANSIENT}], script, style, template, button, summary, option, [role="button"], [role="dialog"], [role="menu"], [role="listbox"], [role="tooltip"], [role="status"], [role="alert"], dialog, [popover]`;
+  const floats = (el) => {
+    for (let n = el; n && n !== document.body; n = n.parentElement) if (/^(fixed|absolute)$/.test(getComputedStyle(n).position)) return true;
+    return false;
+  };
+  const lookSoon = () => { clearTimeout(lookTimer); lookTimer = setTimeout(lookForUnsaved, TUNE.unsaved ?? 1800); };
+  if (typeof MutationObserver !== 'undefined' && document.body) {
+    new MutationObserver((list) => {
+      if (!byHand()) return;
+      let any = false;
+      for (const m of list) {
+        const t = m.target.nodeType === 1 ? m.target : m.target.parentElement;
+        if (!t || t.closest(LEFT_ALONE)) continue;
+        const s = suspects.get(t) ?? { added: new Set(), removed: [] };
+        if (m.type === 'characterData') s.added.add(m.target);
+        for (const n of m.addedNodes) if (n.nodeType === 1 || wordsIn(n.data)) s.added.add(n);
+        for (const n of m.removedNodes) if (s.removed.length < 200 && !(n.nodeType === 1 && n.matches(LEFT_ALONE)) && wordsIn(n.textContent)) s.removed.push(wordsIn(n.textContent));
+        suspects.set(t, s);
+        any = true;
+      }
+      if (any) lookSoon();
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    addEventListener('input', (e) => {
+      const el = e.target;
+      if (!e.isTrusted || !el?.matches?.('input, textarea') || el.closest('[role="search"]')) return;
+      if (/^(checkbox|radio)$/.test(el.type)) { ticked.add(el); lookSoon(); return; }
+      if (/^(search|password|hidden|range|color|file)$/.test(el.type)) return;
+      // What is typed is remembered until it turns up on the page or is saved.
+      const words = wordsIn(el.value);
+      if (el.__marbleTyped) typedWords.delete(el.__marbleTyped);
+      el.__marbleTyped = words;
+      if (words.length > 1) typedWords.add(words);
+      if (typedWords.size > 50) typedWords.delete(typedWords.values().next().value);
+    }, { capture: true, passive: true });
+  }
+  async function lookForUnsaved() {
+    // Not while they are still at it, nor before their edits have an answer.
+    if ((pending() || performance.now() - handAt < 1200) && lookAgain < 30) { lookAgain += 1; return lookSoon(); }
+    lookAgain = 0;
+    const seen = [...suspects];
+    const boxes = [...ticked];
+    suspects.clear();
+    ticked.clear();
+    const asked = [];
+    for (const [target, s] of seen) {
+      if (!target.isConnected || target.closest(LEFT_ALONE) || floats(target)) continue;
+      const added = [...s.added].filter((n) => n.isConnected && !kept(n.nodeType === 1 ? n : n.parentElement) && !(n.nodeType === 1 && (n.matches(LEFT_ALONE) || floats(n))));
+      if (added.length) asked.push({ target, added, removed: s.removed });
+    }
+    const loose = boxes.filter((el) => el.isConnected && !el.closest(`[${TRANSIENT}]`) && !kept(el, valued) && !kept(el));
+    if (!asked.length && !loose.length) return undefined;
+    let file;
+    try {
+      const res = await fetch(`/source?app=${encodeURIComponent(APP)}`, { cache: 'no-store' });
+      if (!res.ok) return undefined;
+      file = new DOMParser().parseFromString(await res.text(), 'text/html');
+    } catch {
+      return undefined; // no host to ask, which has its own way of being said
+    }
+    for (const x of file.querySelectorAll('script, style, template')) x.remove();
+    const twin = (el) => {
+      const home = el.closest(`[${ID}]`);
+      return (home && file.querySelector(`[${ID}="${CSS.escape(idOf(home))}"]`)) || file.body;
+    };
+    const found = [];
+    for (const { target, added, removed } of asked) {
+      const text = wordsIn(twin(target).textContent);
+      const missing = added.map((n) => [n, wordsIn(n.textContent)]).filter(([, w]) => w && !text.includes(w));
+      const typed = missing.find(([, w]) => [...typedWords].some((t) => w.includes(t) && !text.includes(t)));
+      // What went that the file never had was a script's drawing, and so is what
+      // took its place.
+      const drawn = removed.some((w) => !text.includes(w));
+      const hit = typed ?? (drawn ? null : missing[0]);
+      if (hit) found.push({ el: hit[0].nodeType === 1 ? hit[0] : target, words: (typed && [...typedWords].find((t) => hit[1].includes(t))) || hit[1] });
+    }
+    for (const el of loose) {
+      const path = pathOf(el);
+      let t = idOf(el) ? file.querySelector(`[${ID}="${CSS.escape(idOf(el))}"]`) : null;
+      if (!t && path) { t = file.documentElement; for (const i of path) t = t && persistentChildren(t)[i]; }
+      if (t && t.hasAttribute('checked') !== el.checked) found.push({ el, words: wordsIn(el.closest('label')?.textContent ?? el.getAttribute('aria-label') ?? '') });
+    }
+    if (!found.length) return undefined;
+    unsaved.length = 0;
+    unsaved.push(...found.slice(0, 20).map(({ el, words }) => ({ el, words: words.length > 60 ? `${words.slice(0, 59)}…` : words })));
+    console.warn(
+      `[marble] on the page and not in the file: ${unsaved.map((u) => (u.words ? `“${u.words}”` : `<${u.el.localName}>`)).join(', ')}. ` +
+        'It will be gone when this page is opened again. File the change with marble.op, or mark what is only for show data-marble-transient.',
+    );
+    document.dispatchEvent(new CustomEvent('marble:unsaved', { detail: { items: [...unsaved] } }));
+    if (!pending()) report('unsaved');
+    return undefined;
+  }
+
   // The carrier surface. This is the whole contract: a host is anything that
   // provides it, an app is anything that uses it, and nothing else crosses.
   window.marble = {
@@ -2845,6 +3053,11 @@
     versions,
     versionAt,
     rewind,
+    changes,
+    takeBack,
+    get unsaved() {
+      return [...stillUnsaved()];
+    },
     register,
     adopt,
     clone: cleanClone,

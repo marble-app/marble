@@ -29,9 +29,11 @@ const ID_RE = /^[\w-]{1,64}$/;
 const VOID = /^(area|base|br|col|embed|hr|img|input|link|meta|source|track|wbr)$/i;
 
 // Who an op is from, as a host writes it down: "person", "agent:<name>",
-// "person:<name>", or "outside" for a file changed by something that did not say.
+// "person:<name>", "page" for an edit the page's own script made with nobody's
+// hand on it, or "outside" for a file changed by something that did not say.
 export function authorOf(value, client = null) {
   const v = String(value ?? '').trim();
+  if (v === 'page') return v;
   if (/^(person|agent)(:[\p{L}\p{M}\p{N}_ .-]{1,40})?$/u.test(v)) return v;
   return client ? 'person' : 'outside';
 }
