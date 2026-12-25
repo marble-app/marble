@@ -1,6 +1,6 @@
 {
   "name": "@bdhmin/marble",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "type": "module",
   "license": "MIT",
   "description": "Small apps in single HTML files. Using the app edits the file.",
@@ -68,7 +68,7 @@
     "rollback": "node scripts/rollback.js",
     "figures": "node scripts/figures.js",
     "test:unit": "node scripts/doctor.js --quiet docs test/fixtures/apps && node scripts/carrier-surface.js --check && node scripts/figures.js --check && node --test test/affords.test.js test/idiom.test.js test/intent.test.js test/patcher.test.js test/engine.test.js test/collab.test.js test/robustness.test.js test/providers.test.js test/package.test.js test/merge-text.test.js test/sync-core.test.js test/convergence.test.js test/records-core.test.js test/records-parts.test.js test/language.test.js test/language-promises.test.js test/ledger.test.js test/changes.test.js test/shape.test.js",
-    "test:e2e": "node --test test/e2e.test.js test/state-affordances.test.js test/sortable-add.test.js test/look.test.js test/sync.test.js test/sync-versions.test.js test/records-browser.test.js test/records-parts-browser.test.js test/language-browser.test.js test/language-hands-browser.test.js test/unsaved.test.js test/panels.test.js",
+    "test:e2e": "node --test test/e2e.test.js test/state-affordances.test.js test/sortable-add.test.js test/look.test.js test/sync.test.js test/sync-versions.test.js test/records-browser.test.js test/records-parts-browser.test.js test/language-browser.test.js test/language-hands-browser.test.js test/unsaved.test.js test/panels.test.js test/long-lists.test.js",
     "test": "npm run test:unit && npm run test:e2e",
     "prepublishOnly": "node scripts/prepublish-guard.js && npm run test:unit && npm pack --dry-run"
   },
