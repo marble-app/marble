@@ -9,7 +9,7 @@
       "name": "marble",
       "source": "./",
       "description": "Build and edit .mrbl documents — HTML files that are their own source, editable in place and by an agent at the same time.",
-      "version": "0.4.2",
+      "version": "0.4.3",
       "author": {
         "name": "Bryan Min",
         "url": "https://github.com/bdhmin"

@@ -1,5 +1,20 @@
 # Changes
 
+## 0.4.3
+
+Long lists of parts are quick to type in, change and select. Nothing in the language
+or the commands is different. A document carries its own copy of the parts runtime, so
+one made earlier gets this from `marble parts runtime <file>`.
+
+- A key in a list of 1,000 parts reaches the screen in about 15 ms, where it took 160;
+  in one of 300, 9 ms where it took 49. On a page that takes longer than a frame to draw, what is
+  worked out from the words being typed follows at the next pause.
+- Pressing a button, changing a value, undoing and taking in someone else's edit each
+  take half the time or less.
+- Dragging over things and picking one with ⌥ no longer has the browser style the whole
+  page again.
+- The skill says how a page's own script keeps a long list quick.
+
 ## 0.4.2
 
 People, agents and the page's own script change a document by the same ops, and

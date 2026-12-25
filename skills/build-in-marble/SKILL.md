@@ -468,6 +468,28 @@ it back off the element, because the browser's serialization is not your source.
 
 One op per gesture, not one per `pointermove`: file it on release.
 
+## Long lists — keep typing quick
+
+A page of a few hundred rows is quick without any care. Past that, what slows a
+page down is nearly always work done for every row when one thing changed. A list
+of parts already avoids it; a script of your own has to.
+
+- **Draw what is shown.** A row that is filtered out or folded away can be an empty
+  element with its id and its `data-*`, filled the first time it is shown. Its
+  words still have to be in the file, so keep them there if nothing else holds them.
+- **Search once.** `querySelectorAll` over the page inside a `keydown`, `input` or
+  `pointermove` listener runs at every one of them. Look from the element the event
+  came from, or find the rows once and keep them.
+- **Draw a burst once.** Streamed words and several ops arriving together are one
+  redraw, in the next frame, not one each.
+- **Write only what differs.** Setting an attribute to the value it has still wakes
+  every observer.
+- **Keep page-wide rules off things that change.** `:has([contenteditable]:focus)`
+  is worked out again each time any field is made editable; ask
+  `:has([data-marble-editable]:focus)`. A class on `body` with a rule for
+  everything under it (`.busy *`, `.busy ::selection`) styles the whole page again;
+  put the class on the thing it is about.
+
 ## The checklist
 
 Before you hand anything back:
