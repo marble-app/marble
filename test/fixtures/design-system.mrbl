@@ -1059,7 +1059,7 @@
         <div class="ty" data-marble-id="ty-8"><span class="ty-age" data-marble-id="ty-8s" data-marble-editable>2m · 11m · 3h</span><span class="tspec" data-marble-id="ty-8p"><b>Age</b>.75rem · faint · tabular figures, so the right edge stays straight</span></div>
         <div class="ty" data-marble-id="ty-9"><span class="ty-k" data-marble-id="ty-9s" data-marble-editable>Saturday · Papers</span><span class="tspec" data-marble-id="ty-9p"><b>Eyebrow</b>.72rem · 600 · uppercase · .12em — Daily Pages</span></div>
         <div class="ty" data-marble-id="ty-10"><span class="ty-read" data-marble-id="ty-10s" data-marble-editable>On a phone the transcript reads at seventeen.</span><span class="tspec" data-marble-id="ty-10p"><b>Phone reading</b>17px / 1.45 · sheet rows at 1rem</span></div>
-        <div class="ty" data-marble-id="ty-11"><span class="ty-serif" data-marble-id="ty-11s" data-marble-editable>Grace opened a new Overleaf</span><span class="tspec" data-marble-id="ty-11p"><b>Document heading</b>serif · 1.9rem · 500 · −.02em</span></div>
+        <div class="ty" data-marble-id="ty-11"><span class="ty-serif" data-marble-id="ty-11s" data-marble-editable>Ana opened a new notebook</span><span class="tspec" data-marble-id="ty-11p"><b>Document heading</b>serif · 1.9rem · 500 · −.02em</span></div>
         <div class="ty" data-marble-id="ty-12"><span class="ty-serif-body" data-marble-id="ty-12s" data-marble-editable>A document is set in the machine's serif and reads like a page.</span><span class="tspec" data-marble-id="ty-12p"><b>Document body</b>serif · 1.02rem / 1.6</span></div>
         <div class="ty" data-marble-id="ty-13"><span class="ty-mono" data-marble-id="ty-13s" data-marble-editable>marble.op({ type: 'setAttr', id, name, value })</span><span class="tspec" data-marble-id="ty-13p"><b>Code</b>mono · 12px / 1.5 · on paper-2</span></div>
         <div class="ty" data-marble-id="ty-14"><span class="ty-ph" data-marble-id="ty-14s" data-marble-editable>Ask anything about this document</span><span class="tspec" data-marble-id="ty-14p"><b>Placeholder</b>--placeholder, never --faint</span></div>
@@ -1291,7 +1291,7 @@
               </div>
               <div class="sface" data-marble-id="srow-face">
                 <span class="dot" data-state="review"></span>
-                <span class="body"><span class="title" data-marble-id="srow-t" data-marble-editable>Bibliography cleanup finished</span><span class="meta"><span data-marble-id="srow-m" data-marble-editable>41 duplicates merged · drag me right, or left</span></span></span>
+                <span class="body"><span class="title" data-marble-id="srow-t" data-marble-editable>Seed catalogue cleanup finished</span><span class="meta"><span data-marble-id="srow-m" data-marble-editable>41 duplicates merged · drag me right, or left</span></span></span>
                 <span class="age">11m</span>
               </div>
             </div>
@@ -1398,7 +1398,7 @@
             </button>
             <button type="button" class="row marble-open" data-marble-id="rw-2">
               <span class="dot" data-state="review"></span>
-              <span class="body"><span class="title" data-marble-id="rw-2t" data-marble-editable>Bibliography cleanup</span><span class="target" data-marble-id="rw-2g" data-marble-editable>Research / Paper</span><span class="meta"><span class="agent">Codex</span><span data-marble-id="rw-2m" data-marble-editable>done — 41 duplicates merged</span></span></span>
+              <span class="body"><span class="title" data-marble-id="rw-2t" data-marble-editable>Seed catalogue cleanup</span><span class="target" data-marble-id="rw-2g" data-marble-editable>Research / Paper</span><span class="meta"><span class="agent">Codex</span><span data-marble-id="rw-2m" data-marble-editable>done — 41 duplicates merged</span></span></span>
               <span class="age">11m</span>
             </button>
             <button type="button" class="row" data-color style="--folder: #c45c3e" data-marble-id="rw-3">
@@ -1424,7 +1424,7 @@
               <div class="card-body" data-marble-id="cd-1b"><i class="ln" style="--w: 90%"></i><i class="ln" style="--w: 65%"></i><i class="ln" style="--w: 78%"></i></div>
             </div>
             <div class="card" data-lift data-marble-id="cd-2" tabindex="0">
-              <div class="card-head" data-marble-id="cd-2h"><span class="dot" data-state="review"></span><i class="tick" style="--folder: #3d6b8a"></i><span class="ct" data-marble-id="cd-2t" data-marble-editable>Seattle move-out</span><span class="age">1h</span></div>
+              <div class="card-head" data-marble-id="cd-2h"><span class="dot" data-state="review"></span><i class="tick" style="--folder: #3d6b8a"></i><span class="ct" data-marble-id="cd-2t" data-marble-editable>Greenhouse shelves</span><span class="age">1h</span></div>
               <div class="card-body" data-marble-id="cd-2b"><i class="ln" style="--w: 70%"></i><i class="ln" style="--w: 85%"></i></div>
             </div>
             <div class="card" data-lod="chip" data-marble-id="cd-3" tabindex="0">
@@ -2149,7 +2149,7 @@
   // ---- entering and leaving: rows that arrive staggered and leave by closing.
   const erows = $('.erows');
   if (erows) {
-    const NAMES = ['Fold the rail into piles', 'Bibliography cleanup', 'Type coverage for the Elite Four', 'Seattle move-out'];
+    const NAMES = ['Fold the rail into piles', 'Seed catalogue cleanup', 'Type coverage for the Elite Four', 'Greenhouse shelves'];
     let n = 0;
     const makeRow = (name) => {
       const row = document.createElement('div');
