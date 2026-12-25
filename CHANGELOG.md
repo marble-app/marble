@@ -1,5 +1,28 @@
 # Changes
 
+## 0.4.4
+
+Every element answers for itself: it fits the room it is in, it can be held at every
+level a reader sees, and taken somewhere else it is still the same thing. A document
+carries its own copy of the parts runtime, so one made earlier gets this from
+`marble parts runtime <file>`.
+
+- `data-marble-fit="each"` on a container eases whatever in it does not fit, by that
+  element's own width and not the window's: columns become fewer, a row wraps, a table
+  turns into blocks with each value beside its column's name, a drawing keeps its words
+  readable. With room again there is no trace of it. `marble-ease.js` does this alone,
+  for a page with no parts.
+- A selection has the levels that have no element of their own: a heading and what is
+  under it, one row of a flat grid, a run of links. They are lit as one, stepped through
+  with ⌥↑ and ⌥↓, and `selection().over` lists what they hold.
+- What is held is named by what it says ("The row “Leeks”", "Sow indoors, Sweetcorn"),
+  not by its tag.
+- A drag from one thing to another keeps both ends, takes whole rows of a grid, and may
+  start on a button however quick the hand.
+- A copy asks about its own width where the page asked about the window's, leaves its
+  place on the page behind, and keeps the tracks of a grid it was lined up with, the
+  type it really had, and the rules that depended on being first or third.
+
 ## 0.4.3
 
 Long lists of parts are quick to type in, change and select. Nothing in the language

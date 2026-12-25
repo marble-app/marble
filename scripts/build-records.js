@@ -7,8 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lib/records');
-const ORDER = ['expr', 'decl', 'core', 'parts', 'look', 'tools', 'select', 'fit', 'reflow', 'shape', 'panels', 'runtime'];
-const PAGE = new Set(['select', 'fit', 'reflow', 'shape', 'panels', 'runtime']); // only a page that runs the runtime needs these
+const ORDER = ['expr', 'decl', 'core', 'parts', 'look', 'tools', 'select', 'fit', 'ease', 'reflow', 'shape', 'panels', 'runtime'];
+const PAGE = new Set(['select', 'fit', 'ease', 'reflow', 'shape', 'panels', 'runtime']); // only a page that runs the runtime needs these
 
 function transform(name, src) {
   const exported = [];
@@ -41,6 +41,11 @@ console.log(`lib/records/marble-records.js: ${out.length} bytes`);
 const tools = `// Marble parts tools (marble ${pkg.version}). Built by scripts/build-records.js from lib/records; edit those.\n(() => {\nif (window.marbleParts) return;\n${bundle(ORDER.filter((n) => !PAGE.has(n)))}\nwindow.marbleParts = __m_tools.partsTools(window);\n})();\n`;
 fs.writeFileSync(path.join(DIR, 'marble-parts.js'), tools);
 console.log(`lib/records/marble-parts.js: ${tools.length} bytes`);
+
+// Fitting alone, for a page that shows a part and runs nothing else.
+const ease = `// Marble easing (marble ${pkg.version}). Built by scripts/build-records.js from lib/records; edit those.\n(() => {\nif (window.marbleRecords || window.marbleEase) return;\n${bundle(['ease'])}\nwindow.marbleEase = __m_ease.easer(window);\n})();\n`;
+fs.writeFileSync(path.join(DIR, 'marble-ease.js'), ease);
+console.log(`lib/records/marble-ease.js: ${ease.length} bytes`);
 
 // The primer is also the skill's page on the language, so an agent that has the
 // skill has the whole of it (test/package.test.js holds the two together).
