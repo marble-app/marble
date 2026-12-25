@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.4.2
 
 People, agents and the page's own script change a document by the same ops, and
 now any of those changes can be seen and taken back by any of them.
