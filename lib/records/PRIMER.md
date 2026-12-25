@@ -142,11 +142,14 @@ parts around it. Inside a list's `where`, a name is the item's own and
 
 People select by dragging, and what they get is things: words within one line,
 then the item, several items, the list, the part. ⌥-click takes the one thing under
-the pointer, and again what holds it. Whatever can be seen can be held, declared
+the pointer, and again what holds it: a cell, its row, the table, the section its
+heading begins, the part. Whatever can be seen can be held, declared
 or not, as long as it is there in the markup:
 
 - one element round all of a thing: a card holds its picture, words and links;
 - words in an element of their own, never loose beside boxes;
+- a row of a grid is an element holding its cells (`grid-column: 1 / -1; display: grid;
+  grid-template-columns: subgrid`), and a heading with what is under it a `<section>`;
 - a heading or an `aria-label` in each group, which is what it is called;
 - in a drawing, a `<g>` with a `<title>` for each bar, dot or label;
 - nothing worth holding drawn only by CSS (a background picture, `::before`).
@@ -171,6 +174,18 @@ never. `data-marble-fit="full compact line"` lists the forms a part or an item c
 take. In compact form the pieces that yield are gone; on one line only what holds
 firm stays. Style a form with `[data-marble-form="compact"]`. Never write
 `data-marble-form` in the file.
+
+What nobody said anything about has to fit too. Write layouts that fold by
+themselves: `repeat(auto-fit, minmax(min(100%, 12rem), 1fr))`, `flex-wrap: wrap`,
+`max-width: 100%`. No width `@media`, no fixed pixel widths, no margin kept empty
+for something else. Where a layout must change shape, put
+`container-type: inline-size` on what holds it and ask with `@container`, so the
+answer is right in any column and goes along when the element is copied. Then put
+`data-marble-fit="each"` on the outermost element as the net under it: whatever
+inside is too wide or too tight for its place is eased. A row wraps, a grid has
+fewer columns, a table's rows become blocks with its `<th>`s beside the values, a
+week or a drawing keeps its shape and scrolls. Never write `data-marble-eased` in
+the file.
 
 ## Answers that are parts
 

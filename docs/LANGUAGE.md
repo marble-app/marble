@@ -44,7 +44,7 @@ This is what each one asks of the page, and what keeps it:
 | 3. Versions | nothing | the host keeps the document before each change, with who made it | `ledger` |
 | 4. Together | nothing | every batch of edits has a number and is merged with what its sender had not seen | `language-browser` 4, `ledger` |
 | 5. Each element | nothing | an element's versions are the moments its own part of the file changed; going back is an edit to that element alone | `language-browser` 5 |
-| 6. Responsive | `data-marble-hold`, `data-marble-fit` | the page measures each part where it sits and takes room from what matters least | `language-browser` 6 |
+| 6. Responsive | `data-marble-hold`, `data-marble-fit` | the page measures each part where it sits and takes room from what matters least; `"each"` eases everything else that does not fit | `language-browser` 6, `each-fits` |
 | 7. Words make room | nothing | a part dragged through words has the lines beside it wrap at every frame, and the drop is an edit | `language-browser` 7 |
 | 8. Copy and paste | nothing | a copy is the element's own markup with what it leans on settled into it | `language-browser` 8 |
 | 9. Selecting | `data-marble-select`, or nothing | a drag holds words, a value, an item, a list or a part, by where its ends are | `language-browser` 9 |
@@ -208,6 +208,8 @@ be selected:
 | a link, a tag or a bit of code in a sentence | letters to a drag, a thing to ⌥-click |
 | a bar, a line or a label in a drawing | the drawing to a drag, a thing to ⌥-click |
 | a closed `details` | one thing, with what is folded in it |
+| a heading and what is under it, up to the next one | a section, between the heading and what holds them all, whether or not an element is around it |
+| the cells of a grid set one after another (a name, a bar, an amount) | a row, taken whole when a drag goes from one to another |
 
 A drag may begin anywhere, on a link or a button too. Once it leaves the control it
 is a selection and no press. A control the page itself drags (it takes the pointer,
@@ -222,7 +224,16 @@ background or a `::before` cannot be held.
 ⌥-click takes the element under the pointer and again the one around it. On another
 thing inside what is held, it takes that one. ⌥↑ and
 ⌥↓ widen and narrow from the keyboard, and Esc lets go. A plain click still puts
-the caret in the words. Letters held inside one field can be typed over or
+the caret in the words.
+
+What is held has a name a person would use: a cell is its row and its column
+("Weight, X1 Carbon"), a line or a paragraph its first words, a drawing its label.
+A drag that goes from one thing to another counts a short label at either end whole,
+and counts the thing it was pressed in even past its last letter. `over` in the
+description is every thing the drag went over, which is what a copy of the interface
+takes; `text` is the words.
+
+Letters held inside one field can be typed over or
 deleted like any others. Delete removes whole items as one step, and copy takes
 what is held.
 
@@ -285,6 +296,33 @@ The form a part is in is written on the page as `data-marble-form`, so a
 stylesheet can answer to it, and never in the file.
 `marbleRecords.fit.lens(true)` shades the page by what will go first, and
 `marbleRecords.fit.hold(el, 'firm')` changes it as an ordinary edit.
+
+### Everything else
+
+Saying what matters is for the parts an author thought about. Most of a page is
+not that, and it has to work in a column a third as wide all the same.
+`data-marble-fit="each"` on an element says that everything in it fits the room it
+is in. The page looks at each thing where it sits, never at the window, and where
+one runs past its edge, breaks its words or sets a few letters to a line, it is
+given the least that puts it right, from the outside in:
+
+| Relief | For |
+|---|---|
+| `room` | a thing wider than what holds it |
+| `wrap` | things in a row |
+| `cols` | a grid, down to one column |
+| `stack` | a table of up to five columns: a row becomes a block, each value beside its column's heading |
+| `scroll` | a wide table, a week, a drawing whose labels would be too small: it keeps its shape and moves sideways |
+| `words` | a word longer than its line |
+
+What was done is `data-marble-eased` on the element, on the page and never in the
+file, and it is worked out again from nothing when a width changes. A page needs the
+parts runtime for this, or `lib/records/marble-ease.js` alone, which is 14 KB and
+leans on nothing.
+
+It is a net. Columns that fold (`repeat(auto-fit, …)`), rows that wrap and
+`@container` say it better, and a copy takes them along: a rule that asked how wide
+the window was asks, in the copy, how wide the copy is.
 
 ## Moving, and words that make room
 
