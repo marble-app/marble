@@ -168,7 +168,9 @@ test('a copied item is itself: nothing around it, its own rules and acts, refs a
   assert.match(c.html, /^<li /);
   const alone = M.paste(page(''), c.html, { parent: 'b' }, { runtime: false });
   const rec = Object.values(M.records(alone.source))[0].records[0];
-  assert.deepEqual([rec.title, rec.amount, rec.each, rec['paid-by']], ['Rooms', '120', 60, 'Ada']);
+  assert.deepEqual([rec.title, rec.amount, rec.each, rec['paid-by']], ['Rooms', '120', 60, 'ada']);
+  // Who paid is still one of the same people, so it can still be changed.
+  assert.match(c.html, /paid-by: ada \| ben, or none/);
   assert.equal(M.change(alone.source, { do: 'set', record: { id: rec.id }, field: 'amount', value: 301 }).says, 'Over the limit for one expense');
   assert.equal(M.change(alone.source, { do: 'act', record: { id: rec.id }, act: 'settle' }).ops.length, 2);
   // Changing the copy changes nothing where it came from.
@@ -177,7 +179,7 @@ test('a copied item is itself: nothing around it, its own rules and acts, refs a
 
 test('a total copied without its list keeps the total it showed', () => {
   const c = M.copy(TRIP, 'o-spent');
-  assert.match(c.html, /spent: money, currency EUR;/);
+  assert.match(c.html, /trip \{ spent: money, currency EUR \}/);
   assert.match(c.html, /data-spent="150\.5"/);
   assert.ok(c.settled.some((s) => s.what === 'trip › spent' && s.now === '€150.50'));
 });
