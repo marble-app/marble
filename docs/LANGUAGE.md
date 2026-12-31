@@ -317,8 +317,20 @@ given the least that puts it right, from the outside in:
 
 What was done is `data-marble-eased` on the element, on the page and never in the
 file, and it is worked out again from nothing when a width changes. A page needs the
-parts runtime for this, or `lib/records/marble-ease.js` alone, which is 14 KB and
+parts runtime for this, or `lib/records/marble-ease.js` alone, which is 17 KB and
 leans on nothing.
+
+A part that is given a height too, a tile or a pane, says `data-marble-fit="box"`, beside `each` or
+any forms. What does not fit is put right in order, each step only while it is needed: two columns
+where it is wide and short, less room around things, what yields left out, a long list cut to the
+rows there is room for with a count of the rest, type no smaller than four fifths, and scrolling
+last. What holds firm is never left out.
+
+Words can answer to their room as well, with `data-marble-words`: `tight` is as wide as its longest
+line, for a bubble; `fill` is as large as fits; `lines 3` shows three lines and then `more`;
+`around` goes round what is set down in it with `data-marble-hold="fixed"`. Each word is measured
+once, so finding a width or a size is arithmetic and not a new layout. The file keeps one element
+with its text in it.
 
 It is a net. Columns that fold (`repeat(auto-fit, …)`), rows that wrap and
 `@container` say it better, and a copy takes them along: a rule that asked how wide
@@ -343,8 +355,12 @@ a row of its own. Esc during the drag puts it back.
 A copy is the element's markup, so it can go through any clipboard. What it
 leaned on outside itself is settled first. A name found in a part around it
 becomes a value of its own, so a recipe's "1.5 lb of chicken" is still right away
-from the recipe that says it serves four. A total over a list left behind is written down as it
-read, and the page's styles that reached it are brought along, scoped to it. A
+from the recipe that says it serves four. A sum brings the values it is made of, so "left to
+spend" comes with the budget and goes on being worked out. A total over a list left behind is
+written down as it read. A choice from a list left behind stays a choice: the names come along,
+as `paid-by: maya 'Maya' | sam 'Sam', or none`, with the word only where it differs from the key.
+Scripts, buttons and rules bring what they read. The page's styles that reached it are brought
+along, scoped to it. A
 copied item keeps its values and its acts. Its history stays with the original,
 and `data-marble-copied-from` says where it came from.
 
@@ -357,6 +373,44 @@ are taken out, and a script that draws a part is held until the person allows
 it. The markup is written down, read again and checked until it stays the same,
 so what is checked is what the file will hold; markup that never settles is
 refused.
+
+### Staying in step
+
+A copy holds all it needs, so it works alone and offline. A link is said on top of that, in
+`data-marble-link`, one line for each place its values belong with, separated by semicolons:
+
+| Line | Means |
+|---|---|
+| `all with Home bills#rent` | the same bill in both places: a change on either side reaches the other |
+| `spent from Home bills#home` | follows the other side, and is not changed here |
+| `note own` | kept here, whatever a line for `all` says |
+| `all was Home bills#rent` | came from there, and no longer follows it |
+
+A place is a page and the id or key of an element in it, or `#rent` on this page. It may end in the
+value's name there: `total from Home bills#home.spent`. A linked list has the same items on both
+sides: added, removed, moved and changed. A value the other side works out can only be followed.
+
+`data-marble-agreed` holds what both sides said when they last met, first written when the copy is
+made. It shows which side changed. If one did, its value is taken. If both changed a sentence in
+different places, both edits stand. If both changed one value, the original's holds and the other is
+kept beside it in `data-marble-both`, to choose. Something removed on one side and changed on the
+other stays. A change the other side's rules refuse is not made there, and the copy is told the
+rule's words. When the other side is away or gone, the copy goes on with what it has. Both of these
+attributes are written by the page, never by an author.
+
+## Rows in a file
+
+A list too long for a page, or one other things use too, can stay in its file:
+
+`rides: list of ride, from 'data/rides.csv' where borough = parent.borough, by fare down, keep 20`
+
+`from` takes CSV, TSV or JSON. `where` picks rows, `by` puts them in order and `keep` says how many
+are shown. An answer about the list, such as `avg(rides.fare)`, is worked out over every row that
+passes and not only those shown. The rows shown are items in the page. The answers are written beside
+them in `data-marble-had`, with the time they were read in `data-marble-asof`, so the page says the
+same when the file is out of reach. The file is asked again when the question changes. Its columns
+are not changed from the page. A field the file has no column for is the page's own. A copy of the
+list, or of one answer about it, brings the question along.
 
 ## Answers
 
@@ -502,7 +556,15 @@ The page needs very little, so it is useful to say what is lost with less.
   `<meta name="marble-version">`: versions of your own, and parts somebody holds. With
   `data-marble-live="70"` on it, typing is sent every 70 ms; without it, every 400.
 
-Marble's own host does all of these. The routes are:
+Marble's own host does all of these. Two more things are asked of a host by
+copies and files. Marble's own host does not answer them yet:
+
+- **`marble.page(name)`** gives another page's side of a link, or null when it cannot be reached.
+  Links between two parts of one page need nothing. A host that hears another page change calls
+  `marbleRecords.links.step()`.
+- **`marble.file(path)`** gives a file's text. Without it the page fetches the path itself.
+
+The routes are:
 
 | | |
 |---|---|

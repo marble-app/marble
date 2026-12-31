@@ -187,6 +187,24 @@ fewer columns, a table's rows become blocks with its `<th>`s beside the values, 
 week or a drawing keeps its shape and scrolls. Never write `data-marble-eased` in
 the file.
 
+A tile, a pane or anything given a height says `data-marble-fit="each box"`. Mark what must stay
+`data-marble-hold="firm"` and what may go `"yield"`. For words, `data-marble-words="tight"` suits a
+chat bubble, `"fill"` a headline, `"lines 3"` a preview.
+
+## Copies and links
+
+Copy with `marbleRecords.copy` or `marble parts copy`, never by hand: it brings what the element
+reads. A copy stands alone. To keep it the same thing as the original, copy with a link, which writes
+`data-marble-link="all with Home bills#rent"`. `with` goes both ways, `from` only follows, `own` keeps
+a value here, `was` lets go. Never write `data-marble-agreed` or `data-marble-both`.
+
+## Rows in a file
+
+Do not paste a large dataset into a page. Name it, and ask about it:
+`rides: list of ride, from 'rides.csv' where borough = parent.borough, by fare down, keep 20`.
+`count(rides)` and `avg(rides.fare)` are worked out over every row that passes. Put a `<template>`
+for a row in the list element and no rows.
+
 ## Answers that are parts
 
 In a conversation, put a part in the answer as HTML, between paragraphs, when the

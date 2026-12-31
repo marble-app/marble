@@ -7,8 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lib/records');
-const ORDER = ['expr', 'decl', 'source', 'core', 'link', 'parts', 'look', 'tools', 'select', 'fit', 'ease', 'box', 'type', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'links', 'files', 'runtime'];
-const PAGE = new Set(['select', 'fit', 'ease', 'box', 'type', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'links', 'files', 'runtime']); // only a page that runs the runtime needs these
+const ORDER = ['expr', 'decl', 'source', 'core', 'link', 'parts', 'look', 'tools', 'select', 'ease', 'fit', 'box', 'type', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'links', 'files', 'runtime'];
+const PAGE = new Set(['select', 'ease', 'fit', 'box', 'type', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'links', 'files', 'runtime']); // only a page that runs the runtime needs these
 
 const HANDS = new Map();
 function transform(name, src) {

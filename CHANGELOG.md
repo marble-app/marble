@@ -1,5 +1,21 @@
 # Changes
 
+## Not released
+
+Something taken out of a page goes on working by itself, and can stay in step with where it came
+from. [The language](docs/LANGUAGE.md#copying) has the lines.
+
+- A copy brings what it reads. A sum brings the values it is made of, a choice from a list left
+  behind keeps its names, and scripts, buttons and rules bring what they need.
+- `data-marble-link` keeps a copy the same thing as the original, value by value, both ways or
+  one. Changes made apart are put together, and two answers to one value are both kept.
+- `data-marble-fit="box"` fits a part to a height as well as a width. `each` also covers one tile
+  taken from a row of several, and a choice too narrow to say what was chosen.
+- `data-marble-words` sets words to their room: `tight`, `fill`, `lines 3`, `around`.
+- A list can have its rows in a CSV, TSV or JSON file: `list of ride, from 'rides.csv' where …`.
+- For hosts: `marble.page(name)` and `marble.file(path)`. Marble's own host does not answer them yet,
+  so links work within one page, and a file is fetched by its path.
+
 ## 0.5.1
 
 - Typing goes on in words a page's own script made editable (`contentEditable`) when the host
