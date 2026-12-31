@@ -90,11 +90,16 @@ function tellTogether(name, soon = false) {
   told.set(name, setTimeout(() => {
     told.delete(name);
     enqueue(name, () => drafts.state(name)).then((state) => {
-      const frame = `event: together\ndata: ${JSON.stringify(state)}\n\n`;
-      for (const [key, set] of listeners) if (documentOf(key) === name) for (const l of set) l.res.write(frame);
+      for (const [key, set] of listeners) if (documentOf(key) === name) for (const l of set) l.res.write(`event: together\ndata: ${JSON.stringify(seenBy(state, l.me))}\n\n`);
     }).catch((err) => console.error(`[marble] ${name}: ${err.message}`));
   }, soon ? 400 : 0));
 }
+// The id a browser keeps for itself says whose edits are whose, so nobody else is
+// told it: each page hears which of the things on the list are its own.
+const seenBy = (state, me) => {
+  const one = ({ me: whose, ...x }) => ({ ...x, mine: whose === me });
+  return { ...state, areas: state.areas.map(one), drafts: state.drafts.map(one) };
+};
 const isHere = (name, me) => [...listeners].some(([key, set]) => documentOf(key) === name && [...set].some((l) => l.me === me));
 
 // What nobody is there to do: offer what somebody left behind in a held part,
@@ -161,17 +166,15 @@ async function readBody(req, limit = 5 * 1024 * 1024) {
 // gesture ends up fighting itself mid-drag. Every other tab is showing a document
 // that has moved underneath it and has to be told.
 function broadcast(name, entry) {
-  const frame = sse(entry);
-  for (const listener of listeners.get(name) ?? []) if (!entry.client || listener.id !== entry.client) listener.res.write(frame);
+  for (const listener of listeners.get(name) ?? []) if (!entry.client || listener.id !== entry.client) listener.res.write(sse(frameOf(entry, listener.me)));
 }
-const sse = (entry) => `id: ${entry.v}\nevent: batch\ndata: ${JSON.stringify(frameOf(entry))}\n\n`;
+const sse = (frame) => `id: ${frame.v}\nevent: batch\ndata: ${JSON.stringify(frame)}\n\n`;
 
-function broadcastPresence(key, data, { except = null } = {}) {
-  const payload = `event: presence\ndata: ${JSON.stringify(data)}\n\n`;
+function broadcastPresence(key, data, { except = null, me = null } = {}) {
   const name = documentOf(key);
   for (const [k, set] of listeners) if (documentOf(k) === name) for (const listener of set) {
     if (except && listener.id === except) continue;
-    listener.res.write(payload);
+    listener.res.write(`event: presence\ndata: ${JSON.stringify(me === null ? data : { ...data, mine: listener.me === me })}\n\n`);
   }
 }
 
@@ -512,6 +515,8 @@ const server = http.createServer(async (req, res) => {
       const name = decodeURIComponent(route.slice(3));
       if (!isValidKey(name)) return send(res, 400, 'bad app name');
       const { source: html, v } = await current(name);
+      // Somebody's own version that is over: the document has what was shared.
+      if (html === null && name.includes('~') && await drafts.closedAs(name)) return send(res, 302, '', { Location: `/a/${documentOf(name)}` });
       if (html === null) return send(res, 404, `no app "${name}"`);
       return send(res, 200, injectCarrier(html, name, v), {
         'Content-Type': 'text/html; charset=utf-8',
@@ -535,10 +540,10 @@ const server = http.createServer(async (req, res) => {
       // opening. It is listening already, and a number it has seen is ignored.
       const seen = req.headers['last-event-id'] ?? url.searchParams.get('since');
       if (/^\d+$/.test(seen ?? '')) {
-        const { v, batches } = await ledger.since(name, Number(seen));
+        const { v, batches } = await ledger.since(name, Number(seen), client.me);
         if (batches) for (const b of batches) { if (!b.client || b.client !== client.id) res.write(sse(b)); } else res.write(sse({ v, ops: null }));
       }
-      enqueue(name, () => drafts.state(documentOf(name))).then((state) => res.write(`event: together\ndata: ${JSON.stringify(state)}\n\n`)).catch(() => {});
+      enqueue(name, () => drafts.state(documentOf(name))).then((state) => res.write(`event: together\ndata: ${JSON.stringify(seenBy(state, client.me))}\n\n`)).catch(() => {});
       req.on('close', () => {
         listeners.get(name)?.delete(client);
         if (client.id) touched.drop(name, client.id);
@@ -557,7 +562,7 @@ const server = http.createServer(async (req, res) => {
       // Being somewhere and working there are different news: `mode` says which
       // it is, and a page has no need to draw the first.
       const said = whoIn(url, client, 'person');
-      broadcastPresence(name, { client, ids, mode: body?.mode === 'write' ? 'write' : 'look', me: said.me, ...(said.who ? { who: said.who } : {}) }, { except: client });
+      broadcastPresence(name, { client, ids, mode: body?.mode === 'write' ? 'write' : 'look', ...(said.who ? { who: said.who } : {}) }, { except: client, me: said.me });
       return json(res, 200, { ok: true });
     }
 
@@ -678,7 +683,7 @@ const server = http.createServer(async (req, res) => {
       if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
       return json(res, 200, await enqueue(name, async () => {
         const id = url.searchParams.get('draft');
-        if (id === null) return drafts.state(name);
+        if (id === null) return seenBy(await drafts.state(name), url.searchParams.get('me'));
         const d = (await drafts.of(name)).drafts.find((x) => x.id === id);
         if (!d) return { pieces: [], gone: true };
         const only = url.searchParams.get('pieces')?.split(',').filter(Boolean) ?? null;
@@ -700,7 +705,7 @@ const server = http.createServer(async (req, res) => {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
       if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
       await current(name);
-      return json(res, 200, await ledger.since(name, Number(url.searchParams.get('since') ?? NaN)));
+      return json(res, 200, await ledger.since(name, Number(url.searchParams.get('since') ?? NaN), url.searchParams.get('me')));
     }
 
     // What you can get back to, and going back to it. Restoring is an ordinary

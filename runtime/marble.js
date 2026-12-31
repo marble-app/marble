@@ -9,7 +9,12 @@
 (() => {
   const script =
     document.currentScript ?? document.querySelector('script[data-marble-app]');
-  const APP = script?.dataset.marbleApp ?? 'paper';
+  // `name~id` is somebody's own version of the document (see "together" below).
+  const SERVED = script?.dataset.marbleApp ?? 'paper';
+  const APP = SERVED.split('~')[0];
+  // Which copy the page shows, and which one it is on its way to.
+  let shown = SERVED;
+  let aim = SERVED;
   // Which tab this is. The host needs it to tell one writer from the other readers
   // of the same document: the tab that filed an op has already moved its own DOM
   // and must not be reconciled against its own gesture, while every other tab is
@@ -95,6 +100,9 @@
   let timer = null;
   let queuedSince = 0;
 
+  // What the host says about itself, with the number of the document it served.
+  const versionMeta = document.querySelector('meta[name="marble-version"]');
+
   // Timings. `window.marbleSyncTuning` exists so the tests can make a timeout
   // take a second instead of fifteen; nothing else should set it.
   const TUNE = window.marbleSyncTuning ?? {};
@@ -112,16 +120,30 @@
   // The page it was made on is long gone, and the person should get to say.
   const HOLD_AFTER = TUNE.holdAfter ?? 7 * 24 * 60 * 60 * 1000;
 
+  // A host that can keep up says how often it takes edits (ms). Then what is typed
+  // goes out that long after the first key still waiting, and not after a pause,
+  // so somebody else sees the words as they are written. A slow connection sets
+  // its own pace: there is no use in sending faster than the answers come back.
+  const LIVE = TUNE.live !== undefined ? TUNE.live : /^\d+$/.test(versionMeta?.dataset.marbleLive ?? '') ? Number(versionMeta.dataset.marbleLive) : null;
+  let answersIn = 0; // ms, smoothed
+  let lastPushed = 0;
+  const pace = () => Math.min(400, Math.max(LIVE, 2 * answersIn - LIVE));
+
   // `look` (marble.op(op, { look: true })) is filed like any op, so a page opens
   // where its owner left it, and travels as `"look": true` on the op: a host that
   // lets someone else open the page keeps their looking in their tab, and a look
   // never conflicts with anyone's content.
   //
+  // `sum` says a number was added to rather than set, so that two people adding to
+  // it at once both count.
+  //
   // `note` is what the change is, in words, for the document's list of changes.
   // `change` names several gestures as one change, and `back` says which earlier
   // versions this one takes back (marble.takeBack fills it in).
-  function push(op, { immediate = false, look = false, note = null, change = null, back = null } = {}) {
+  function push(op, { immediate = false, look = false, sum = false, note = null, change = null, back = null } = {}) {
     if (look && op && !op.look) op = { ...op, look: true };
+    if (sum && op && !op.sum) op = { ...op, sum: true };
+    if (op && !op.look && asides.has(op.id) && (op.type === 'setText' || op.type === 'setInner')) op = { ...op, side: true };
     touchedLately(op);
     const said = {
       ...(note ? { note: String(note).slice(0, 200) } : {}),
@@ -147,7 +169,8 @@
     }
     const now = Date.now();
     if (!queuedSince) queuedSince = now;
-    timer = setTimeout(flush, Math.max(0, Math.min(DEBOUNCE, queuedSince + MAX_WAIT - now)));
+    lastPushed = now;
+    timer = setTimeout(flush, Math.max(0, LIVE === null ? Math.min(DEBOUNCE, queuedSince + MAX_WAIT - now) : queuedSince + pace() - now));
   }
 
   // Whose hand it was. The page's own script files edits too (a timer, something
@@ -347,7 +370,7 @@
         }
       });
     };
-    const record = (b) => ({ doc: b.doc, id: b.id, client: b.client, ops: b.ops, created: b.created, base: b.base ?? null, ...(b.said ? { said: b.said } : {}) });
+    const record = (b) => ({ doc: b.doc, id: b.id, client: b.client, ops: b.ops, created: b.created, base: b.base ?? null, ...(b.at && b.at !== b.doc ? { at: b.at } : {}), ...(b.unseen ? { unseen: b.unseen } : {}), ...(b.said ? { said: b.said } : {}) });
     return {
       put: (b) => run('readwrite', (store) => store.put(record(b))),
       remove: (b) => run('readwrite', (store) => store.delete([b.doc, b.id])),
@@ -394,7 +417,6 @@
   // it formed it (`base`), so the host can tell what the sender had not seen.
   // A page served without a number is talking to a host that does not count
   // (null here), and behaves as it always has until something tells it a number.
-  const versionMeta = document.querySelector('meta[name="marble-version"]');
   const VERSIONED_AT_LOAD = /^\d+$/.test(versionMeta?.content ?? '');
   let version = VERSIONED_AT_LOAD ? Number(versionMeta.content) : null;
   // Batch ids this page formed. Their ops are already on screen, so when the
@@ -409,8 +431,10 @@
   };
 
   const opsUrl = (batch) =>
-    `/ops?app=${encodeURIComponent(batch.doc)}&client=${encodeURIComponent(batch.client)}` +
+    `/ops?app=${encodeURIComponent(batch.at ?? batch.doc)}&client=${encodeURIComponent(batch.client)}` +
     `&batch=${batch.id}` + (Number.isInteger(batch.base) ? `&base=${batch.base}` : '') +
+    signed() + (TOGETHER && (together.shows || (batch.at ?? '').includes('~')) ? '&both=1' : '') +
+    (batch.unseen ? `&unseen=${encodeURIComponent(batch.unseen)}` : '') + (batch.typing ? '&typing=1' : '') +
     Object.entries(batch.said ?? {}).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join('');
 
   const pending = () => queue.length > 0 || outbox.length > 0 || sending !== null;
@@ -468,7 +492,7 @@
   let draft = null;
   let draftQueued = false;
   function saveDraft() {
-    draft ??= { doc: APP, client: CLIENT, id: batchId(), created: Date.now() };
+    draft ??= { doc: APP, at: shown, client: CLIENT, id: batchId(), created: Date.now() };
     if (draftQueued) return;
     draftQueued = true;
     queueMicrotask(() => {
@@ -512,19 +536,20 @@
       const said = saidOf.get(all[0]) ?? null;
       let n = 1;
       while (n < all.length && saidKey(saidOf.get(all[n])) === saidKey(said)) n += 1;
-      cutOne(all.splice(0, n), said, written ?? { doc: APP, client: CLIENT, id: batchId(), created: Date.now() });
+      cutOne(all.splice(0, n), said, written ?? { doc: APP, at: shown, client: CLIENT, id: batchId(), created: Date.now() });
       written = null;
     }
     // While a retry is waiting, the count of what is waiting is the news.
     if (retryTimer) report(status.sync === 'signed-out' ? 'signed-out' : isOffline() ? 'offline' : 'retrying');
   }
+  let typed = { id: null, t: 0 }; // the text the last batch set
   function cutOne(ops, said, written) {
     const tail = outbox[outbox.length - 1];
     // A batch says which version it was formed at, so ops formed after the page
     // moved on go in a batch of their own.
-    const base = version;
+    const base = version, unseen = notShown();
     if (
-      tail && !tail.tries && tail.client === CLIENT && (tail.base ?? null) === base && saidKey(tail.said) === saidKey(said) &&
+      tail && !tail.tries && tail.client === CLIENT && (tail.at ?? tail.doc) === shown && (tail.unseen ?? null) === unseen && (tail.base ?? null) === base && saidKey(tail.said) === saidKey(said) &&
       tail.ops.length + ops.length <= 2000
     ) {
       for (const op of ops) {
@@ -538,7 +563,9 @@
       noteTexts(tail, ops);
       tail.stored = outboxStore.swap(tail, written);
     } else {
-      const batch = { ...written, base, ops, ...(said ? { said } : {}), tries: 0, texts: {} };
+      const batch = { ...written, at: shown, base, ops, ...(unseen ? { unseen } : {}), ...(said ? { said } : {}), tries: 0, texts: {} };
+      if (LIVE !== null && ops.length === 1 && ops[0].type === 'setText' && ops[0].id === typed.id && Date.now() - typed.t < 2000) batch.typing = true;
+      if (ops.length === 1 && ops[0].type === 'setText') typed = { id: ops[0].id, t: Date.now() };
       noteTexts(batch, ops);
       if (batch.client === CLIENT) mine.add(batch.id);
       batch.stored = outboxStore.put(batch);
@@ -623,9 +650,12 @@
       const batch = outbox[0];
       // A refusal stays the news until this drain is over.
       if (refused === null) report(attempt ? (isOffline() ? 'offline' : 'retrying') : 'saving');
+      const sentAt = performance.now();
       const result = await send(batch);
 
       if (result.outcome === 'saved') {
+        const took = performance.now() - sentAt;
+        answersIn = answersIn ? answersIn * 0.7 + took * 0.3 : took;
         outbox.shift();
         outboxStore.remove(batch);
         attempt = 0;
@@ -643,7 +673,11 @@
         // nowhere to go. It is not lost quietly: a page can say so.
         const out = (data?.dropped ?? []).filter((d) => d.reason === 'removed' || d.reason === 'conflict');
         if (out.length) document.dispatchEvent(new CustomEvent('marble:dropped', { detail: { ops: out.map((d) => batch.ops[d.index]).filter(Boolean), reasons: out.map((d) => d.reason) } }));
-        if (Number.isInteger(data?.v)) acknowledged(batch, data);
+        // The host put it somewhere else than it was sent: in a version of this
+        // person's own, or, when that one is over, in the document.
+        if (data?.drafted || data?.moved) { mine.delete(batch.id); goTo(data.drafted?.key ?? data.moved); }
+        else if ((batch.at ?? batch.doc) !== shown) { mine.delete(batch.id); resetDue = true; kick(); }
+        else if (Number.isInteger(data?.v)) acknowledged(batch, data);
         else if (batch.client !== CLIENT) patchDue = true;
         continue;
       }
@@ -1240,7 +1274,9 @@
   function caretMark() {
     const el = document.activeElement;
     const id = el && idOf(el);
-    if (!id) return null;
+    // Nobody is in anything: the page itself has the focus. Putting a caret back
+    // would put one in the first field, which nobody asked for.
+    if (!id || el === document.body || el === document.documentElement) return null;
     const selection = getSelection();
     let offset = selection?.focusOffset ?? 0;
     const focus = selection?.focusNode;
@@ -1268,6 +1304,7 @@
     const el = mark && byId(mark.id);
     if (!el) return;
     el.focus({ preventScroll: true });
+    if (!el.isContentEditable) return;
     const nodes = textNodesOf(el);
     if (!nodes.length) return;
     const now = textOf(el);
@@ -1429,7 +1466,10 @@
     // Without a base there is no telling whose change is whose; ours stays on
     // screen and the host, which has one, settles it.
     if (base === undefined || ours === theirs) return;
-    const { text } = mergeText(base, ours, theirs);
+    const { text, clean } = mergeText(base, ours, theirs);
+    // Two ways of saying the same thing: the host keeps both, and what somebody
+    // is writing is not turned into half of each while they write it.
+    if (!clean && together.shows) return;
     if (text === ours) return;
     applyOpToDom({ type: 'setText', id, text });
     retext(id, text);
@@ -1445,9 +1485,16 @@
     if (!ops.length) return;
     const local = localPending();
     const mark = caretMark();
+    const was = together.shows ? [] : null;
+    const said = { ops, client: entry.client, v: entry.v, by: entry.by, batch: entry.batch, ...(entry.who ? { who: entry.who } : {}), ...(entry.mine ? { mine: true } : {}), ...(entry.change ? { change: entry.change } : {}), ...(entry.back ? { back: entry.back } : {}), ...(entry.draft ? { draft: entry.draft } : {}) };
+    document.dispatchEvent(new CustomEvent('marble:landing', { detail: said }));
     pruneHistory(ops);
     let failed = false;
-    for (const op of ops) {
+    for (const [i, op] of ops.entries()) {
+      // A new version of what somebody is in the middle of waits until they ask
+      // for it or have moved on.
+      if (waits(op, entry, i)) { was?.push(null); continue; }
+      if (was) { let inverse = null; try { inverse = op.type === 'setInner' && op.id && byId(op.id)?.innerHTML.length > 200_000 ? null : invert(op); } catch { /* not here */ } was.push(inverse); }
       if (op.type === 'setText' && local.texts.has(op.id)) {
         const el = byId(op.id);
         if (el) {
@@ -1471,7 +1518,7 @@
     if (mark && byId(mark.id)) caretRestore(mark);
     document.dispatchEvent(
       new CustomEvent('marble:ops', {
-        detail: { ops, client: entry.client, v: entry.v, by: entry.by, batch: entry.batch },
+        detail: was ? { ...said, was } : said,
       }),
     );
     // With nothing of ours in the way, a batch that does not apply means the
@@ -1502,6 +1549,7 @@
     const local = localPending();
     const mark = caretMark();
     for (const fix of fixes) {
+      if (fixWaits(fix)) continue;
       const el = byId(fix.id);
       if (!el) {
         resetDue = true;
@@ -1624,6 +1672,7 @@
       own,
       sent: own ? batch.ops : null,
       texts: own ? batch.texts ?? {} : null,
+      sides: Array.isArray(data.sides) ? data.sides : [],
       // A batch from an earlier visit is not on screen: the host's own account of
       // what it applied is what this page has to apply.
       ops: own ? null : data.ops,
@@ -1678,6 +1727,7 @@
             : text;
         confirmed.set(id, expected);
       }
+      for (const side of entry.sides ?? []) if (side.of === 'words' || side.of === 'inside') stayOnSide(side.id);
       if (entry.fixes?.length) applyFixes(entry.fixes, entry.batch);
       seat(entry);
       mine.delete(entry.batch);
@@ -1715,7 +1765,7 @@
     const since = version;
     let data = null;
     try {
-      const res = await fetch(`/ops?app=${encodeURIComponent(APP)}&since=${since}`, { cache: 'no-store' });
+      const res = await fetch(`/ops?app=${encodeURIComponent(shown)}&since=${since}${signed()}`, { cache: 'no-store' });
       if (!res.ok) throw new Error(`status ${res.status}`);
       data = await res.json();
     } catch (err) {
@@ -1739,7 +1789,9 @@
         resetDue = true;
         return true;
       }
-      inbox.set(b.v, { v: b.v, batch: b.batch, client: b.client, by: b.by, ops: b.ops });
+      if (b.from && b.from <= version) { resetDue = true; return true; }
+      if (b.from) for (let v = b.from; v < b.v; v += 1) inbox.set(v, { v, ops: [] });
+      inbox.set(b.v, { ...b });
     }
     // The host's version is the news too: a batch it accepted but has not yet
     // told us about is asked for again when it is.
@@ -1809,7 +1861,7 @@
         holdTimer = null;
       }
       inbox.delete(entry.v);
-      settle(entry);
+      steady(() => settle(entry));
       version = entry.v;
       caughtUp = false;
       settleStream();
@@ -1848,7 +1900,8 @@
     }
 
     let versionHeader = null;
-    const html = await fetch(`/a/${encodeURIComponent(APP)}`, { cache: 'no-store' })
+    const from = aim, moving = from !== shown;
+    const html = await fetch(`/a/${encodeURIComponent(from)}`, { cache: 'no-store' })
       .then((r) => {
         versionHeader = r.headers.get('X-Marble-Version');
         return r.ok ? r.text() : null;
@@ -1873,25 +1926,34 @@
     // ops had time to appear. Bailing costs nothing: the ops still queued will
     // flush on their own, and if the file truly moved, another `changed`
     // event — or the flush itself finding a stale base — brings this back.
-    if (pending()) {
+    if (pending() || from !== aim) {
       patchDue = true;
+      if (!pending()) { patchDue = false; resetDue = true; kick(); }
       return false;
     }
 
     // An external edit can invalidate every inverse we are holding. Own writes
-    // never reach this path — the host suppresses their SSE broadcasts.
-    clearHistory();
+    // never reach this path — the host suppresses their SSE broadcasts. Going to
+    // a copy of the same document, or catching up on what waited, does not: a
+    // step that no longer applies says so when it is tried.
+    if (!moving && !letIn) clearHistory();
+    letIn = false;
 
     const mark = caretMark();
     const next = new DOMParser().parseFromString(html, 'text/html');
     try {
-      reconcile(document.documentElement, next.documentElement);
+      steady(() => reconcile(document.documentElement, next.documentElement));
     } catch (err) {
       if (err !== BAIL) console.error('[marble] patch failed:', err);
       sessionStorage.setItem(SCROLL_KEY, String(scrollY));
-      location.reload();
+      if (moving) location.replace(hrefFor(from));
+      else location.reload();
       return false;
     }
+    waiting.clear();
+    asides.clear();
+    if (moving) arrived(from);
+    else reportWaiting();
     for (const el of document.querySelectorAll(`[${ID}]`)) used.add(idOf(el));
     adopt(document.body);
     caretRestore(mark);
@@ -1908,6 +1970,287 @@
     confirmed.clear();
     return true;
   }
+
+  // ---------------------------------------------------------- working together
+
+  // Everything here is bookkeeping: the carrier still draws nothing. What there
+  // is to say goes out as `marble:together`, `marble:waiting`, `marble:landing`
+  // and `marble:ops`, and a page draws it or does not.
+
+  const TOGETHER = Boolean(versionMeta?.hasAttribute('data-marble-together'));
+
+  // Whose edits these are. A browser keeps a name for itself, which tells one
+  // person's tabs from another's; a name for people to read is asked for by the
+  // page (together.name) or given by the host (<meta name="marble-who">).
+  const ownName = (key, make) => {
+    try {
+      const had = localStorage.getItem(key);
+      if (had || !make) return had;
+      const made = make();
+      localStorage.setItem(key, made);
+      return made;
+    } catch {
+      return make ? make() : null;
+    }
+  };
+  const givenWho = document.querySelector('meta[name="marble-who"]')?.content.trim() || null;
+  const givenMe = document.querySelector('meta[name="marble-me"]')?.content.trim() || null;
+  const ME = givenMe || ownName('marble:me', () => `m${batchId()}`);
+  let who = givenWho || ownName('marble:who');
+  function signed() {
+    return TOGETHER ? `&me=${encodeURIComponent(ME)}${who ? `&who=${encodeURIComponent(who)}` : ''}` : '';
+  }
+
+  // ---- what waits
+
+  // Ops this page has heard and not shown, by version, and the elements they are
+  // about. The host is told with each batch (`unseen`), so it knows what the
+  // writer had in front of them. When they are let in the document is read again
+  // whole, which is exact whatever has happened to them since.
+  const waiting = new Map(); // version → { entry, at: [op numbers] }
+  const waitingAt = new Set(); // ids of the elements that are being kept as they are
+  const asides = new Set(); // ids whose words here are this writer's side of a choice
+  let letIn = false;
+  let lastHand = 0; // when somebody last did something in what they hold
+  const HELD_FOR = TUNE.heldFor ?? 4200;
+
+  // What the person has hold of: a field with the caret in it that they have used
+  // a moment ago, or what is under a pointer that is down.
+  let pressed = null;
+  addEventListener('pointerdown', (e) => { pressed = e.isTrusted ? e.target.closest?.(`[${ID}]`) ?? null : null; }, true);
+  for (const type of ['pointerup', 'pointercancel', 'dragend']) addEventListener(type, () => { pressed = null; }, true);
+  for (const type of ['beforeinput', 'keydown', 'focusin', 'pointerdown']) addEventListener(type, () => { lastHand = performance.now(); }, true);
+  const writes = (el) => Boolean(el) && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.localName));
+  function inHand() {
+    if (pressed?.isConnected) return pressed;
+    const el = document.activeElement;
+    return writes(el) && (performance.now() - lastHand < HELD_FOR || asides.has(idOf(el))) ? el : null;
+  }
+
+  function notShown() {
+    if (!waiting.size) return null;
+    return JSON.stringify(Object.fromEntries([...waiting].map(([v, { at }]) => [v, at])));
+  }
+
+  function waits(op, entry, i) {
+    if (!together.shows) return false;
+    const keep = () => {
+      if (!waiting.has(entry.v)) waiting.set(entry.v, { entry, at: [] });
+      waiting.get(entry.v).at.push(i);
+      reportWaiting();
+      return true;
+    };
+    const el = op.id ? byId(op.id) : null, into = op.parentId ? byId(op.parentId) : null;
+    // In something that is already waiting, or named by something that is.
+    const at = el ?? into;
+    if (at && [...waitingAt].some((id) => byId(id)?.contains(at))) return keep();
+    if (waiting.size && ((op.id && !el && op.type !== 'assignId') || (op.parentId && !into))) return keep();
+    if (op.id && asides.has(op.id) && (op.type === 'setText' || op.type === 'setInner')) return keep();
+    if (op.type !== 'setInner' && op.type !== 'remove') return false;
+    const hand = inHand();
+    if (!hand || !el?.contains(hand) || (op.type === 'setInner' && el === hand && !el.querySelector(`[${ID}]`) && !/data-marble-id/.test(op.html) && op.html === el.innerHTML)) return false;
+    waitingAt.add(op.id);
+    return keep();
+  }
+
+  // The host's correction to something in hand: the words somebody is writing are
+  // theirs until they stop.
+  function fixWaits(fix) {
+    if (!together.shows || !(waitingAt.size || asides.size)) return false;
+    const el = byId(fix.id);
+    if (!el) return true;
+    return [...waitingAt, ...asides].some((id) => { const x = byId(id); return x && (x.contains(el) || el.contains(x)); });
+  }
+  function stayOnSide(id) {
+    const el = byId(id), hand = inHand();
+    if (!together.shows || !hand || !el || !(el === hand || el.contains(hand))) return;
+    asides.add(id);
+    // What is typed next goes on with their side of it.
+    for (const [i, op] of queue.entries()) if (op.id === id && (op.type === 'setText' || op.type === 'setInner') && !op.side) queue[i] = { ...op, side: true };
+    reportWaiting();
+  }
+
+  let waitTimer = null;
+  function reportWaiting() {
+    const list = [...waitingAt].filter((id) => byId(id)).map((id) => {
+      const about = [...waiting.values()].filter(({ entry, at }) => at.some((i) => entry.ops[i].id === id));
+      const last = about.at(-1)?.entry;
+      return { id, who: last?.who ?? null, by: last?.by ?? null, client: last?.client ?? null, ops: about.flatMap(({ entry, at }) => at.map((i) => entry.ops[i])) };
+    });
+    document.dispatchEvent(new CustomEvent('marble:waiting', { detail: { waiting: list, writing: [...asides] } }));
+    clearInterval(waitTimer);
+    if (!waiting.size && !asides.size) return;
+    // Let in half a second after the person has left it.
+    let left = 0;
+    waitTimer = setInterval(() => {
+      const hand = inHand();
+      const busy = [...waitingAt, ...asides].some((id) => { const el = byId(id); return el && hand && (el.contains(hand) || hand === el); });
+      if (busy) left = 0;
+      else if ((left += 100) >= 500) showWaiting();
+    }, 100);
+  }
+  async function showWaiting() {
+    clearInterval(waitTimer);
+    if (!waiting.size && !asides.size && !waitingAt.size) return;
+    await flush();
+    letIn = true;
+    waitingAt.clear();
+    asides.clear();
+    resetDue = true;
+    await kick();
+    document.dispatchEvent(new CustomEvent('marble:waiting', { detail: { waiting: [], writing: [] } }));
+  }
+
+  // ---- the line somebody is on
+
+  // Something landed above, and the line a person is on stays at the height it
+  // was. What cannot be made up by scrolling (there is nothing left to scroll) is
+  // said as `marble:shifted`, for a page that wants to make room.
+  const scrollerOf = (el) => {
+    for (let n = el?.parentElement; n && n !== document.body && n !== document.documentElement; n = n.parentElement) {
+      if (n.scrollHeight > n.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(n).overflowY)) return n;
+    }
+    return document.scrollingElement ?? document.documentElement;
+  };
+  function lineOf() {
+    const hand = pressed?.isConnected ? pressed : writes(document.activeElement) ? document.activeElement : null;
+    if (hand) {
+      const at = () => {
+        if (hand.isContentEditable && hand === document.activeElement) {
+          const sel = getSelection();
+          const r = sel?.rangeCount && hand.contains(sel.focusNode) ? sel.getRangeAt(0).getBoundingClientRect() : null;
+          if (r && r.height) return r.top;
+        }
+        return hand.getBoundingClientRect().top;
+      };
+      const top = at();
+      return top >= -50 && top <= innerHeight + 50 ? { el: hand, at, top, held: true } : null;
+    }
+    // Somebody reading, once they have scrolled: the first thing they can see all
+    // of. At the top of the page what is new belongs in view.
+    const page = document.scrollingElement;
+    if (!page || page.scrollTop <= 0) return null;
+    for (const y of [0.3, 0.15, 0.5, 0.7]) {
+      const el = document.elementFromPoint(innerWidth / 2, innerHeight * y)?.closest?.(`[${ID}]`);
+      if (el && el !== document.body && el.getBoundingClientRect().height < innerHeight * 0.8) return { el, at: () => el.getBoundingClientRect().top, top: el.getBoundingClientRect().top, held: false };
+    }
+    return null;
+  }
+  function steady(change) {
+    if (!together.shows) return change();
+    let line = null;
+    try { line = lineOf(); } catch { /* nothing to hold still */ }
+    const result = change();
+    if (!line?.el.isConnected) return result;
+    const by = line.at() - line.top;
+    if (Math.abs(by) < 0.5) return result;
+    const scroller = scrollerOf(line.el), page = document.scrollingElement;
+    const before = scroller.scrollTop;
+    scroller.scrollTo({ top: before + by, behavior: 'instant' });
+    if (Math.abs(line.at() - line.top) >= 1 && scroller !== page) page.scrollTo({ top: page.scrollTop + line.at() - line.top, behavior: 'instant' });
+    const rest = line.at() - line.top;
+    if (line.held && Math.abs(rest) >= 1) document.dispatchEvent(new CustomEvent('marble:shifted', { detail: { by: rest, el: line.el, top: line.top, at: line.at } }));
+    return result;
+  }
+
+  // ---- versions of your own, and parts somebody holds
+
+  let state = { areas: [], drafts: [] };
+  const mineNow = () => state.drafts.find((d) => d.mine) ?? null;
+
+  function goTo(key) {
+    if (!key || key === aim) return;
+    aim = key;
+    resetDue = true;
+    kick();
+  }
+  // The page shows the other copy now, and listens to that one.
+  function arrived(key) {
+    const was = shown;
+    shown = key;
+    inbox.clear();
+    waitingAt.clear();
+    if (key === APP && location.pathname === hrefFor(was)) try { history.replaceState(history.state, '', hrefFor(APP) + location.search + location.hash); } catch { /* a frame without one */ }
+    // After this read's number is known.
+    queueMicrotask(() => { listen(); sayTogether(); reportWaiting(); });
+  }
+
+  function heardTogether(said) {
+    state = { areas: said.areas ?? [], drafts: said.drafts ?? [] };
+    // Another tab of theirs, or their phone, is in the same version.
+    const d = mineNow();
+    goTo(d ? d.key : APP);
+    if (d && d.key === aim && shown === aim) offerSoon();
+    sayTogether();
+  }
+  const publicState = () => ({ areas: state.areas.map((x) => ({ ...x })), drafts: state.drafts.map((x) => ({ ...x })), own: shown === APP ? null : state.drafts.find((d) => d.key === shown) ?? null, who });
+  const sayTogether = () => document.dispatchEvent(new CustomEvent('marble:together', { detail: publicState() }));
+
+  // What somebody changed in a held part is offered when they have left it, or
+  // stopped for a moment.
+  let offerTimer = null;
+  function offerSoon() {
+    clearTimeout(offerTimer);
+    const d = mineNow();
+    if (!d || d.kind !== 'area' || d.offered || d.kept || d.left || !d.n || shown !== d.key) return;
+    const check = () => {
+      const now = mineNow();
+      if (!now || now.offered || now.kept || now.left) return;
+      const el = document.activeElement?.closest?.(`[${ID}]`);
+      const inside = el && writes(document.activeElement) && state.areas.some((a) => !a.mine && a.ids.some((id) => byId(id)?.contains(el)));
+      const quiet = Date.now() - lastPushed;
+      if (pending() || quiet < (inside ? TUNE.offerStill ?? 2600 : TUNE.offerLeft ?? 900)) { offerTimer = setTimeout(check, 200); return; }
+      ask('offer', { draft: now.id }).catch(() => {});
+    };
+    offerTimer = setTimeout(check, 200);
+  }
+
+  async function ask(what, more = {}) {
+    if (!TOGETHER) throw new Error('this host has one copy of a document, which everyone shares');
+    await flush();
+    const res = await fetch(`/together?app=${encodeURIComponent(APP)}&client=${CLIENT}${signed()}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ do: what, ...more }) });
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(body.error || 'the host could not do that');
+    return body;
+  }
+  const idsOf = (list) => [list].flat().map((x) => (typeof x === 'string' ? x : idOf(x))).filter(Boolean);
+  const mineId = () => mineNow()?.id ?? null;
+  const settledAt = async (key) => { goTo(key); await kick(); };
+
+  const together = {
+    // A page that can show two answers to one question sets this, and is then
+    // given both (data-marble-both), told what waits, and kept steady.
+    shows: false,
+    get available() { return TOGETHER; },
+    get state() { return publicState(); },
+    get who() { return who; },
+    name(text) {
+      who = String(text ?? '').trim().slice(0, 40) || null;
+      try { if (who) localStorage.setItem('marble:who', who); else localStorage.removeItem('marble:who'); } catch { /* for this visit */ }
+      sayTogether();
+    },
+    // "Only me": changes from here on are this person's, until shared or dropped.
+    async keepMine() { const { draft: d } = await ask('keep mine'); await settledAt(d.key); return publicState().own; },
+    async share() { const r = await ask('share', { draft: mineId() }); if (!r.offered) await settledAt(APP); return r; },
+    async drop() { await ask('drop', { draft: mineId() }); await settledAt(APP); },
+    offer: () => ask('offer', { draft: mineId() }),
+    withdraw: () => ask('withdraw', { draft: mineId() }),
+    // "I am working on this".
+    async hold(what, { label = null } = {}) { await ensureIds([what].flat().filter((x) => x?.nodeType === 1 && !idOf(x))); return ask('hold', { ids: idsOf(what), label }); },
+    letGo: () => ask('let go'),
+    // Somebody's version, offered to whoever holds the part.
+    async see(id, { pieces = null } = {}) {
+      await flush();
+      const res = await fetch(`/together?app=${encodeURIComponent(APP)}&draft=${encodeURIComponent(id)}${pieces ? `&pieces=${pieces.map(encodeURIComponent).join(',')}` : ''}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('that version could not be read');
+      return res.json();
+    },
+    take: (id, { pieces = null } = {}) => ask('take', { draft: id, ...(pieces ? { pieces } : {}) }),
+    leave: (id) => ask('leave', { draft: id }),
+    // New versions of what is in hand here: [{ id, who, by, ops }].
+    get waiting() { return [...waitingAt]; },
+    show: showWaiting,
+  };
 
   // ------------------------------------------------------------- merging text
 
@@ -2711,10 +3054,21 @@
   // The document's channel. A host that counts replays what this page missed
   // since the version it was served at, so nothing between the page being
   // served and the stream opening is lost.
+  let skipChanged = 0;
+  const onOps = (payload) => {
+    skipChanged += 1;
+    applyRemote(payload.ops);
+    document.dispatchEvent(new CustomEvent('marble:ops', { detail: payload }));
+  };
+  const listen = () => {
+  events?.close();
   events = stream(
-    `/events?app=${encodeURIComponent(APP)}&client=${CLIENT}`,
+    `/events?app=${encodeURIComponent(shown)}&client=${CLIENT}${signed()}`,
     version !== null ? { lastEventId: String(version) } : {},
   );
+  events.addEventListener('together', (event) => {
+    try { heardTogether(JSON.parse(event.data)); } catch (err) { console.error('[marble] together event:', err); }
+  });
   events.addEventListener('batch', (event) => {
     lastBatchFrame = Date.now();
     let frame;
@@ -2727,7 +3081,7 @@
     if (version === null) resetDue = true;
     else if (frame.v > version && !inbox.get(frame.v)?.acked) {
       if (Array.isArray(frame.ops)) {
-        inbox.set(frame.v, { v: frame.v, batch: frame.batch, client: frame.client, by: frame.by, ops: frame.ops });
+        inbox.set(frame.v, { ...frame });
       } else {
         // No ops to apply: the gap this leaves is filled by a catch-up.
         catchUpDue = true;
@@ -2737,12 +3091,6 @@
     kick();
   });
 
-  let skipChanged = 0;
-  const onOps = (payload) => {
-    skipChanged += 1;
-    applyRemote(payload.ops);
-    document.dispatchEvent(new CustomEvent('marble:ops', { detail: payload }));
-  };
   // The frames a host that does not count sends. A host that counts may send
   // them for a while too, for listeners other than this one; batch frames say
   // the same thing in order, so `ops` is ignored and `changed` only prompts a
@@ -2788,21 +3136,34 @@
     }
     patchFromFile();
   };
+  };
+  listen();
 
-  const presenceUrl = `/presence?app=${encodeURIComponent(APP)}&client=${CLIENT}`;
+  // Where this person is, and whether they are looking or changing something. A
+  // page that draws other people draws the second and not the first.
   let presenceTimer = null;
+  let atWork = null; // the timer that ends it
+  let presenceSaid = '';
   const reportPresence = () => {
     clearTimeout(presenceTimer);
     presenceTimer = setTimeout(() => {
-      const id = idOf(document.activeElement);
-      fetch(presenceUrl, {
+      const id = idOf(document.activeElement?.closest?.(`[${ID}]`));
+      const body = JSON.stringify({ ids: id ? [id] : [], mode: atWork ? 'write' : 'look' });
+      if (body === presenceSaid) return;
+      presenceSaid = body;
+      fetch(`/presence?app=${encodeURIComponent(shown)}&client=${CLIENT}${signed()}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ids: id ? [id] : [] }),
+        body,
       }).catch(() => {});
     }, 120);
   };
   document.addEventListener('focusin', reportPresence, true);
+  document.addEventListener('beforeinput', () => {
+    if (!atWork) reportPresence();
+    clearTimeout(atWork);
+    atWork = setTimeout(() => { atWork = null; reportPresence(); }, 4000);
+  }, true);
 
   // ------------------------------------------------------------- the neighbours
 
@@ -2829,7 +3190,7 @@
     if (!id) throw new Error('this element has no id yet, so nothing is kept about it');
     // What is waiting to be saved is part of its past too.
     await flush();
-    const res = await fetch(`/element?app=${encodeURIComponent(APP)}&id=${encodeURIComponent(id)}${query}`, { cache: 'no-store' });
+    const res = await fetch(`/element?app=${encodeURIComponent(shown)}&id=${encodeURIComponent(id)}${query}`, { cache: 'no-store' });
     if (res.status === 404 && !(res.headers.get('Content-Type') ?? '').includes('json')) throw new Error('this host does not keep the versions of one element');
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || 'the host could not say');
@@ -2854,7 +3215,7 @@
   // made it and however long ago, and what has been done since stays.
   const askChanges = async (query) => {
     await flush();
-    const res = await fetch(`/changes?app=${encodeURIComponent(APP)}${query}`, { cache: 'no-store' });
+    const res = await fetch(`/changes?app=${encodeURIComponent(shown)}${query}`, { cache: 'no-store' });
     if (res.status === 404 && !(res.headers.get('Content-Type') ?? '').includes('json')) throw new Error('this host does not keep a list of changes');
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || 'the host could not say');
@@ -2971,7 +3332,7 @@
     if (!asked.length && !loose.length) return undefined;
     let file;
     try {
-      const res = await fetch(`/source?app=${encodeURIComponent(APP)}`, { cache: 'no-store' });
+      const res = await fetch(`/source?app=${encodeURIComponent(shown)}`, { cache: 'no-store' });
       if (!res.ok) return undefined;
       file = new DOMParser().parseFromString(await res.text(), 'text/html');
     } catch {
@@ -3055,6 +3416,9 @@
     rewind,
     changes,
     takeBack,
+    // Working in one document with other people: versions of your own, parts
+    // somebody holds, and new versions of what you are in the middle of.
+    together,
     get unsaved() {
       return [...stillUnsaved()];
     },

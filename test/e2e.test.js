@@ -139,12 +139,13 @@ test('the carrier contributes no chrome of its own', async (t) => {
   // guessing means naming this host's routes — so they cross the surface as
   // questions, and the answers stay the host's to give. `stream` is the same
   // kind of thing: the host's connection, not a drawing. `versions`,
-  // `versionAt` and `rewind` ask it what one element has been.
+  // `versionAt` and `rewind` ask it what one element has been, and `together` who
+  // else is changing the document and what waits because of it.
   assert.deepEqual(injected.surface, [
     'address', 'adopt', 'app', 'apply', 'byId', 'canRedo', 'canUndo', 'changes', 'client', 'clone',
     'docs', 'ensureIds', 'flush', 'href', 'id', 'invert', 'newId', 'op',
     'outbox', 'pageOnly', 'patch', 'record', 'redo', 'register', 'rewind', 'source',
-    'status', 'stream', 'takeBack', 'text', 'transient', 'undo', 'unsaved', 'versionAt', 'versions',
+    'status', 'stream', 'takeBack', 'text', 'together', 'transient', 'undo', 'unsaved', 'versionAt', 'versions',
   ]);
   assert.equal(errors.length, 0, `page errors: ${errors.join(', ')}`);
 });

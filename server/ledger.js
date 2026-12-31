@@ -207,11 +207,11 @@ export function createLedger() {
   const own = async (name, base, client) => ownIn(await of(name), base, (e) => !others(client)(e));
 
   // What a page that has seen `since` still has to hear.
-  async function since(name, at) {
+  async function since(name, at, me = null) {
     const doc = await of(name);
     const after = doc.entries.filter((e) => e.v > at);
     if (!Number.isInteger(at) || at < 0 || at > doc.v || spanOf(after) !== doc.v - at || after.some((e) => !e.ops)) return { v: doc.v, reset: true };
-    return { v: doc.v, batches: after.map(frameOf) };
+    return { v: doc.v, batches: after.map((e) => frameOf(e, me)) };
   }
 
   // Everything kept, oldest first, for whoever asks what has changed.
@@ -223,7 +223,9 @@ export function createLedger() {
   return { of, all, landed, begin, lastText, seen, answered, missed, own, since, hold, drop };
 }
 
-export const frameOf = ({ v, from, batch, client, by, who, ops, note, change, back, draft }) => ({ v, ...(from ? { from } : {}), batch, client, by, ...(who ? { who } : {}), ops, ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back ? { back } : {}), ...(draft ? { draft } : {}) });
+// What a page is told of a change. `mine` when the same person made it on another
+// of their pages; who `me` is stays with the host.
+export const frameOf = ({ v, from, batch, client, by, who, me: whose, ops, note, change, back, draft }, me = null) => ({ v, ...(from ? { from } : {}), batch, client, by, ...(who ? { who } : {}), ...(whose && whose === me ? { mine: true } : {}), ops, ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back ? { back } : {}), ...(draft ? { draft } : {}) });
 
 // The records of everything after `base` that `other` says is somebody else's,
 // oldest first. `unseen` is what the page has heard of and not shown, by

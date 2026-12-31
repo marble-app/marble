@@ -251,7 +251,7 @@ test('two devices of one person are in one version', async () => {
   const laptop = await writer(host, app, 'ben').listen(), phone = await writer(host, app, 'ben', { client: 'ben-2' }).listen();
   const { draft } = await laptop.ask('keep mine');
   assert.equal((await phone.ask('keep mine')).draft.id, draft.id);
-  await until(() => phone.together?.drafts.some((d) => d.me === 'ben'), { says: 'the phone hearing of it' });
+  await until(() => phone.together?.drafts.some((d) => d.mine), { says: 'the phone hearing of it' });
   phone.leave(); phone.at = laptop.at = draft.key; await phone.read(); await laptop.read(); await phone.listen();
   await laptop.post(say('t', 'Ours'));
   await until(() => phone.heard.some((f) => f.type === 'batch' && f.ops[0].text === 'Ours'), { says: 'the phone hearing the words' });
