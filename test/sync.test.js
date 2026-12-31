@@ -44,6 +44,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 function fakeHost(answer = () => 'ok') {
   const host = {
     posts: [],
+    handed: [], // what a page handed over as it went; refused, as a host from before that does
     applied: new Map(),
     reads: 0,
     held: [],
@@ -96,6 +97,11 @@ function fakeHost(answer = () => 'ok') {
     if (req.method === 'POST' && url.pathname === '/ops') {
       let body = '';
       for await (const chunk of req) body += chunk;
+      if (url.searchParams.get('several') === '1') {
+        host.handed.push(JSON.parse(body).map(({ as, ops }) => ({ batch: new URLSearchParams(as).get('batch'), ops })));
+        res.writeHead(400);
+        return res.end();
+      }
       const post = {
         batch: url.searchParams.get('batch'),
         client: url.searchParams.get('client'),
@@ -283,11 +289,18 @@ test('edits waiting when the page reloads land after it, exactly once', async (t
   await page.reload();
   await page.waitForFunction(() => Boolean(window.marble));
 
+  // The page that went handed over both, in order and once. This host will not take
+  // them that way, so they are the next visit's to send.
+  await waitFor(() => host.handed.length === 1);
+  assert.deepEqual(host.handed[0].map((b) => b.batch)[0], first.batch);
+  assert.equal(host.handed[0].flatMap((b) => b.ops).length, 3);
+
   // The new page sends the old page's batches first, under their own ids, and
   // nothing behind them while the first has no answer.
   await waitFor(() => host.posts.filter((p) => p.batch === first.batch).length === 2);
   await sleep(300);
   assert.equal(host.posts.length, 2, 'nothing overtook the unanswered batch');
+  assert.equal(host.handed.length, 1);
 
   host.release();
   await waitFor(async () => (await status(page)).sync === 'saved' && (await status(page)).pending === 0);
