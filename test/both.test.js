@@ -278,3 +278,16 @@ test(`${SEEDS} seeded runs, every clash kept: all copies the same bytes, and no 
   } finally { console.warn = warn; }
   assert.ok(sides > SEEDS * 10, `${sides} clashes met`);
 });
+
+test('a line with parts that have ids is joined as one without, as long as they are the same parts on every side', async () => {
+  const { mergeMarkup } = await import('../server/both.js');
+  const b = '<b data-marble-id="b1">tent</b>', a = '<a data-marble-id="a1" href="x">map</a>';
+  assert.equal(mergeMarkup(`Bring the ${b} and ${a}.`, `Do bring the ${b} and ${a}.`, `Bring the ${b} and ${a}. Now.`), `Do bring the ${b} and ${a}. Now.`);
+  assert.equal(mergeMarkup(`Bring the ${b}.`, 'Bring the <b data-marble-id="b1">big tent</b>.', `Bring the ${b}. Now.`), 'Bring the <b data-marble-id="b1">big tent</b>. Now.');
+  // One of them took the bold away, or put another in: not the same parts.
+  assert.equal(mergeMarkup(`Bring the ${b}.`, 'Bring the tent.', `Bring the ${b}. Now.`), null);
+  assert.equal(mergeMarkup(`Bring the ${b}.`, `Bring the ${b} ${a}.`, `Bring the ${b}. Now.`), null);
+  // Both moved it, to different places: it cannot be in two.
+  const moved = mergeMarkup(`${b} one two three`, `one ${b} two three`, `one two three ${b}`);
+  assert.ok(moved === null || moved.split('data-marble-id="b1"').length === 2, String(moved));
+});
