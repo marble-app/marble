@@ -99,6 +99,8 @@
   const queue = [];
   let timer = null;
   let queuedSince = 0;
+  // The page is on its way out: set by pagehide, and taken back if it returns.
+  let gone = false;
 
   // What the host says about itself, with the number of the document it served.
   const versionMeta = document.querySelector('meta[name="marble-version"]');
@@ -163,6 +165,12 @@
     saveDraft();
 
     clearTimeout(timer);
+    // On the way out there is no later: what is filed now goes with the page.
+    if (gone) {
+      timer = null;
+      queueMicrotask(stash);
+      return;
+    }
     if (immediate) {
       timer = null;
       flush();
@@ -375,6 +383,7 @@
     };
     const record = (b) => ({ doc: b.doc, id: b.id, client: b.client, ops: b.ops, created: b.created, base: b.base ?? null, ...(b.at && b.at !== b.doc ? { at: b.at } : {}), ...(b.unseen ? { unseen: b.unseen } : {}), ...(b.said ? { said: b.said } : {}) });
     return {
+      record,
       put: (b) => run('readwrite', (store) => store.put(record(b))),
       remove: (b) => run('readwrite', (store) => store.delete([b.doc, b.id])),
       // One transaction, so a tab that dies halfway leaves the ops in one record
@@ -387,6 +396,9 @@
       all: (doc) => run('readonly', (store) => store.index('doc').getAll(doc)),
     };
   })();
+
+  // What a page had waiting as it went (stash), a note for each page.
+  const LEFT = `marble-left\n${APP}\n`;
 
   // Batches formed and not yet answered for, oldest first. outbox[0] is the only
   // one ever on the wire.
@@ -633,7 +645,10 @@
     const base = Math.min(BACKOFF_CAP, BACKOFF * 2 ** Math.max(0, attempt - 1));
     const delay = Math.min(BACKOFF_CAP, Math.round(base * (0.8 + Math.random() * 0.4)));
     retryAt = Date.now() + delay;
-    retryTimer = setTimeout(retryNow, delay);
+    // A frame that has been taken out of its page starts no timers and gets 0 back.
+    // Read as "no retry waiting", that had flush() try again at once, for ever, and
+    // the whole tab stopped with it.
+    retryTimer = setTimeout(retryNow, delay) || -1;
   }
 
   function retryNow() {
@@ -740,14 +755,17 @@
   // or has failed once and is waiting to retry: never later than that, so a
   // caller can always go on and ask `pending()`-shaped questions afterwards.
   async function flush() {
+    // A page going has handed over what it had (stash), and starts nothing new.
+    if (gone) return stash();
     cut();
     for (;;) {
       if (sending) {
         await sending;
+        if (gone) return;
         cut();
         continue;
       }
-      if (!outbox.length || retryTimer) break;
+      if (!outbox.length || retryTimer || gone) break;
       await startDrain();
     }
 
@@ -787,7 +805,19 @@
   // the ids they were made with, so a host that already has one says so. Read
   // before anything this page files is sent: drain() waits on it.
   const fromLastVisit = (async () => {
-    const records = (await outboxStore.all(APP)) ?? [];
+    const notes = leftNotes();
+    let records = (await outboxStore.all(APP)) ?? [];
+    if (!records.length && !notes.length) return;
+    // What a page wrote down as it went is the last word on what it had waiting:
+    // the store may have been cut off a step behind it.
+    const left = new Set();
+    for (const { key, client, batches } of notes) {
+      const old = records.filter((r) => r.client === client || batches.some((b) => b.id === r.id));
+      records = [...records.filter((r) => !old.includes(r)), ...batches];
+      for (const b of batches) { left.add(b.id); await outboxStore.put(b); }
+      for (const r of old) if (!left.has(r.id)) await outboxStore.remove(r);
+      try { localStorage.removeItem(key); } catch { /* it was readable a moment ago; sent twice is applied once */ }
+    }
     if (!records.length) return;
     const live = new Set();
     try {
@@ -800,7 +830,7 @@
     const fresh = [];
     for (const record of records) {
       if (!Array.isArray(record.ops) || !record.id) continue;
-      if (live.has(lockName(record.client))) continue;
+      if (!left.has(record.id) && live.has(lockName(record.client))) continue;
       const batch = { ...record, tries: 0, stored: null };
       if (now - record.created > HOLD_AFTER) held.push(batch);
       else fresh.push(batch);
@@ -826,39 +856,109 @@
     if (pending()) report('offline');
   });
   addEventListener('pageshow', (event) => {
-    if (event.persisted) flush();
+    gone = false;
+    handed = new WeakSet();
+    if (!event.persisted) return;
+    try { localStorage.removeItem(LEFT + CLIENT); } catch { /* no storage, no note */ }
+    flush();
   });
 
-  // A tab closing mid-debounce is exactly when an edit gets lost, and fetch
-  // won't survive teardown. What is waiting is cut into a batch and written to
-  // the outbox, for the next visit to send; the beacon is a best effort on top,
-  // under the same id, so a host that gets both applies it once.
-  function stash({ leaving = false } = {}) {
+  // Leaving. A page is gone the moment its last listener returns: a request on
+  // the wire is cut off, and what was being written to the store may never be.
+  // So what is waiting is handed to the browser, which delivers it with nobody
+  // here, and written down where writing is done when the call returns, for the
+  // next visit. Both carry the batches' own ids, so a host that gets them twice,
+  // or had them all along, applies them once.
+  let handed = new WeakSet();
+  function stash() {
     cut();
-    if (!leaving || !outbox.length || typeof navigator.sendBeacon !== 'function') return;
-    const beacon = (batch) =>
-      navigator.sendBeacon(
-        opsUrl(batch),
-        new Blob([JSON.stringify(batch.ops)], { type: 'application/json' }),
-      );
-    // An older host keys nothing on the id, so the next visit sending the batch
-    // again would apply it twice. For it the beacon is the only delivery of what
-    // never went out, as it always was. One already sent stays for the next visit.
+    // A page says it is going more than once; what it has is handed over once.
+    if (!gone || outbox.every((batch) => handed.has(batch))) return;
+    // An older host keys nothing on the id, so sending a batch again would apply it
+    // twice. For it the beacon is the only delivery of what never went out. One
+    // already sent stays for the next visit.
     if (legacyHost) {
       for (const batch of outbox.filter((b) => !b.tries)) {
-        beacon(batch);
+        beacon(opsUrl(batch), batch.ops);
         outbox.splice(outbox.indexOf(batch), 1);
         outboxStore.remove(batch);
       }
       return;
     }
-    // Only a batch with nothing ahead of it: one that overtook an unanswered batch
-    // could land against a document that batch had not yet changed.
-    if (outbox.length === 1 && !outbox[0].tries) beacon(outbox[0]);
+    try {
+      localStorage.setItem(LEFT + CLIENT, JSON.stringify(outbox.map(outboxStore.record)));
+    } catch {
+      // Full, or refused in a sandboxed frame: the store and the beacon are left.
+    }
+    // One request for all of them, oldest first, those on the wire as well: two
+    // requests can overtake each other, and a batch has to land after the ones it
+    // was made on. A browser takes 64 KB; what does not fit waits for the next visit.
+    const at = (batch) => batch.at ?? batch.doc;
+    for (let from = 0; from < outbox.length;) {
+      let to = from + 1;
+      while (to < outbox.length && at(outbox[to]) === at(outbox[from])) to += 1;
+      const all = outbox.slice(from, to);
+      let n = all.length;
+      while (n && !hand(all.slice(0, n))) n -= 1;
+      // Its ops are fixed from here, as they are for any batch that has gone out.
+      for (const batch of all.slice(0, n)) { batch.tries += 1; handed.add(batch); }
+      if (n < all.length) return;
+      from = to;
+    }
+  }
+  function beacon(url, body) {
+    if (typeof navigator.sendBeacon !== 'function') return false;
+    try {
+      return navigator.sendBeacon(url, new Blob([JSON.stringify(body)], { type: 'application/json' }));
+    } catch {
+      return false;
+    }
+  }
+  const hand = (batches) => batches.length === 1
+    ? beacon(opsUrl(batches[0]), batches[0].ops)
+    : beacon(`/ops?app=${encodeURIComponent(batches[0].at ?? batches[0].doc)}&client=${encodeURIComponent(CLIENT)}&several=1${signed()}`,
+      batches.map((batch) => ({ as: opsUrl(batch).split('?')[1], ops: batch.ops })));
+
+  // What pages of this document wrote down as they went.
+  function leftNotes() {
+    const notes = [];
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (!key.startsWith(LEFT)) continue;
+        const batches = JSON.parse(localStorage.getItem(key));
+        if (Array.isArray(batches)) notes.push({ key, client: key.slice(LEFT.length), batches });
+      }
+    } catch {
+      // No storage, or a note that cannot be read: the store still has its own.
+    }
+    return notes;
+  }
+
+  // A box says what was written in it when somebody steps out of it, and leaving
+  // the page is not stepping out: no browser fires `change` or `blur` for it. So
+  // the page steps out first, and whatever files the box, here or in the page's
+  // own script, does what it does every other time.
+  let unsaid = null;
+  addEventListener('input', (e) => {
+    const el = e.composedPath()[0];
+    if (e.isTrusted && (el?.localName === 'input' || el?.localName === 'textarea')) unsaid = el;
+  }, { capture: true, passive: true });
+  addEventListener('change', (e) => { if (e.composedPath()[0] === unsaid) unsaid = null; }, { capture: true, passive: true });
+  function stepOut() {
+    let el = document.activeElement;
+    while (el?.shadowRoot?.activeElement) el = el.shadowRoot.activeElement;
+    if (el && el !== document.body && el.localName !== 'iframe') el.blur?.();
+    // A window that was not in front has had its blur already, and says no change.
+    if (unsaid?.isConnected) unsaid.dispatchEvent(new Event('change', { bubbles: true }));
+    unsaid = null;
   }
 
   addEventListener('pagehide', () => {
-    stash({ leaving: true });
+    gone = true;
+    stepOut();
+  }, { capture: true });
+  addEventListener('pagehide', () => {
+    stash();
     try {
       sessionStorage.setItem(SCROLL_KEY, String(scrollY));
     } catch {
@@ -1782,6 +1882,14 @@
     }
     if (data.v <= version) return;
     const own = batch.client === CLIENT;
+    // An earlier visit's batch, landed already: the host may answer that and no
+    // more, and taking an empty answer for all of it would leave its words in the
+    // file and off the screen. What it did is in the document's history.
+    if (!own && data.replay) {
+      catchUpDue = true;
+      kick();
+      return;
+    }
     inbox.set(data.v, {
       v: data.v,
       batch: batch.id,

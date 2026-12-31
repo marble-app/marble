@@ -1,5 +1,24 @@
 # Changes
 
+## 0.5.2
+
+- What was typed just before a page is left is in the file. A box somebody was still in never
+  said what was written in it, and words typed while an earlier save was unanswered waited for
+  the next visit, or were lost when the browser had no time to keep them. This is in the
+  carrier, so it works for every page the host serves, parts or not.
+- What cannot be sent as the page goes (no network, or more than the 64 KB a browser will
+  deliver for a closed page) is kept and sent on the next visit.
+- After a reload, words that land a moment later are shown, not only filed, when the host
+  answers that it already has them.
+- Taking a page out of the page around it, a frame removed while a save was on its way, no
+  longer stops the whole tab.
+- A box with something half written in it is filed when the page is put away, as words
+  already were. This one is in the parts runtime: `marble parts runtime <file>` brings it to a
+  document made earlier.
+- A host of your own: `POST /ops?app=&client=&several=1` takes a list of
+  `{ as, ops }`, batches in the order they were made, `as` being the query each would have been
+  sent with. A host that refuses it loses nothing; those batches come again on the next visit.
+
 ## 0.5.1
 
 - Typing goes on in words a page's own script made editable (`contentEditable`) when the host
