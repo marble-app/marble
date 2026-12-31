@@ -916,6 +916,9 @@
         node.remove();
         continue;
       }
+      // What the page worked out and put on an element of the document's (a
+      // number field's least and most) is named on it, and stays on the page.
+      for (const name of (node.getAttribute('data-marble-ranged') ?? '').split(' ')) if (name) node.removeAttribute(name);
       for (const name of PAGE_ONLY) node.removeAttribute(name);
       for (const name of [...node.classList]) {
         if (isRuntimeClass(name)) node.classList.remove(name);

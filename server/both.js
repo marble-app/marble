@@ -53,10 +53,11 @@ import { mergeText } from './merge-text.js';
 import { BOTH, mergeAttr, without } from './pieces.js';
 import { Rebase, addressedAbove, attrOf, idsInHtml, idsUnder, textOf } from './sync.js';
 
-// How an answer says whose it is. An agent that gave no name goes by its own:
-// `agent:claude` is Claude.
+// What an agent is called that gave no name: `agent:claude` is Claude.
+export const nameOfAgent = (by) => { const n = /^agent:(.+)$/.exec(by ?? '')?.[1].replace(/[-_]+/g, ' ').slice(0, 40); return n ? n[0].toUpperCase() + n.slice(1) : null; };
+// How an answer says whose it is.
 export const signature = ({ by, who, client }) => {
-  const agent = /^agent:(.+)$/.exec(by ?? '')?.[1].replace(/[-_]+/g, ' '), name = who || (agent && agent[0].toUpperCase() + agent.slice(1));
+  const name = who || nameOfAgent(by);
   return { by: by === 'person' ? 'person' : 'agent', ...(name ? { who: name } : {}), ...(client ? { client } : {}) };
 };
 export { BOTH };

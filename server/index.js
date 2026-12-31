@@ -15,7 +15,7 @@ import path from 'node:path';
 import { applyOps } from './patcher.js';
 import { changesOf, planTakeBack } from './changes.js';
 import { createTouched, diffSources, idsOfOps, mergeOps, mergeWrite } from './collab.js';
-import { rebaseBoth } from './both.js';
+import { rebaseBoth, nameOfAgent } from './both.js';
 import { createDrafts } from './drafts.js';
 import { createLedger, frameOf, settleFixes, shaOf } from './ledger.js';
 import { openDocument } from './engine.js';
@@ -372,7 +372,8 @@ async function listDocs() {
 function whoIn(url, client, by) {
   const who = (url.searchParams.get('who') ?? '').replace(/[\s<>"]+/g, ' ').trim().slice(0, 40) || null;
   const me = url.searchParams.get('me') ?? '';
-  return { who, me: /^[\w:-]{1,64}$/.test(me) ? me : client ?? (who ? `by:${who}` : `by:${by ?? 'person'}`) };
+  // An agent that gives no name goes by its own: `agent:claude` is Claude.
+  return { who: who ?? nameOfAgent(by), me: /^[\w:-]{1,64}$/.test(me) ? me : client ?? (who ? `by:${who}` : `by:${by ?? 'person'}`) };
 }
 // What a page has heard of and not shown: { version: [the ops of it] }.
 function unseenIn(said) {
