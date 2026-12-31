@@ -10,7 +10,7 @@ import { apart, seen } from './helpers/eyes.js';
 let host, ada, ben, finger, n = 0;
 before(async () => { host = await startHost(); ada = await person(host, 'Ada'); ben = await person(host, 'Ben'); finger = await person(host, 'Ada', { width: 390, height: 760, touch: true }); });
 after(async () => { await close(); await host?.end(); });
-const end = async (...pages) => { for (const p of pages) await p.close(); assert.deepEqual([...ada.errors, ...ben.errors, ...finger.errors].filter((e) => !/WebSocket/.test(e)), []); };
+const end = async (...pages) => { for (const p of pages) await p.close(); assert.deepEqual([...ada.errors, ...ben.errors, ...finger.errors].filter((e) => !/WebSocket|ws:\/\//.test(e)), []); };
 const panel = (p) => p.locator('[data-marble-panel]');
 const lone = (html) => html.replace(/ data-marble-id="[^"]*"/g, '');
 

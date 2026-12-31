@@ -3,13 +3,13 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
 import { sleep, startHost, until, writer } from './helpers/host.js';
-import { close, idBy, labelButton, person, saved, shown, starter } from './helpers/tabs.js';
+import { ENGINE, close, idBy, labelButton, person, saved, shown, starter } from './helpers/tabs.js';
 import { apart, seen, watch } from './helpers/eyes.js';
 
 let host, ada, ben, finger, n = 0;
 before(async () => { host = await startHost(); ada = await person(host, 'Ada'); ben = await person(host, 'Ben'); finger = await person(host, 'Ada', { width: 390, height: 760, touch: true }); });
 after(async () => { await close(); await host?.end(); });
-const end = async (...pages) => { for (const p of pages) await p.close(); assert.deepEqual([...ada.errors, ...ben.errors, ...finger.errors].filter((e) => !/WebSocket/.test(e)), []); };
+const end = async (...pages) => { for (const p of pages) await p.close(); assert.deepEqual([...ada.errors, ...ben.errors, ...finger.errors].filter((e) => !/WebSocket|ws:\/\//.test(e)), []); };
 const layer = (page) => page.locator('[data-marble-people]');
 const row = (p, text) => p.locator('li.row', { hasText: text });
 const both = async (app) => (await host.read(app)).includes('data-marble-both=');
@@ -143,7 +143,11 @@ test('a finger: holding shows it, sliding off leaves it, letting go takes it', a
   const tag = layer(a).locator('.tag button');
   await tag.waitFor(); await tag.tap();
   const b = labelButton(a, '$45'); await b.waitFor();
-  const at = await b.boundingBox(), cdp = await finger.ctx.newCDPSession(a), touch = (type, x_, y_) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x_, y: y_ }] });
+  // Only Chromium can be told to hold a finger down; elsewhere the page is sent
+  // the events a held finger makes.
+  const at = await b.boundingBox(), cdp = ENGINE === 'chromium' ? await finger.ctx.newCDPSession(a) : null;
+  const touch = (type, x_, y_) => (cdp ? cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: x_, y: y_ }] })
+    : b.evaluate((n, [t, x, y]) => n.dispatchEvent(new PointerEvent({ touchStart: 'pointerdown', touchMove: 'pointermove', touchEnd: 'pointerup' }[t], { bubbles: true, composed: true, pointerType: 'touch', pointerId: 7, clientX: x ?? 0, clientY: y ?? 0 })), [type, x_, y_]));
   const mid = [at.x + at.width / 2, at.y + at.height / 2];
   await touch('touchStart', ...mid);
   const fore = await until(() => seen(a, true), { says: 'what it comes to, while held' });

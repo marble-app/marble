@@ -1490,11 +1490,11 @@
   }
 
   // The queue says what the page shows; after a merge it shows something else.
-  function retext(id, text) {
+  function retext(id, text, run) {
     const op = queue.findLast((o) => o.type === 'setText' && o.id === id);
     if (!op || (op.text === text && !op.run)) return;
     op.text = text;
-    if (op.run && runOf(id)) op.run = [...runOf(id)];
+    if (op.run && run) op.run = [...run];
     saveDraft();
   }
 
@@ -1521,6 +1521,13 @@
   // after it is another, so each says exactly what it did.
   const goesOn = (a, b) => !a.run || !b.run || (a.run[0] === b.run[0] && b.run[1] >= a.run[0]);
   const runOf = (id) => (typing?.id === id ? typing.run : null);
+  // The same for words on the screen that are still to be sent. Somebody who went
+  // on to write somewhere else typed the last of them all the same.
+  const runHere = (id, ours) => {
+    if (runOf(id)) return runOf(id);
+    const last = queue.findLast((o) => o.type === 'setText' && o.id === id);
+    return last?.run && last.text === ours ? last.run : null;
+  };
 
   // Someone else's text for an element this page has unsent typing in. What is
   // on its way to the host is merged too, each batch by itself: that is what the
@@ -1534,7 +1541,8 @@
     confirmed.set(id, theirs);
     // Without a base there is no telling whose change is whose; ours stays on
     // screen and the host, which has one, settles it.
-    if (base === undefined || (ours === theirs && !runOf(id))) return;
+    const run = runHere(id, ours);
+    if (base === undefined || (ours === theirs && !run)) return;
     // Over each thing of ours in the order it was done, as the host does it.
     let chain = [{ before: base, after: theirs, run: theirRun }];
     for (const op of pending ? onTheirWay() : []) {
@@ -1550,12 +1558,23 @@
       if (m.run) op.run = m.run;
       chain = m.chain;
     }
-    const m = mergeOver(chain, ours, runOf(id));
+    const m = mergeOver(chain, ours, run);
     // Two ways of saying the same thing: the host keeps both, and what somebody
     // is writing is not turned into half of each while they write it.
     if (!m.clean && together.shows) return;
+    const at = caretNow(id, ours), typed = typing?.id === id && typing.run[1] === at;
     settleWords(id, ours, m);
+    if (at !== null) moved = { id, from: caretWas.offset, text: m.text, to: typed && m.run ? m.run[1] : carried(m.chain, at) };
   }
+  // Where the caret goes when somebody's words come in: worked out from what they
+  // typed and not from how the two texts compare, which can put it in the middle
+  // of a word. Behind a word that is still being written it stays behind it.
+  let caretWas = null; // the caret as it was before what is coming in now
+  const caretNow = (id, text) => (caretWas?.id !== id ? null : moved?.id === id && moved.text === text && moved.from === caretWas.offset ? moved.to : caretWas.text === text ? caretWas.offset : null);
+  const carried = (chain, at) => chain.reduce((n, w) => {
+    const [s, k] = w.run ? (stretch(w.before, w.after, w.run)?.[0] ?? []) : [];
+    return s === n && k === n && w.run[0] < n ? w.run[1] : mergeText(w.before, w.before, w.after, [n, n], w.run ?? null).run[1];
+  }, at);
   const came = new WeakMap(); // an op of ours the host has yet to answer → what its words have become
   const onTheirWay = () => [...[...inbox.values()].filter((e) => e.own && e.sent).sort((a, b) => a.v - b.v).flatMap((e) => e.sent), ...outbox.filter((b) => b.client === CLIENT && ![...inbox.values()].some((e) => e.own && e.batch === b.id)).flatMap((b) => b.ops)];
 
@@ -1565,7 +1584,7 @@
   function settleWords(id, was, { text, run }) {
     if (typing?.id === id && run) { moved = { id, from: typing.run[1], text, to: run[1] }; typing.run = run; }
     if (text !== was) applyOpToDom({ type: 'setText', id, text });
-    retext(id, text);
+    retext(id, text, run);
   }
 
   // Another writer's batch, as the host applied it. This page may have changes
@@ -1578,7 +1597,7 @@
     const ops = Array.isArray(entry.ops) ? entry.ops : [];
     if (!ops.length) return;
     const local = localPending();
-    const mark = caretMark();
+    const mark = (caretWas = caretMark());
     const was = together.shows ? [] : null;
     const said = { ops, client: entry.client, v: entry.v, by: entry.by, batch: entry.batch, ...(entry.who ? { who: entry.who } : {}), ...(entry.mine ? { mine: true } : {}), ...(entry.change ? { change: entry.change } : {}), ...(entry.back ? { back: entry.back } : {}), ...(entry.draft ? { draft: entry.draft } : {}) };
     document.dispatchEvent(new CustomEvent('marble:landing', { detail: said }));
@@ -1599,8 +1618,10 @@
       }
       if (op.type === 'setAttr' && local.attrs.has(`${op.id}\n${op.name}`)) continue;
       if (op.type === 'setInner' || op.type === 'remove') forget(op.id);
+      const words = op.type === 'setText' && caretWas?.id === op.id && byId(op.id) ? textOf(byId(op.id)) : null, at = words === null ? null : caretNow(op.id, words);
       try {
         applyOpToDom(op);
+        if (at !== null) moved = { id: op.id, from: caretWas.offset, text: op.text, to: carried([{ before: words, after: op.text, run: op.run ?? null }], at) };
       } catch (err) {
         failed = true;
         if (!local.any) console.error('[marble] remote ops failed:', err);
@@ -1611,6 +1632,7 @@
     for (const el of document.querySelectorAll(`[${ID}]`)) used.add(idOf(el));
     adopt(document.body);
     if (mark && byId(mark.id)) caretRestore(mark);
+    caretWas = null;
     document.dispatchEvent(
       new CustomEvent('marble:ops', {
         detail: was ? { ...said, was } : said,
@@ -1681,8 +1703,8 @@
       if (now) {
         const theirs = textOf(now);
         confirmed.set(fix.id, theirs);
-        if (ours !== null && base !== undefined && (ours !== theirs || runOf(fix.id))) {
-          settleWords(fix.id, theirs, mergeText(base, ours, theirs, runOf(fix.id)));
+        if (ours !== null && base !== undefined && (ours !== theirs || runHere(fix.id, ours))) {
+          settleWords(fix.id, theirs, mergeText(base, ours, theirs, runHere(fix.id, ours)));
         }
       }
       again(roots, typed, answered);
@@ -1732,7 +1754,7 @@
       const theirs = textOf(el);
       confirmed.set(id, theirs);
       if (ours === theirs) continue;
-      settleWords(id, theirs, base === undefined ? { text: ours, run: runOf(id) } : mergeText(base, ours, theirs, runOf(id)));
+      settleWords(id, theirs, base === undefined ? { text: ours, run: runHere(id, ours) } : mergeText(base, ours, theirs, runHere(id, ours)));
     }
   }
 

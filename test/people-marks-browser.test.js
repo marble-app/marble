@@ -10,7 +10,7 @@ let host, ada, ben, n = 0;
 before(async () => { host = await startHost(); ada = await person(host, 'Ada'); ben = await person(host, 'Ben'); });
 after(async () => { await close(); await host?.end(); });
 const doc = async (which, change) => { const name = `${which}${n += 1}`; await starter(host, name, which, change); return name; };
-const end = async (...pages) => { for (const p of pages) await p.close(); assert.deepEqual([...ada.errors, ...ben.errors].filter((e) => !/WebSocket/.test(e)), []); };
+const end = async (...pages) => { for (const p of pages) await p.close(); assert.deepEqual([...ada.errors, ...ben.errors].filter((e) => !/WebSocket|ws:\/\//.test(e)), []); };
 const row = (p, text) => p.locator('li.row', { hasText: text });
 const lone = (html) => html.replace(/ data-marble-id="[^"]*"/g, '');
 const calm = (page) => page.waitForFunction(() => !document.querySelector('[data-marble-people]')?.shadowRoot.querySelector('.mk') && ![...CSS.highlights.keys()].some((k) => k.startsWith('marble-')));

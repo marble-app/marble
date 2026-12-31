@@ -10,7 +10,7 @@ let host, ada, ben, n = 0;
 before(async () => { host = await startHost(); ada = await person(host, 'Ada'); ben = await person(host, 'Ben'); });
 after(async () => { await close(); await host?.end(); });
 const doc = async (which) => { const name = `${which}${n += 1}`; await starter(host, name, which); return name; };
-const errors = () => assert.deepEqual([...ada.errors, ...ben.errors].filter((e) => !/WebSocket/.test(e)), []);
+const errors = () => assert.deepEqual([...ada.errors, ...ben.errors].filter((e) => !/WebSocket|ws:\/\//.test(e)), []);
 const at = (page, id) => page.locator(`[data-marble-id="${id}"]`);
 const same = (...pages) => async () => { const v = await Promise.all(pages.map((p) => p.evaluate(() => marble.source.outer(document.documentElement)))); return v.every((x) => x === v[0]); };
 
@@ -101,4 +101,24 @@ test('plain words over a slow connection, four people in one line: every word wh
   assert.equal(await at(pages[0], id).getAttribute('data-marble-both'), null);
   for (const p of pages) await p.close();
   assert.deepEqual([...cy.errors, ...di.errors], []); errors(); await cy.close(); await di.close();
+});
+
+test('the caret is behind a word somebody is still writing: it stays behind it, and what is typed there does not part it', async () => {
+  const app = await doc('bills'), a = await ada.tab(app), b = await ben.tab(app), id = await a.evaluate(() => document.querySelector('li.row .t').dataset.marbleId);
+  const w = writer(host, app, 'cy', { who: 'Cy' });
+  const say = async (text, run) => { await w.read(); await w.post({ type: 'setText', id, text, run }); };
+  await say('Rent w2', [4, 7]);
+  await until(async () => (await at(a, id).textContent()) === 'Rent w2', { says: 'the beginning of the word' });
+  await at(a, id).click(); await a.keyboard.press('End');
+  await say('Rent w2x10', [4, 10]);
+  await until(async () => (await at(a, id).textContent()) === 'Rent w2x10', { says: 'the rest of it' });
+  await a.keyboard.type(' and', { delay: 20 });
+  assert.equal(await at(a, id).textContent(), 'Rent w2x10 and');
+  // In front of a word of theirs, and between two letters that are the same.
+  await saved(a); await a.keyboard.press('Home'); await say('ww2 Rent w2x10 and', [0, 4]);
+  await until(async () => /^ww2/.test(await at(a, id).textContent()), { says: 'a word in front' });
+  await a.keyboard.type('x ');
+  assert.equal(await at(a, id).textContent(), 'x ww2 Rent w2x10 and');
+  await saved(a); await until(same(a, b), { says: 'both screens the same' });
+  await a.close(); await b.close(); errors();
 });

@@ -122,6 +122,6 @@ for (const [which, base] of Object.entries(SEEDS)) {
     assert.equal((await host.read(app)).includes('data-marble-both='), false, `${left} choices could not be made`);
     console.log(`${which}: ${JSON.stringify(did)}, ${typed.length} words`);
     for (const p of pages) await p.close();
-    assert.deepEqual(Object.values(who).flatMap((p) => p.errors.splice(0)).filter((e) => !/WebSocket/.test(e)), []);
+    assert.deepEqual(Object.values(who).flatMap((p) => p.errors.splice(0)).filter((e) => !/WebSocket|ws:\/\//.test(e)), []);
   });
 }
