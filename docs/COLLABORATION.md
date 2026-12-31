@@ -315,6 +315,35 @@ node --test test/both.test.js test/drafts.test.js test/convergence.test.js test/
 npm run test:e2e        # MARBLE_TEST_BROWSER=firefox for the others
 ```
 
+## In a host of your own
+
+Marble's own host does all of this in `server/index.js`. Another host needs:
+
+- **The meta.** `<meta name="marble-version" content="12" data-marble-live="70" data-marble-together data-marble-transient>`
+  on the page as served. `data-marble-live` is how many milliseconds typing may wait before it is
+  sent. `data-marble-together` says the host keeps both sides of a clash, private versions and held
+  parts. Add `data-marble-streams="events"` when it has no WebSocket. `<meta name="marble-me">` and
+  `<meta name="marble-who">` name somebody the host has signed in.
+- **Both answers.** A batch sent with `both=1` goes through `rebaseBoth` (`@bdhmin/marble/both`) in
+  place of `rebaseBatch`, over what `missedIn` and `ownIn` (`@bdhmin/marble/ledger`) say its sender
+  had not seen.
+- **Private versions and held parts.** `createDrafts` (`@bdhmin/marble/drafts`) needs a ledger, a way
+  to read and write a document, and somebody to tell. `files` says where its notes go when documents
+  are not laid out as they are here:
+
+  ```js
+  createDrafts({ ledger, take, write, checkpoint, heard, changed,
+    files: { logDir, appPath, documentOf, noteName } });
+  ```
+
+- **The people layer.** A page of parts brings its own. For any other page, put
+  `lib/records/marble-people.js` into it as you serve it, transiently, like the carrier. It wires
+  nothing of the page's and stands aside where the page has it already. It can come late, when
+  somebody else opens the page: until then set `marble.together.shows = true`, which is the promise
+  that two answers will be shown.
+- **Agents.** A host that draws its agents' work itself says `data-marble-draws="agents"` on the same
+  meta, and the layer draws only people.
+
 ## Limits
 
 - The host decides the order. Two pages with no host between them cannot merge.

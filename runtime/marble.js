@@ -2353,7 +2353,7 @@
     // Somebody's version, offered to whoever holds the part.
     async see(id, { pieces = null } = {}) {
       await flush();
-      const res = await fetch(`/together?app=${encodeURIComponent(APP)}&draft=${encodeURIComponent(id)}${pieces ? `&pieces=${pieces.map(encodeURIComponent).join(',')}` : ''}`, { cache: 'no-store' });
+      const res = await fetch(`/together?app=${encodeURIComponent(APP)}${signed()}&draft=${encodeURIComponent(id)}${pieces ? `&pieces=${pieces.map(encodeURIComponent).join(',')}` : ''}`, { cache: 'no-store' });
       if (!res.ok) throw new Error('that version could not be read');
       return res.json();
     },
@@ -2368,6 +2368,8 @@
     // New versions of what is in hand here: [{ id, who, by, ops }].
     get waiting() { return [...waitingAt]; },
     show: showWaiting,
+    // Say it all again, for a page that starts listening late.
+    tell() { sayTogether(); reportWaiting(); },
   };
 
   // ------------------------------------------------------------- merging text
