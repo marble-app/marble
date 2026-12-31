@@ -38,7 +38,7 @@ import { BOTH, readBoth, rebaseBoth, writeBoth, signature } from './both.js';
 import { describeChanges } from './changes.js';
 import { escapeAttr, openDocument } from './engine.js';
 import { missedIn, ownIn, shaOf, squash } from './ledger.js';
-import { appPath, documentOf, logDir } from './paths.js';
+import * as here from './paths.js';
 import { mergeAttr } from './pieces.js';
 import { addressedAbove, attrOf, idsInHtml } from './sync.js';
 
@@ -51,9 +51,12 @@ const newId = () => crypto.randomBytes(6).toString('hex').slice(0, 10);
 const factOf = (c) => ({ text: `words ${c.id}`, inner: `inside ${c.id}`, move: `place ${c.id}`, remove: `gone ${c.id}`, attr: `${String(c.name).toLowerCase()} ${c.id}` })[c.kind] ?? null;
 const lowerName = (op) => String(op.name ?? '').toLowerCase();
 
-export function createDrafts({ ledger, take, write, checkpoint, heard, changed }) {
+// `files` says where a host keeps things, for one whose documents are not laid out
+// as this package's own are: { appPath(key), logDir(), documentOf(key), noteName(name) }.
+export function createDrafts({ ledger, take, write, checkpoint, heard, changed, files = {} }) {
+  const { appPath, documentOf, logDir, noteName } = { ...here, noteName: (name) => name, ...files };
   const docs = new Map(); // name → { areas, drafts, closed }
-  const fileOf = (name) => path.join(logDir(), `${name}.together.json`);
+  const fileOf = (name) => path.join(logDir(), `${noteName(name)}.together.json`);
 
   async function of(name) {
     if (!docs.has(name)) {
@@ -203,8 +206,8 @@ export function createDrafts({ ledger, take, write, checkpoint, heard, changed }
     await keep(name);
     await ledger.drop(d.key);
     await fsp.rm(appPath(d.key), { force: true });
-    await fsp.rm(path.join(logDir(), 'history', d.key), { recursive: true, force: true });
-    for (const end of ['history', 'ops']) await fsp.rm(path.join(logDir(), `${d.key}.${end}.jsonl`), { force: true });
+    await fsp.rm(path.join(logDir(), 'history', noteName(d.key)), { recursive: true, force: true });
+    for (const end of ['history', 'ops']) await fsp.rm(path.join(logDir(), `${noteName(d.key)}.${end}.jsonl`), { force: true });
     changed(name);
   }
 

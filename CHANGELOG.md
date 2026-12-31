@@ -24,6 +24,11 @@ What people see:
 - Pointing at a line in the list of changes draws that change on the page: words, values,
   places, sizes, what was rebuilt. Taking it back can be for everyone or only for you.
 
+A host of your own can have all of this. Its three pieces are exported (`@bdhmin/marble/both`,
+`/ledger`, `/drafts`), and `lib/records/marble-people.js` shows other people's work on pages
+that have no parts runtime. [Working together](docs/COLLABORATION.md#in-a-host-of-your-own)
+says what such a host has to do.
+
 What changed underneath:
 
 - `data-marble-both` on an element holds the answers nobody has chosen between. For a page that

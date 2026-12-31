@@ -44,6 +44,13 @@ a `.mrbl` is. It never copies [skills/build-in-marble/](skills/build-in-marble/)
 each adapter points at it, for the same reason this file does. `test/package.test.js`
 asserts that, along with what the published tarball may and may not contain.
 
+## Releasing
+
+Merge the version bump to `main`, then push the tag for it (`git tag v0.5.0 && git push origin
+v0.5.0`). [.github/workflows/publish.yml](.github/workflows/publish.yml) checks that the tag is
+the version in `package.json` and is on `main`, runs the unit tests and publishes. npm trusts that
+file in this repository, so there is no token and nobody has to approve.
+
 ## This repository is also a Claude Code plugin
 
 That is why `commands/` and `skills/` sit at the top level and only

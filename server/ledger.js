@@ -48,7 +48,7 @@
 import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
-import { logDir } from './paths.js';
+import * as here from './paths.js';
 import { fixesFor } from './sync.js';
 
 export const KEEP = 2000;
@@ -60,9 +60,12 @@ export const shaOf = (source) => crypto.createHash('sha256').update(source).dige
 // can still do, and one whose element is gone is dropped on its own.
 const UNKNOWN = { client: '\u0000unknown', by: 'outside', changes: [{ op: 0, id: '\u0000unknown', kind: 'attr', name: 'data-marble-unknown', before: null }] };
 
-export function createLedger() {
+// `files`: where a host keeps its notes, and what it calls a document there
+// ({ logDir(), noteName(name) }), when that is not as this package does it.
+export function createLedger({ files = {} } = {}) {
+  const { logDir, noteName } = { ...here, noteName: (name) => name, ...files };
   const docs = new Map();
-  const fileOf = (name) => path.join(logDir(), `${name}.batches.jsonl`);
+  const fileOf = (name) => path.join(logDir(), `${noteName(name)}.batches.jsonl`);
 
   async function load(name) {
     const text = await fsp.readFile(fileOf(name), 'utf8').catch(() => '');

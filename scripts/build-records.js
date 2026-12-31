@@ -52,6 +52,12 @@ const ease = `// Marble easing (marble ${pkg.version}). Built by scripts/build-r
 fs.writeFileSync(path.join(DIR, 'marble-ease.js'), ease);
 console.log(`lib/records/marble-ease.js: ${ease.length} bytes`);
 
+// The people layer alone, for a host to put into pages that carry no runtime.
+const PEOPLE = ['expr', 'decl', 'core', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'people'];
+const people = `// Marble people layer (marble ${pkg.version}). Built by scripts/build-records.js from lib/records; edit those.\n(() => {\nif (window.marblePeople || window.marbleRecords?.people) return;\n${bundle(PEOPLE)}\n__m_people.people(window);\n})();\n`;
+fs.writeFileSync(path.join(DIR, 'marble-people.js'), people);
+console.log(`lib/records/marble-people.js: ${people.length} bytes`);
+
 // The primer is also the skill's page on the language, so an agent that has the
 // skill has the whole of it (test/package.test.js holds the two together).
 fs.writeFileSync(path.join(DIR, '../../skills/build-in-marble/language.md'), fs.readFileSync(path.join(DIR, 'PRIMER.md'), 'utf8'));
