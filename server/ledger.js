@@ -227,7 +227,7 @@ export function createLedger() {
 // of their pages; who `me` is stays with the host.
 export const frameOf = ({ v, from, batch, client, by, who, me: whose, ops, note, change, back, draft }, me = null) => ({ v, ...(from ? { from } : {}), batch, client, by, ...(who ? { who } : {}), ...(whose && whose === me ? { mine: true } : {}), ops, ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back ? { back } : {}), ...(draft ? { draft } : {}) });
 
-export const afterOf = (c, ops) => { const op = c.kind === 'text' ? ops?.[c.op] : null; return op?.type === 'setText' && op.id === c.id ? { ...c, after: op.text, ...(op.run ? { run: op.run } : {}) } : c; };
+export const afterOf = (c, ops) => { const op = c.kind === 'text' || c.kind === 'inner' ? ops?.[c.op] : null, after = op?.id !== c.id ? undefined : c.kind === 'text' && op.type === 'setText' ? op.text : c.kind === 'inner' && op.type === 'setInner' ? op.html : undefined; return after === undefined ? c : { ...c, after, ...(op.run ? { run: op.run } : {}) }; };
 
 // The records of everything after `base` that `other` says is somebody else's,
 // oldest first. `unseen` is what the page has heard of and not shown, by
@@ -252,15 +252,15 @@ export function missedIn(doc, base, other, unseen = null) {
 }
 
 // { names, texts: { id: { v, text } }, attrs, aside, sides, inners, said }: see sync.js.
-// `inners` is the markup its writer last gave an element, from as far back as
-// the oldest thing it has not shown: the base its next words there are read on.
+// `inners` is every markup its writer gave an element of words, in order, from as
+// far back as the oldest thing it has not shown: { id, v, html | text, run }.
 export function ownIn(doc, base, mine, unseen = null) {
-  const out = { names: {}, texts: {}, attrs: {}, aside: {}, sides: [], inners: {}, said: [] };
+  const out = { names: {}, texts: {}, attrs: {}, aside: {}, sides: [], inners: [], said: [] };
   const from = Math.min(base, ...Object.keys(unseen ?? {}).map((v) => Number(v) - 1));
   for (const e of doc.entries) {
     if (e.v <= from || !mine(e)) continue;
-    for (const { id, text } of e.own?.said ?? []) out.inners[id] = { v: e.v, text };
-    for (const [id, html] of Object.entries(e.own?.inners ?? {})) out.inners[id] = { v: e.v, html };
+    for (const x of e.own?.said ?? []) out.inners.push({ ...x, v: e.v });
+    for (const x of e.own?.inners ?? []) out.inners.push({ ...x, v: e.v });
     if (e.v <= base || !e.own) continue;
     Object.assign(out.names, e.own.names);
     Object.assign(out.aside, e.own.aside);

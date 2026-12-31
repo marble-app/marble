@@ -2774,6 +2774,16 @@
         if (first) yours.forEach(place);
         continue;
       }
+      // Typing that has just been written over ("a" taken back for "b", the space a
+      // browser puts behind a word turning into the next letter), and something put
+      // in where that typing began: what was put in stands before it.
+      const [over, added] = group[0][3] === 0 ? [yours, mine] : [mine, yours];
+      const typed = over === mine ? run : theirRun;
+      if (typed && over.length === 1 && over[0][0] === start && over[0][4] >= typed[0] && added.every((h) => h[0] === start && h[1] === start)) {
+        added.forEach(place);
+        place(over[0]);
+        continue;
+      }
       const same =
         mine.length === yours.length &&
         mine.every((h, k) => h[0] === yours[k][0] && h[1] === yours[k][1] && h[2] === yours[k][2]);

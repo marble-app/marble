@@ -58,17 +58,47 @@ test('taking your words back leaves what somebody wrote beside them, with undo a
   await saved(a); await a.close(); await b.close(); errors();
 });
 
-test('a sentence with bold in it: two people at two ends of it, and both are in it when they leave', async () => {
-  const app = await doc('recipe'), a = await ada.tab(app), b = await ben.tab(app), w = writer(host, app, 'dee', { who: 'Dee' });
-  const id = await idBy(a, '[data-marble-field="first"]');
-  await w.read();
-  await w.post({ type: 'setInner', id, html: 'Pat the chicken <b>dry</b> &amp; season it.' });
-  await until(async () => (await b.locator(`[data-marble-id="${id}"] b`).count()) && (await a.locator(`[data-marble-id="${id}"] b`).count()), { says: 'the bold word' });
-  const go = async (p, key, words) => { await at(p, id).click({ position: { x: 4, y: 6 } }); await p.keyboard.press(key); await p.keyboard.type(words, { delay: 30 }); };
-  await Promise.all([go(a, 'Control+Home', 'First, '), go(b, 'Control+End', ' Then rest & slice.')]);
-  assert.match(await at(a, id).innerText(), /First, Pat/); assert.match(await at(b, id).innerText(), /Then rest & slice\./);
-  for (const p of [a, b]) await p.evaluate(() => document.activeElement.blur());
-  await until(async () => (await host.read(app)).includes('First, Pat the chicken <b>dry</b> &amp; season it. Then rest &amp; slice.</p>'), { says: `both in the file: ${(await host.read(app)).match(/Pat the chicken.{0,200}/)}` });
-  await until(same(a, b), { says: 'both screens the same' });
-  await sleep(100); await a.close(); await b.close(); errors();
+// Answers that take a while, and not the same while each time: several changes
+// are on their way at once, as they are on a phone or a busy computer.
+const slow = (page, ms) => page.route(/\/ops\?/, async (r) => { await sleep(ms * Math.random()); await r.continue().catch(() => {}); });
+
+for (const lag of [0, 60, 250]) {
+  for (const [where, [ka, kb]] of Object.entries({ 'two ends of it': ['Control+Home', 'Control+End'], 'the same place in it': ['Control+End', 'Control+End'] })) {
+    test(`a sentence with bold in it, two people at ${where}${lag ? `, answers up to ${lag} ms late` : ''}: both are in it when they leave`, async () => {
+      const app = await doc('recipe'), a = await ada.tab(app), b = await ben.tab(app), w = writer(host, app, 'dee', { who: 'Dee' });
+      const id = await idBy(a, '[data-marble-field="first"]');
+      await w.read();
+      await w.post({ type: 'setInner', id, html: 'Pat the chicken <b>dry</b> &amp; season it.' });
+      await until(async () => (await b.locator(`[data-marble-id="${id}"] b`).count()) && (await a.locator(`[data-marble-id="${id}"] b`).count()), { says: 'the bold word' });
+      if (lag) for (const p of [a, b]) await slow(p, lag);
+      const go = async (p, key, words) => { await at(p, id).click({ position: { x: 4, y: 6 } }); await p.keyboard.press(key); await p.keyboard.type(words, { delay: 30 }); };
+      const [wa, wb] = ka === kb ? [' Leave it an hour.', ' Then rest & slice.'] : ['First, ', ' Then rest & slice.'];
+      await Promise.all([go(a, ka, wa), go(b, kb, wb)]);
+      assert.ok((await at(a, id).textContent()).replaceAll('\u00a0', ' ').includes(wa.trim())); assert.ok((await at(b, id).textContent()).replaceAll('\u00a0', ' ').includes(wb.trim()));
+      for (const p of [a, b]) await p.evaluate(() => document.activeElement.blur());
+      const now = async () => (await host.read(app)).match(new RegExp(`<p[^>]*data-marble-id="${id}"[^>]*>(.*?)</p>`, 's'))[1].replaceAll('&nbsp;', ' ').replaceAll('\u00a0', ' ');
+      const wants = ka === kb ? ['Pat the chicken <b>dry</b> &amp; season it. Leave it an hour. Then rest &amp; slice.', 'Pat the chicken <b>dry</b> &amp; season it. Then rest &amp; slice. Leave it an hour.'] : ['First, Pat the chicken <b>dry</b> &amp; season it. Then rest &amp; slice.'];
+      let last = '';
+      await until(async () => wants.includes(last = await now()), { says: 'both in the file' }).catch((e) => { throw new Error(`${e.message}: ${last}`); });
+      await saved(a); await saved(b);
+      await until(same(a, b), { says: 'both screens the same' });
+      assert.equal(await at(a, id).getAttribute('data-marble-both'), null);
+      await sleep(100); await a.close(); await b.close(); errors();
+    });
+  }
+}
+
+test('plain words over a slow connection, four people in one line: every word whole and nothing to choose', async () => {
+  const app = await doc('bills'), cy = await person(host, 'Cy'), di = await person(host, 'Di');
+  const pages = [await ada.tab(app), await ben.tab(app), await cy.tab(app), await di.tab(app)];
+  for (const p of pages) await slow(p, 200);
+  const id = await pages[0].evaluate(() => document.querySelector('li.row .t').dataset.marbleId), said = ['apples', 'butter', 'cheese', 'dates'];
+  await Promise.all(pages.map(async (p, i) => { await at(p, id).click(); await p.keyboard.press('End'); await p.keyboard.type(` ${said[i]}`, { delay: 25 + i * 15 }); }));
+  for (const p of pages) await saved(p);
+  await until(same(...pages), { says: 'all four screens the same' });
+  const text = await at(pages[3], id).textContent();
+  assert.deepEqual(text.split(/\s+/).sort(), ['Rent', ...said].sort(), text);
+  assert.equal(await at(pages[0], id).getAttribute('data-marble-both'), null);
+  for (const p of pages) await p.close();
+  assert.deepEqual([...cy.errors, ...di.errors], []); errors(); await cy.close(); await di.close();
 });

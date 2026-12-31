@@ -116,7 +116,7 @@ test('a sentence with bold in it is brought together as words are', () => {
   const [kept, sides] = go(fill('p', 'Bring <b>the tent</b> and the stove.'), fill('p', 'Bring the <i>tent and</i> the stove.'), PAGE);
   assert.equal(kept, 'Bring <b>the tent</b> and the stove.'); assert.equal(sides.length, 1);
   // Somebody who goes on writing before having seen it: read on what they had.
-  const on = go(fill('p', 'Do bring the <b>tent</b> &amp; the stove. No'), fill('p', 'Bring the <b>tent</b> &amp; the stove. Now'), RICH, { inners: { p: { v: 2, html: 'Bring the <b>tent</b> &amp; the stove. No' } } });
+  const on = go(fill('p', 'Do bring the <b>tent</b> &amp; the stove. No'), fill('p', 'Bring the <b>tent</b> &amp; the stove. Now'), RICH, { inners: [{ id: 'p', v: 2, html: 'Bring the <b>tent</b> &amp; the stove. No' }] });
   assert.deepEqual(on[1], []); assert.equal(on[0], 'Do bring the <b>tent</b> &amp; the stove. Now');
 });
 

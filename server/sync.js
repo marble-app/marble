@@ -304,6 +304,24 @@ function footprintsOfChange(w) {
 
 // ------------------------------------------------------------ the batch
 
+// One writer's words with what others did to them, each change exactly as it was
+// made and in the order it landed, and what the writer did in between with it.
+// `theirs` is [{ v, before, after, run }], `own` [{ v, text, run }], both oldest
+// first. Null where the steps do not join up, so something else was done here.
+export function foldOver(theirs, own, text, run = null) {
+  own = [...own];
+  let chain = [];
+  const over = (v) => { while (own.length && (v === null || own[0].v < v)) { const s = own.shift(); chain = mergeOver(chain, s.text, s.run ?? null).chain; } };
+  for (const w of theirs) {
+    over(w.v ?? 0);
+    const last = chain.at(-1)?.after;
+    if (last !== undefined && last !== (w.before ?? '')) return null;
+    chain.push({ before: w.before ?? '', after: w.after, run: w.run ?? null });
+  }
+  over(null);
+  return mergeOver(chain, text, run);
+}
+
 export class Rebase {
   constructor(doc, { client, by, batch, concurrent, own }) {
     this.doc = doc;
@@ -685,16 +703,8 @@ export class Rebase {
   wordsWith(op, raw, texts, theirs) {
     const id = raw?.id ?? op.id;
     if (texts.every((w) => w.after !== undefined)) {
-      const own = this.said.filter((s) => s.id === id && !(Number.isInteger(raw?.on) && s.v <= raw.on));
-      let chain = [];
-      const over = (v) => { while (own.length && (v === null || own[0].v < v)) { const s = own.shift(); chain = mergeOver(chain, s.text, s.run ?? null).chain; } };
-      const whole = texts.every((w) => {
-        over(w.v ?? 0);
-        const last = chain.at(-1)?.after;
-        chain.push({ before: w.before ?? '', after: w.after, run: w.run ?? null });
-        return last === undefined || last === (w.before ?? '');
-      });
-      if (whole) { over(null); return mergeOver(chain, op.text, raw?.run ?? null); }
+      const m = foldOver(texts, this.said.filter((s) => s.id === id && !(Number.isInteger(raw?.on) && s.v <= raw.on)), op.text, raw?.run ?? null);
+      if (m) return m;
     }
     const mine = this.mine.get(id);
     return mergeText(mine && mine.v > (texts[0].v ?? 0) ? mine.text : texts[0].before ?? '', op.text, theirs, raw?.run);

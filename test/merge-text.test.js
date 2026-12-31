@@ -145,6 +145,11 @@ test('where somebody was typing says what a diff has to guess', () => {
   // Taken back with the delete key, and written over.
   assert.deepEqual(m('aaa bbb', 'aa bbb', 'aaa bbb!', [2, 2]), ['aa bbb!', [2, 2]]);
   assert.deepEqual(m('one two', 'one 2', 'so one two', [4, 5]), ['so one 2', [7, 8]]);
+  // A first letter taken back for another, and the space behind a word becoming
+  // the next letter, where somebody else has begun to write in front of it.
+  assert.deepEqual(m('it.a', 'it.b', 'it. Theya', [3, 4], [3, 8]), ['it. Theyb', [8, 9]]);
+  assert.deepEqual(m('it.\u00a0', 'it. Le', 'it. T\u00a0', [3, 6], [3, 5]), ['it. T Le', [5, 8]]);
+  assert.deepEqual(m('it.a', 'it. Theya', 'it.b', [3, 8], [3, 4]), ['it. Theyb', [3, 8]]);
   // Nothing of ours in it: only the caret moves.
   assert.deepEqual(m('milk', 'milk', 'oat milk', [4, 4]), ['oat milk', [8, 8]]);
 });
@@ -201,5 +206,68 @@ test('300 lines written by three or four people at once: every word whole, every
     while (people.some((p) => p.out.length)) for (const p of people) { land(p); while (p.v < log.v) hear(p); }
     for (const p of people) { while (p.v < log.v) hear(p); assert.equal(p.text, now(), `seed ${seed}`); }
     for (const w of said) assert.ok(now().split(' ').includes(w), `seed ${seed}: "${w}" in "${now()}"`);
+  }
+});
+
+// The same in a line with bold in it. There nobody's letters come in while they
+// are in the line: the page keeps what others did until they leave, says which
+// versions it has not shown, and goes on sending its own. The host has to put
+// every key of everybody's in one line all the same.
+test('300 lines with bold in them, written by two to four people at once: every word whole, the bold where it was', () => {
+  const inner = (d) => { const n = d.node('p'); return d.read(n.te, n.es); };
+  const plain = (h) => h.replace(/<[^>]*>/g, '');
+  for (let seed = 1; seed <= 300; seed += 1) {
+    const r = rng(seed), n = 2 + (seed % 3), said = [];
+    const file = openDocument('<!doctype html><html data-marble-id="h"><body data-marble-id="b"><p data-marble-id="p">milk <b>and rice</b> with eggs</p></body></html>');
+    const log = { v: 0, entries: [] };
+    const people = Array.from({ length: n }, (_, k) => ({ k, client: `c${k}`, html: inner(file), run: null, ops: [], out: null, v: 0, from: 0, word: '', caret: 0, words: 0 }));
+    // Letters to a place in the markup: before whatever tags stand there.
+    const place = (html, at) => { let i = 0; for (let k = 0; k < at; i += 1) { if (html[i] === '<') i = html.indexOf('>', i); else k += 1; } return i; };
+    // A space at the end is kept from closing up until a letter follows it, and
+    // now and then a wrong letter is typed first, sent perhaps, and written over.
+    const put = (p, c, over) => { const i = place(p.html, p.caret); p.html = p.html.slice(0, i - over) + c + p.html.slice(i); p.caret += 1 - over; p.run = [Math.min(p.run[0], p.caret), p.caret]; p.dirty = true; };
+    const type = (p, c) => {
+      const end = p.caret === plain(p.html).length, hard = p.html[place(p.html, p.caret) - 1] === '\u00a0' && p.html.endsWith('\u00a0');
+      if (c === ' ' && end) return put(p, '\u00a0', 0);
+      if (hard && end) { put(p, ' ', 1); }
+      if (r.int(5) === 0) { put(p, '~', 0); if (r.int(2)) keep(p); return put(p, c, 1); }
+      return put(p, c, 0);
+    };
+    const keep = (p) => { if (p.dirty) p.ops.push({ type: 'setInner', id: 'p', html: p.html, run: [...p.run] }); p.dirty = false; };
+    const send = (p) => {
+      keep(p);
+      if (p.out || !p.ops.length) return;
+      const unseen = {};
+      for (const e of log.entries.slice(p.from, p.v)) if (e.client !== p.client) unseen[e.v] = e.ops.map((_, i) => i);
+      p.out = { ops: p.ops.splice(0), base: p.v, unseen, v: 0 };
+    };
+    const land = (p) => {
+      const b = p.out; if (!b || b.v) return;
+      const mine = (e) => e.client === p.client, whose = (e) => !mine(e);
+      const next = rebaseBoth(file, b.ops, { client: p.client, by: 'person', batch: `${p.k}-${log.v}`, concurrent: missedIn(log, b.base, whose, b.unseen), own: ownIn(log, b.base, mine, b.unseen) });
+      assert.equal(next.sides.length, 0, `seed ${seed}: ${JSON.stringify(next.sides)}`);
+      if (!next.ops.length) { p.out = null; return; }
+      log.entries.push(JSON.parse(JSON.stringify({ v: log.v += 1, client: p.client, ops: next.ops, record: next.record, own: next.own })));
+      b.v = log.v;
+    };
+    const hear = (p) => { if (p.v < log.v) p.v += 1; if (p.out?.v && p.out.v <= p.v) p.out = null; };
+    // In the line, with what the host had then; and out of it, once all is sent.
+    const enter = (p) => {
+      if (p.dirty || p.out || p.ops.length || p.v !== log.v) return;
+      p.html = inner(file).replaceAll('&nbsp;', '\u00a0'); p.from = p.v;
+      const text = plain(p.html), spots = [...text.matchAll(/(?<= )(?=\S)|$/g)].map((m) => m.index);
+      p.caret = r.pick(spots); p.run = [p.caret, p.caret];
+      const w = `${'abcd'[p.k]}${String.fromCharCode(97 + r.int(26))}${'xyzw'[p.words % 4].repeat(1 + r.int(5))}`;
+      said.push(w); p.words += 1; p.word = p.caret === text.length ? ` ${w}` : `${w} `;
+    };
+    for (let step = 0; step < 260; step += 1) {
+      const p = r.pick(people), what = r.int(10);
+      if (what < 4) { if (p.word) { type(p, p.word[0]); p.word = p.word.slice(1); if (r.int(3) === 0) keep(p); } else if (p.words < 3) enter(p); }
+      else if (what < 6) send(p); else if (what < 8) land(p); else hear(p);
+    }
+    for (let i = 0; i < 400 && people.some((p) => p.word || p.dirty || p.ops.length || p.out || p.v < log.v); i += 1) for (const p of people) { while (p.word) { type(p, p.word[0]); p.word = p.word.slice(1); } send(p); land(p); hear(p); }
+    const html = inner(file).replaceAll('&nbsp;', '\u00a0'), text = plain(html);
+    assert.deepEqual(text.split(/\s+/).filter(Boolean).sort(), [...said, 'milk', 'and', 'rice', 'with', 'eggs'].sort(), `seed ${seed}: ${html}`);
+    assert.match(html, /<b>[^<]*and[^<]*rice[^<]*<\/b>/, `seed ${seed}: ${html}`);
   }
 });

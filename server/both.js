@@ -53,7 +53,7 @@ import { openDocument } from './engine.js';
 import { checkShapes, guardOps } from './guard.js';
 import { mergeText } from './merge-text.js';
 import { BOTH, mergeAttr, without } from './pieces.js';
-import { Rebase, addressedAbove, attrOf, idsInHtml, idsUnder, textOf } from './sync.js';
+import { Rebase, addressedAbove, attrOf, foldOver, idsInHtml, idsUnder, textOf } from './sync.js';
 
 // What an agent is called that gave no name: `agent:claude` is Claude.
 export const nameOfAgent = (by) => { const n = /^agent:(.+)$/.exec(by ?? '')?.[1].replace(/[-_]+/g, ' ').slice(0, 40); return n ? n[0].toUpperCase() + n.slice(1) : null; };
@@ -96,8 +96,10 @@ const escaped = (s) => String(s).replace(/&/g, '&amp;').replace(/\u00a0/g, '&nbs
 const TAG = /<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/gi;
 const FREE = [...Array(31).keys()].map((n) => String.fromCharCode(n + 1)).filter((c) => !/[\t\n\f\r]/.test(c));
 const same = (html) => { try { return serialize(parseFragment(html)); } catch { return null; } };
-export function mergeMarkup(base, ours, theirs, run = null) {
-  const all = [base, ours, theirs].map((h) => same(String(h ?? '')));
+// Several pieces of markup as strings whose tags are single characters, the same
+// one for the same tag in all of them, and the way back.
+function flattened(all) {
+  all = all.map((h) => same(String(h ?? '')));
   if (all.some((h) => h === null || h.includes(ID) || h.includes('<!--') || FREE.some((c) => h.includes(c)))) return null;
   const tags = [];
   const flat = all.map((h) => {
@@ -109,12 +111,49 @@ export function mergeMarkup(base, ours, theirs, run = null) {
     return out + unescaped(h.slice(at));
   });
   if (tags.length > FREE.length) return null;
-  // Where they are typing is said in letters, and tags are none.
-  const at = (n) => { let i = 0; for (let k = 0; i < flat[1].length && (k < n || FREE.includes(flat[1][i])); i += 1) if (!FREE.includes(flat[1][i])) { if (k === n) break; k += 1; } return i; };
-  const m = mergeText(...flat, run && [at(run[0]), at(run[1])]);
-  if (!m.clean) return null;
-  const html = escaped(m.text).replace(/[\x01-\x1f]/g, (c) => tags[FREE.indexOf(c)] ?? c);
-  return same(html) === html ? html : null;
+  // A browser writes the space somebody types at the end of a line, or beside
+  // another one, as a hard space, and makes it a plain one again when a letter
+  // follows, whoever's it was. Those are one space here. One between two words
+  // is there on purpose. Where the source has runs of plain spaces of its own
+  // (it is laid out over lines) there is no telling, and all stay as they are.
+  const br = FREE[tags.findIndex((t) => /^<br\b/i.test(t))], tag = (c) => c !== br && FREE.includes(c);
+  const beside = (s, i, step) => { for (i += step; i >= 0 && i < s.length && tag(s[i]); i += step); return s[i] === undefined || s[i] === br ? '' : s[i]; };
+  const edge = (c) => c === '' || c === ' ' || c === '\u00a0';
+  const typed = !flat.some((s) => /[\t\n\r\f]|  /.test(s));
+  if (typed) flat.forEach((s, k) => { flat[k] = s.replace(/\u00a0/g, (c, i) => (edge(beside(s, i, -1)) || edge(beside(s, i, 1)) ? ' ' : c)); });
+  const hard = (s) => { let out = ''; for (let i = 0; i < s.length; i += 1) out += s[i] === ' ' && (beside(s, i, 1) === '' || edge(beside(out + s.slice(i), i, -1)) && beside(out, out.length, -1) !== '\u00a0') ? '\u00a0' : s[i]; return out; };
+  const back = (text) => { const html = escaped(typed ? hard(text) : text).replace(/[\x01-\x1f]/g, (c) => tags[FREE.indexOf(c)] ?? c); return same(html) === html ? html : null; };
+  return { flat, back };
+}
+// Where somebody is typing is said in letters, and tags are none. What they typed
+// begins after the tags at its start and ends before the ones at its end.
+function runIn(flat, run) {
+  if (!run) return null;
+  const end = (n) => { let i = 0; for (let k = 0; i < flat.length && k < n; i += 1) if (!FREE.includes(flat[i])) k += 1; return i; };
+  const to = end(run[1]);
+  let from = end(run[0]);
+  while (from < to && FREE.includes(flat[from])) from += 1;
+  return [from, to];
+}
+const runOut = (flat, run) => run && run.map((n) => [...flat.slice(0, n)].filter((c) => !FREE.includes(c)).join('').length);
+export function mergeMarkup(base, ours, theirs, run = null) {
+  const f = flattened([base, ours, theirs]);
+  if (!f) return null;
+  const m = mergeText(...f.flat, runIn(f.flat[1], run));
+  return m.clean ? f.back(m.text) : null;
+}
+// The same with every step of the others' and of the writer's own (foldOver).
+export function foldMarkup(theirs, own, html, run = null) {
+  if (theirs.some((w) => w.after === undefined) || own.some((s) => s.html === null)) return undefined;
+  const f = flattened([html, ...theirs.flatMap((w) => [w.before ?? '', w.after]), ...own.map((s) => s.html)]);
+  if (!f) return null;
+  const at = (i) => f.flat[i], mine = 1 + theirs.length * 2;
+  const m = foldOver(
+    theirs.map((w, i) => ({ v: w.v, before: at(1 + i * 2), after: at(2 + i * 2), run: runIn(at(2 + i * 2), w.run) })),
+    own.map((s, i) => ({ v: s.v, text: at(mine + i), run: runIn(at(mine + i), s.run) })), at(0), runIn(at(0), run));
+  if (!m) return undefined;
+  const out = m.clean ? f.back(m.text) : null;
+  return out === null ? null : { html: out, ...(m.run ? { run: runOut(m.text, m.run) } : {}) };
 }
 const unescaped = (s) => s.replace(/&(lt|gt|nbsp|amp);/g, (m, n) => ({ lt: '<', gt: '>', nbsp: '\u00a0', amp: '&' })[n]);
 const inScratch = (op, x, s) => ({ ...op, ...(op.id === x ? { id: ROOT } : {}), ...(op.parentId === x ? { parentId: ROOT } : {}), ...(op.beforeId && !s.has(op.beforeId) ? { beforeId: null } : {}) });
@@ -133,16 +172,21 @@ class Both extends Rebase {
     this.quiet = Boolean(options.quiet);
     // Its sender asks again later about what is not here.
     this.waits = Boolean(options.waits);
-    // The markup it last gave an element of words, and what this batch gives.
-    this.mineInner = new Map(Object.entries(options.own?.inners ?? {}));
-    this.gaveInner = new Map();
+    // The markup it gave elements of words, in order, and what this batch gives.
+    this.mineInner = [...(options.own?.inners ?? [])];
+    this.gaveInner = [];
     // Sides it has and has not been told of: it goes on with them.
     this.mineSides = new Set(options.own?.sides ?? []);
     this.ownSides = true; // sync.js: ask, also when nobody else has done anything
   }
   one(raw, i) {
-    if (raw.type === 'setInner' && raw.id && String(raw.html).length < 20_000 && !String(raw.html).includes(ID)) this.gaveInner.set(raw.id, String(raw.html));
-    return super.one(raw, i);
+    const out = super.one(raw, i);
+    if (raw.type === 'setInner' && raw.id) {
+      const html = String(raw.html ?? ''), said = { id: raw.id, html: html.length < 20_000 && !html.includes(ID) ? html : null, ...(raw.run ? { run: raw.run } : {}) };
+      this.gaveInner.push(said);
+      this.mineInner.push({ ...said, v: Infinity });
+    } else if (raw.type === 'setText' && raw.id) this.mineInner.push({ id: raw.id, v: Infinity, text: String(raw.text ?? ''), ...(raw.run ? { run: raw.run } : {}) });
+    return out;
   }
   onMySide(raw, id, of) {
     return Boolean((raw?.side || this.mineSides.has(`${id} ${of}`)) && this.ownSide(id, of));
@@ -294,7 +338,7 @@ class Both extends Rebase {
     if (!under && !RAW.has(node.tag) && changed.length && changed.every((w) => w.k === 'inner' && w.id === x)) return this.setInner({ type: 'setInner', id: x, html: escaped(op.text) }, i, raw);
     if (changed.length || under) return this.keep(x, this.signed({ of: 'words', v: op.text }), i);
     if (!texts.length) return this.apply(op, i, raw);
-    if (this.mineInner.get(raw?.id)?.html !== undefined) return this.setInner({ type: 'setInner', id: x, html: escaped(op.text) }, i, raw);
+    if (this.mineInner.findLast((s) => s.id === raw?.id)?.html !== undefined) return this.setInner({ type: 'setInner', id: x, html: escaped(op.text) }, i, raw);
     const merged = this.wordsWith(op, raw, texts, theirs);
     if (!merged.clean) return this.keep(x, this.signed({ of: 'words', v: op.text }), i);
     if (merged.text !== op.text) this.fix(x);
@@ -316,10 +360,16 @@ class Both extends Rebase {
       return m.clean ? this.apply({ ...op, html: m.text }, i, raw) : this.beside(x, op.html, i);
     }
     if (hits.every((w) => w.id === x)) {
-      const first = hits[0], mine = this.mineInner.get(raw?.id);
-      const was = mine && mine.v > (first.v ?? 0) ? mine.html ?? escaped(mine.text) : first.k === 'text' ? escaped(first.before ?? '') : first.before ?? '';
-      const m = mergeMarkup(was, op.html, cur, raw?.run);
-      if (m !== null) return m === cur ? undefined : this.apply({ ...op, html: m }, i, raw);
+      const said = (w) => (w.html !== undefined ? w.html : escaped(w.text));
+      const own = this.mineInner.filter((s) => s.id === raw?.id).map((s) => ({ ...s, html: said(s) }));
+      const theirs = hits.map((w) => (w.k === 'text' ? { ...w, before: escaped(w.before ?? ''), ...(w.after !== undefined ? { after: escaped(w.after) } : {}) } : w));
+      let m = foldMarkup(theirs, own, op.html, raw?.run);
+      if (m === undefined) {
+        const last = own.at(-1), was = last && last.v > (hits[0].v ?? 0) ? last.html : theirs[0].before ?? '';
+        const html = was === null ? null : mergeMarkup(was, op.html, cur, raw?.run);
+        m = html === null ? null : { html };
+      }
+      if (m) return m.html === cur ? undefined : this.apply({ ...op, html: m.html, ...(m.run ? { run: m.run } : {}) }, i, raw);
       return this.beside(x, op.html, i);
     }
     const html = this.redone(x, node.tag, op.html, hits);
@@ -511,7 +561,7 @@ class Both extends Rebase {
   }
 
   finish(result) {
-    return { ...result, sides: this.sides, own: { ...result.own, ...(this.gaveInner.size ? { inners: Object.fromEntries(this.gaveInner) } : {}), ...(this.sides.length ? { sides: this.sides.map((s) => `${s.id} ${s.of}`) } : {}) } };
+    return { ...result, sides: this.sides, own: { ...result.own, ...(this.gaveInner.length ? { inners: this.gaveInner } : {}), ...(this.sides.length ? { sides: this.sides.map((s) => `${s.id} ${s.of}`) } : {}) } };
   }
 }
 

@@ -129,7 +129,7 @@ test('a person takes back what an agent did, keeps what they did since, and can 
   await page.waitForFunction(() => window.marbleRecords);
   await page.el('sc').click();
   const row = page.panel.locator('li', { hasText: 'Added a tip to each expense' });
-  assert.match(await row.textContent(), /By Claude/);
+  assert.match(await row.textContent(), /expenseClaude, /);
   assert.match(await page.panel.locator('li').first().textContent(), /By hand/);
   await row.getByRole('button', { name: 'Take back' }).click();
   await until(async () => !(await saved()).includes('tip: money'), 'the tip gone');

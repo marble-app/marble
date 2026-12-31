@@ -8,7 +8,9 @@ import * as engines from 'playwright';
 let browser = null;
 // MARBLE_TEST_BROWSER=firefox or webkit runs the same tests there.
 export const ENGINE = process.env.MARBLE_TEST_BROWSER || 'chromium';
-export const open = async () => (browser ??= await engines[ENGINE].launch());
+// MARBLE_TEST_BROWSER_PATH is the program to start, where it is not Playwright's own.
+const START = process.env.MARBLE_TEST_BROWSER_PATH ? { executablePath: process.env.MARBLE_TEST_BROWSER_PATH } : {};
+export const open = async () => (browser ??= await engines[ENGINE].launch(START));
 export const close = async () => { await browser?.close(); browser = null; };
 
 export async function person(host, name, { width = 900, height = 700, touch = false } = {}) {
