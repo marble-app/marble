@@ -92,7 +92,7 @@ test('a row copied out arrives in a list of one and keeps working where it is pa
   const t = records(p.source);
   assert.deepEqual(t['tasks/tasks'].records.map((r) => [r.key, r.title, r.status, r.cost]), [['flights', 'Book flights', 'todo', '420']]);
   // Every element got a fresh id, and it came from the trip.
-  assert.match(p.source, /data-marble-part="tasks" data-marble-copied-from="Trip#r1" data-marble-id=/);
+  assert.match(p.source, /data-marble-part="tasks" data-marble-link="was Trip#r1" data-marble-id=/);
   // A row added in the note goes in the note's list, from the copied seed.
   const add = change(p.source, { do: 'add', collection: 'tasks/tasks', values: { title: 'Pack' } });
   assert.equal(add.refused, false, add.says);
@@ -138,7 +138,7 @@ test('something inside a record keeps the record’s values itself', () => {
 
 test('a value read from something left behind is settled, and says what it was', () => {
   const c = copy(trip, 'p1', { from: 'Trip' });
-  assert.equal(c.html, '<p data-marble-part="p" data-marble-copied-from="Trip#p1">Still to do: <output data-marble-settled="count(#tasks where status != done)">2</output></p>');
+  assert.equal(c.html, '<p data-marble-part="p" data-marble-link="was Trip#p1">Still to do: <output data-marble-settled="count(#tasks where status != done)">2</output></p>');
   assert.deepEqual(c.settled, [{ what: 'count(#tasks where status != done)', now: '2' }]);
   assert.equal(c.needsRuntime, undefined);
 });

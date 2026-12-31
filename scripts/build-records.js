@@ -7,18 +7,22 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lib/records');
-const ORDER = ['expr', 'decl', 'core', 'parts', 'look', 'tools', 'select', 'fit', 'ease', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'runtime'];
-const PAGE = new Set(['select', 'fit', 'ease', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'runtime']); // only a page that runs the runtime needs these
+const ORDER = ['expr', 'decl', 'source', 'core', 'link', 'parts', 'look', 'tools', 'select', 'ease', 'fit', 'box', 'type', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'links', 'files', 'runtime'];
+const PAGE = new Set(['select', 'ease', 'fit', 'box', 'type', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'links', 'files', 'runtime']); // only a page that runs the runtime needs these
 
+const HANDS = new Map();
 function transform(name, src) {
   const exported = [];
   src = src.replace(/^import\s*\{([^}]+)\}\s*from\s*'\.\/(\w+)\.js';?\s*$/gm, (_, names, mod) => {
-    const parts = names.split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const [a, b] = x.split(/\s+as\s+/); return b ? `${a}: ${b}` : a; });
+    const parts = names.split(',').map((x) => x.trim()).filter(Boolean).map((x) => { const [a, b] = x.split(/\s+as\s+/); if (HANDS.has(mod) && !HANDS.get(mod).has(a)) throw new Error(`${name}.js asks ${mod}.js for ${a}, which it does not export on a line of its own`); return b ? `${a}: ${b}` : a; });
     return `const { ${parts.join(', ')} } = __m_${mod};`;
   });
   src = src.replace(/^export\s+(async\s+)?function\s+(\w+)/gm, (_, a, n) => { exported.push(n); return `${a || ''}function ${n}`; });
   src = src.replace(/^export\s+(const|let|class)\s+(\w+)/gm, (_, k, n) => { exported.push(n); return `${k} ${n}`; });
   src = src.replace(/^export\s*\{([^}]+)\};?\s*$/gm, (_, names) => { for (const x of names.split(',').map((y) => y.trim()).filter(Boolean)) { const [a, b] = x.split(/\s+as\s+/); exported.push(b ? `${b}: ${a}` : a); } return ''; });
+  // Every name a module asks another for has to be one that it hands out: a page
+  // would read `undefined` and say nothing.
+  HANDS.set(name, new Set(exported.map((x) => x.split(':')[0])));
   return `const __m_${name} = (() => {\n${src}\nreturn { ${exported.join(', ')} };\n})();`;
 }
 
@@ -53,7 +57,7 @@ fs.writeFileSync(path.join(DIR, 'marble-ease.js'), ease);
 console.log(`lib/records/marble-ease.js: ${ease.length} bytes`);
 
 // The people layer alone, for a host to put into pages that carry no runtime.
-const PEOPLE = ['expr', 'decl', 'core', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'people'];
+const PEOPLE = ['expr', 'decl', 'source', 'core', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'people'];
 const people = `// Marble people layer (marble ${pkg.version}). Built by scripts/build-records.js from lib/records; edit those.\n(() => {\nif (window.marblePeople || window.marbleRecords?.people) return;\n${bundle(PEOPLE)}\n__m_people.people(window);\n})();\n`;
 fs.writeFileSync(path.join(DIR, 'marble-people.js'), people);
 console.log(`lib/records/marble-people.js: ${people.length} bytes`);
