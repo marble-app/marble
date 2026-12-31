@@ -151,6 +151,12 @@ test('the part is pulled over more of the page, with the pointer and with the ke
   // The keys stay on it, so the next press goes on from there.
   await a.keyboard.press('ArrowUp');
   await until(async () => JSON.stringify(await held()) === JSON.stringify(ids.slice(0, 2)), { says: 'and one less again' });
+  // Presses faster than the answers: each one counts.
+  await a.route('**/together?**', async (r) => { await new Promise((f) => setTimeout(f, 150)); await r.continue(); });
+  for (let k = 0; k < 3; k++) await a.keyboard.press('ArrowDown');
+  await a.keyboard.press('ArrowUp');
+  await until(async () => JSON.stringify(await held()) === JSON.stringify(ids.slice(0, 4)), { says: 'three more and one less, pressed quickly' }).catch(async () => assert.deepEqual(await held(), ids.slice(0, 4)));
+  await a.unroute('**/together?**');
   await end(a);
 });
 

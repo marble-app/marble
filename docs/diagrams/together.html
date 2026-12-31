@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Working together: the drawings</title>
+<!-- Drawn once here, photographed in light and in dark by scripts/together-pictures.js. -->
+<style>
+:root { color-scheme: light dark; --ink: light-dark(#1d1d1f, #ececec); --muted: light-dark(#5f6167, #a6a6a6); --line: light-dark(#dcdce0, #3a3a3a); --paper: light-dark(#f4f4f6, #1b1b1c); --card: light-dark(#ffffff, #242425);
+  --ada: light-dark(#a0522d, #e3a57f); --ada-soft: light-dark(#fbeee6, #3d2b21); --ben: light-dark(#1f5fbf, #8fbcf7); --ben-soft: light-dark(#e9f1fd, #233349); }
+html, body { margin: 0; background: transparent; color: var(--ink); font: 14px/1.45 Geist, system-ui, sans-serif; }
+figure { box-sizing: border-box; width: 760px; margin: 0 0 24px; padding: 18px; border-radius: 14px; background: var(--paper); }
+code, .m { font: 12px/1.6 "Geist Mono", ui-monospace, monospace; overflow-wrap: anywhere; }
+.g { display: grid; gap: 8px 14px; align-items: center; }
+.h { color: var(--muted); font-size: 13px; }
+.c { padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); min-height: 40px; box-sizing: border-box; }
+.a { background: var(--ada-soft); color: var(--ada); border-radius: 4px; padding: 1px 3px; } .b { background: var(--ben-soft); color: var(--ben); border-radius: 4px; padding: 1px 3px; }
+.who { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 9px; font-size: 10px; font-weight: 600; color: var(--card); vertical-align: 2px; } .who.A { background: var(--ada); } .who.B { background: var(--ben); }
+s { opacity: .65; } p { margin: 0; } small { color: var(--muted); font-size: 12.5px; }
+.n { color: var(--muted); font-variant-numeric: tabular-nums; }
+svg text { font: 13px Geist, system-ui, sans-serif; fill: var(--ink); } svg .q { fill: var(--muted); font-size: 12.5px; } svg .mono { font: 12px "Geist Mono", ui-monospace, monospace; }
+</style></head><body>
+
+<figure id="rules"><div class="g" style="grid-template-columns: 1.15fr 1fr 1fr 1.35fr">
+  <span class="h">At the same moment</span><span class="h"><i class="who A">A</i> Ada</span><span class="h"><i class="who B">B</i> Ben</span><span class="h">Everyone has</span>
+  <span>Two different things</span><div class="c">Milk <span class="a">✓</span></div><div class="c">Eggs, <span class="b">12</span></div><div class="c">Milk <span class="a">✓</span><br>Eggs, <span class="b">12</span></div>
+  <span>One line, two places in it</span><div class="c"><span class="a">Oat</span> milk</div><div class="c">Milk<span class="b">, two</span></div><div class="c"><span class="a">Oat</span> milk<span class="b">, two</span></div>
+  <span>One line, the same place</span><div class="c">Milk <span class="a">and tea</span></div><div class="c">Milk <span class="b">and jam</span></div><div class="c">Milk <span class="b">and jam</span> <span class="a">and tea</span></div>
+  <span>Both add one to a number</span><div class="c">3 → <span class="a">4</span></div><div class="c">3 → <span class="b">4</span></div><div class="c"><b style="font-weight:500">5</b></div>
+  <span>One price, two answers</span><div class="c">$48 → <span class="a">$45</span></div><div class="c">$48 → <span class="b">$52</span></div><div class="c"><span class="b">$52</span> <small>and beside it</small> <span class="a">$45</span></div>
+  <span>One takes it out, one changes it</span><div class="c"><s>Water</s> <small>removed</small></div><div class="c">Water, <span class="b">$52</span></div><div class="c">Water, <span class="b">$52</span><br><small><i class="who A">A</i> removed this</small></div>
+</div></figure>
+
+<figure id="both"><div class="g" style="grid-template-columns: 20px 200px 1fr">
+  <span class="n">1</span><span>Ben’s $52 landed first, so it is in effect. Ada’s $45 is written beside it, on the same item.</span>
+  <div class="c"><code>&lt;li data-marble-id="water" data-amount="<span class="b">52</span>"<br>&nbsp; data-marble-both='[{ "of": "data-amount", "v": "<span class="a">45</span>", "who": "Ada" }]'&gt;</code></div>
+  <span class="n">2</span><span>Every page that opens the file asks the same question.</span>
+  <div class="c">Water &nbsp; $52 &nbsp;&nbsp;<span style="display:inline-flex;gap:14px;padding:5px 12px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-weight:500"><span>Use Ada’s: $45</span><span>Keep $52</span></span></div>
+  <span class="n">3</span><span>Choosing is an ordinary edit, with a line of its own in the history.</span>
+  <div class="c"><code>{ type: "setAttr", id: "water", name: "data-amount", value: "<span class="a">45</span>" }<br>{ type: "setAttr", id: "water", name: "data-marble-both", value: null }</code></div>
+</div></figure>
+
+<figure id="letters"><div class="g" style="grid-template-columns: 20px 1fr 1fr 1fr">
+  <span></span><span class="h">Sent</span><span class="h">A comparison would say</span><span class="h">Marble keeps</span>
+  <span class="n">1</span><div class="c">Ada: Milk<span class="a">&nbsp;t</span></div><div class="c">Milk<span class="a">&nbsp;t</span></div><div class="c">Milk<span class="a">&nbsp;t</span></div>
+  <span class="n">2</span><div class="c">Ben: Milk<span class="b">&nbsp;t</span></div><div class="c">Milk<span class="a">&nbsp;t</span> <small>the same letters, once</small></div><div class="c">Milk<span class="a">&nbsp;t</span><span class="b">&nbsp;t</span></div>
+  <span class="n">3</span><div class="c">Ada: Milk<span class="a">&nbsp;tea</span></div><div class="c">Milk<span class="a">&nbsp;tea</span></div><div class="c">Milk<span class="a">&nbsp;tea</span><span class="b">&nbsp;t</span></div>
+  <span class="n">4</span><div class="c">Ben: Milk<span class="b">&nbsp;toast</span></div><div class="c">Milk<span class="a">&nbsp;tea</span><span class="b">oast</span></div><div class="c">Milk<span class="a">&nbsp;tea</span><span class="b">&nbsp;toast</span></div>
+</div><p class="h" style="margin-top:12px">Each edit says which stretch of the line its writer is typing: <code>run: [4, 8]</code> is Ada’s “&nbsp;tea”.</p></figure>
+
+<figure id="copies"><svg viewBox="0 0 724 246" width="724" height="246" role="img" aria-label="Everyone’s document and Ada’s version of it, kept in step">
+  <defs><marker id="t" viewBox="0 0 10 8" refX="9" refY="4" markerWidth="8" markerHeight="7" orient="auto"><path d="M0 0 10 4 0 8Z" fill="context-stroke"/></marker></defs>
+  <g fill="var(--card)" stroke="var(--line)"><rect x="8" y="34" width="218" height="150" rx="8"/><rect x="498" y="34" width="218" height="150" rx="8"/></g>
+  <text x="8" y="20">Everyone’s <tspan class="q mono">home</tspan></text><text x="498" y="20">Ada’s own <tspan class="q mono">home~k3f9</tspan></text>
+  <g><text x="24" y="66">Rent,</text><text x="24" y="96">Electricity, $96</text><text x="24" y="126">Total $2,054</text>
+  <rect x="75" y="50" width="38" height="22" rx="4" fill="var(--ben-soft)"/><text x="78" y="66" style="fill:var(--ben)">May</text></g>
+  <g><rect x="565" y="50" width="38" height="22" rx="4" fill="var(--ben-soft)"/><rect x="585" y="80" width="42" height="22" rx="4" fill="var(--ada-soft)"/><text x="514" y="66">Rent, <tspan x="568" style="fill:var(--ben)">May</tspan></text><text x="514" y="96">Electricity, <tspan x="589" style="fill:var(--ada)">$200</tspan></text><text x="514" y="126">Total $2,158</text><text x="514" y="148" class="q">Everyone sees $2,054</text></g>
+  <g fill="none" stroke-width="1.6"><path d="M232 66H490" stroke="var(--ben)" marker-end="url(#t)"/><path d="M490 134H232" stroke="var(--ada)" stroke-dasharray="5 4" marker-end="url(#t)"/></g>
+  <text x="361" y="56" text-anchor="middle">Ben’s edits, as they land</text><text x="361" y="86" text-anchor="middle" class="q">merged over what Ada has changed</text>
+  <text x="361" y="124" text-anchor="middle">Ada’s, when she shares</text><text x="361" y="154" text-anchor="middle" class="q">each one still the edit it was,</text><text x="361" y="172" text-anchor="middle" class="q">on the version she saw</text>
+  <text x="8" y="218">A part somebody is working on is the same thing the other way round: what others change in it</text><text x="8" y="238">becomes a version of theirs, and is offered when they stop.</text>
+</svg></figure>
+
+<figure id="screen"><div class="g" style="grid-template-columns: 1.1fr 1.5fr 1.2fr">
+  <span class="h">Somebody else</span><span class="h">What you see</span><span class="h">When it goes</span>
+  <span>Reads, scrolls, selects</span><div class="c"><small>Nothing</small></div><span>&nbsp;</span>
+  <span>Types</span><div class="c">Internet<span class="b">&nbsp;and phone</span><i style="display:inline-block;width:1.5px;height:15px;background:var(--ben);vertical-align:-3px"></i> <i class="who B">B</i></div><span>3.5 seconds after the last key, at most</span>
+  <span>Changes a number</span><div class="c"><span style="padding:3px 9px;border:1.5px solid var(--ben);border-radius:6px">110</span> &nbsp;<small style="border:1px solid var(--line);border-radius:4px;padding:1px 5px">was <s>96</s></small> <i class="who B">B</i></div><span>The same</span>
+  <span>Takes something out</span><div class="c" style="display:grid;align-content:center"><span style="display:flex;gap:8px;align-items:center"><i style="flex:1;height:2px;background:var(--ben);border-radius:2px"></i><small><s>Water</s></small> <i class="who B">B</i></span></div><span>The same</span>
+  <span>Changes something further down</span><div class="c"><span style="display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border:1px solid var(--line);border-radius:8px"><i class="who B">B</i></span> <small>in the corner, and nothing on the page</small></div><span>When you have been there</span>
+  <span>Remakes what you are typing in</span><div class="c">Your line stays as it is. <small>“Show Ben’s”</small></div><span>When you press it, or leave the line</span>
+</div></figure>
+</body></html>

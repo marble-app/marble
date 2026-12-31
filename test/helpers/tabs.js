@@ -13,8 +13,8 @@ const START = process.env.MARBLE_TEST_BROWSER_PATH ? { executablePath: process.e
 export const open = async () => (browser ??= await engines[ENGINE].launch(START));
 export const close = async () => { await browser?.close(); browser = null; };
 
-export async function person(host, name, { width = 900, height = 700, touch = false } = {}) {
-  const ctx = await (await open()).newContext({ viewport: { width, height }, hasTouch: touch, isMobile: false });
+export async function person(host, name, { width = 900, height = 700, touch = false, scheme = 'light', scale = 1 } = {}) {
+  const ctx = await (await open()).newContext({ viewport: { width, height }, hasTouch: touch, isMobile: false, colorScheme: scheme, deviceScaleFactor: scale });
   await ctx.addInitScript((n) => { localStorage.setItem('marble:who', n); localStorage.setItem('marble:me', `me-${n}`); }, name);
   const errors = [];
   return {

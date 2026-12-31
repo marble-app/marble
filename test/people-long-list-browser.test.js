@@ -30,14 +30,20 @@ test(`typing in a list of ${N} while somebody types above: every key at once, th
   const mine = a.locator('li.row .t').nth(20), theirs = b.locator('li.row .t').nth(16);
   await mine.click(); await a.keyboard.press('End');
   const alone = await keys(a, ' and the first of these');
-  const top = () => mine.evaluate((e) => e.getBoundingClientRect().top);
-  const at = await top();
+  // Every frame as it was painted. Asking the element instead can land between a key
+  // and its frame, before the browser has put the scroll right. A line that grows
+  // because its own writer filled it has moved itself, so it is measured from there on.
+  await mine.evaluate((e) => {
+    let at = null, tall = 0; window.far = 0; window.seen = 0;
+    const look = () => { const o = new IntersectionObserver(([x]) => { o.disconnect(); const { top, height } = x.boundingClientRect; if (height !== tall) { at = top; tall = height; } window.far = Math.max(window.far, Math.abs(top - at)); window.seen++; requestAnimationFrame(look); }); o.observe(e); };
+    look();
+  });
   await theirs.click(); await b.keyboard.press('End');
-  let going = true, far = 0;
-  const watching = (async () => { while (going) { far = Math.max(far, Math.abs((await top()) - at)); await a.waitForTimeout(30); } })();
   const typing = b.keyboard.type(' with a good many words written while the other one is', { delay: 40 });
   const both = await keys(a, ' and here is the second');
-  await typing; going = false; await watching;
+  await typing;
+  const { far, frames } = await a.evaluate(() => ({ far: window.far, frames: window.seen }));
+  assert.ok(frames > 20, `only ${frames} frames were looked at`);
   assert.ok(far <= 2, `the line moved ${far} px`);
   assert.ok(both.middle < Math.max(50, alone.middle * 2.5), `a key took ${both.middle.toFixed(0)} ms with company, ${alone.middle.toFixed(0)} alone`);
   await saved(a); await saved(b);
