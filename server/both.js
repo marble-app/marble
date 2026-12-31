@@ -53,6 +53,12 @@ import { mergeText } from './merge-text.js';
 import { BOTH, mergeAttr, without } from './pieces.js';
 import { Rebase, addressedAbove, attrOf, idsInHtml, idsUnder, textOf } from './sync.js';
 
+// How an answer says whose it is. An agent that gave no name goes by its own:
+// `agent:claude` is Claude.
+export const signature = ({ by, who, client }) => {
+  const agent = /^agent:(.+)$/.exec(by ?? '')?.[1].replace(/[-_]+/g, ' '), name = who || (agent && agent[0].toUpperCase() + agent.slice(1));
+  return { by: by === 'person' ? 'person' : 'agent', ...(name ? { who: name } : {}), ...(client ? { client } : {}) };
+};
 export { BOTH };
 const ID = 'data-marble-id';
 const KEEP = 40; // sides of one element
@@ -181,7 +187,7 @@ class Both extends Rebase {
   }
 
   signed(more = {}) {
-    return { by: this.by === 'person' ? 'person' : 'agent', ...(this.who ? { who: this.who } : {}), ...(this.client ? { client: this.client } : {}), ...more };
+    return { ...signature(this), ...more };
   }
 
   // The other side, written on the element. One writer has one side of a thing.
@@ -426,7 +432,7 @@ class Both extends Rebase {
       this.apply({ type: 'insert', parentId: w.parent, beforeId: next, html }, i, null);
       for (const n of idsInHtml(html)) { this.gone.delete(n); this.brought.add(n); }
       this.need(w.parent);
-      this.keep(w.id, { of: 'gone', by: w.by === 'person' ? 'person' : 'agent', ...(w.who ? { who: w.who } : {}), ...(w.client ? { client: w.client } : {}) }, i);
+      this.keep(w.id, { of: 'gone', ...signature(w) }, i);
     }
     return this.has(id);
   }

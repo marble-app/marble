@@ -34,7 +34,7 @@ import crypto from 'node:crypto';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 
-import { BOTH, readBoth, rebaseBoth, writeBoth } from './both.js';
+import { BOTH, readBoth, rebaseBoth, writeBoth, signature } from './both.js';
 import { describeChanges } from './changes.js';
 import { escapeAttr, openDocument } from './engine.js';
 import { missedIn, ownIn, shaOf, squash } from './ledger.js';
@@ -466,7 +466,7 @@ export function createDrafts({ ledger, take, write, checkpoint, heard, changed }
     let n = main.node(x);
     while (n && !(n.id !== null && doc.has(n.id))) n = n.p;
     if (!n) return op;
-    const left_ = { of: 'left', at: x, v: words, ...(op.type === 'setText' ? { text: true } : {}), by: ask.by === 'person' ? 'person' : 'agent', ...(ask.who ? { who: ask.who } : {}), ...(ask.client ? { client: ask.client } : {}) };
+    const left_ = { of: 'left', at: x, v: words, ...(op.type === 'setText' ? { text: true } : {}), ...signature(ask) };
     return { type: 'setAttr', id: n.id, name: BOTH, value: writeBoth([...readBoth(readAttr(doc, n.id, BOTH)).filter((e) => !(e.of === 'left' && e.at === x && e.client === left_.client)), left_]) };
   });
 
@@ -572,7 +572,7 @@ export function createDrafts({ ledger, take, write, checkpoint, heard, changed }
       if (n && top && /[^\s]/.test(from.outerOf(top.id).replace(/<[^>]*>/g, ''))) near.set(top.id, idOf(n.id));
     }
     if (!near.size) return;
-    const ops = [...near].map(([top, at]) => ({ type: 'setAttr', id: at, name: BOTH, value: writeBoth([...readBoth(readAttr(doc, at, BOTH)), { of: 'left', at: top, v: withoutEveryone(from.outerOf(top)), by: d.by === 'person' ? 'person' : 'agent', ...(d.who ? { who: d.who } : {}), client: `draft-${d.id}` }]) }));
+    const ops = [...near].map(([top, at]) => ({ type: 'setAttr', id: at, name: BOTH, value: writeBoth([...readBoth(readAttr(doc, at, BOTH)), { of: 'left', at: top, v: withoutEveryone(from.outerOf(top)), ...signature({ ...d, client: `draft-${d.id}` }) }]) }));
     const next = rebaseBoth(doc, ops, { client: `draft-${d.id}`, by: d.by, who: d.who });
     const entry = await ledger.landed(name, { batch: `${d.id}.left`, client: `draft-${d.id}`, by: d.by, who: d.who, me: d.me, draft: d.id, change: d.id, source: next.source, ops: next.ops, record: next.record, own: next.own }, () => write(name, next.source, source));
     heard(name, entry);

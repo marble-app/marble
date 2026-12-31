@@ -2075,7 +2075,7 @@
     const list = [...waitingAt].filter((id) => byId(id)).map((id) => {
       const about = [...waiting.values()].filter(({ entry, at }) => at.some((i) => entry.ops[i].id === id));
       const last = about.at(-1)?.entry;
-      return { id, who: last?.who ?? null, by: last?.by ?? null, client: last?.client ?? null, ops: about.flatMap(({ entry, at }) => at.map((i) => entry.ops[i])) };
+      return { id, who: last?.who ?? null, by: last?.by ?? null, client: last?.client ?? null, vs: about.map(({ entry }) => entry.v), ops: about.flatMap(({ entry, at }) => at.map((i) => entry.ops[i])) };
     });
     document.dispatchEvent(new CustomEvent('marble:waiting', { detail: { waiting: list, writing: [...asides] } }));
     clearInterval(waitTimer);
@@ -2244,6 +2244,12 @@
       const res = await fetch(`/together?app=${encodeURIComponent(APP)}&draft=${encodeURIComponent(id)}${pieces ? `&pieces=${pieces.map(encodeURIComponent).join(',')}` : ''}`, { cache: 'no-store' });
       if (!res.ok) throw new Error('that version could not be read');
       return res.json();
+    },
+    // The document as everybody has it, from inside a version of your own.
+    async everyone() {
+      const res = await fetch(`/source?app=${encodeURIComponent(APP)}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('the document could not be read');
+      return res.text();
     },
     take: (id, { pieces = null } = {}) => ask('take', { draft: id, ...(pieces ? { pieces } : {}) }),
     leave: (id) => ask('leave', { draft: id }),
@@ -3226,10 +3232,10 @@
     if (of !== null && !id) return [];
     return (await askChanges((id ? `&id=${encodeURIComponent(id)}` : '') + (limit ? `&limit=${limit}` : ''))).changes;
   };
-  const takeBack = async (change) => {
+  const takeBack = async (change, { plan: only = false } = {}) => {
     const vs = Array.isArray(change) ? change : change?.vs ?? [change];
     const plan = await askChanges(`&take=${vs.join(',')}`);
-    if (plan.refused || !plan.ops.length) return { ...plan, changed: false };
+    if (only || plan.refused || !plan.ops.length) return { ...plan, changed: false };
     // The ops are for the document as the host has it, which this page may be a
     // moment behind.
     for (let i = 0; version !== null && version < plan.v && i < 60; i += 1) await new Promise((r) => setTimeout(r, 50));

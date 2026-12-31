@@ -101,6 +101,8 @@ const plain = (html) => { try { const d = parseHTML(`<!doctype html><body>${html
 const say = (name) => String(name).replace(/^data-(marble-)?/, '').replace(/[-_]/g, ' ');
 
 // What an element is called: its kind and its first words, or its words alone.
+// What a piece of markup is called, before or after it is on a page.
+const called = (html) => { try { const el = parseHTML(`<!doctype html><body>${html}</body>`).body.firstElementChild, t = el?.hasAttribute(PART) ? [...el.querySelectorAll('[data-marble-field]')].find((x) => x.closest(`[${PART}]`) === el) : null; return t?.textContent.trim() ? clip(t.textContent, 32) : clip(plain(html), 32); } catch { return ''; } };
 function readNames(source) {
   let doc = null;
   return (id) => {
@@ -135,8 +137,8 @@ function describe(entries, names) {
       else if (c.kind === 'insert') {
         const html = String(e.ops?.[c.op]?.html ?? '');
         const kind = kindOf(html.match(/^[^>]*?\sdata-marble-part="([^"]*)"/)?.[1]);
-        tell(`${k}${c.op}`, /^\s*<script/i.test(html) ? 'Added code' : /^\s*<style/i.test(html) ? 'Added styles' : `Added ${kind || ''}${kind && plain(html) ? ' ' : ''}${plain(html) ? `“${clip(plain(html), 32)}”` : kind ? '' : 'an element'}`);
-      } else if (c.kind === 'remove') { const kind = kindOf(String(c.before ?? '').match(/^[^>]*?\sdata-marble-part="([^"]*)"/)?.[1]); tell(k, `Removed ${kind ? `${kind} ` : ''}${plain(c.before) ? `“${clip(plain(c.before), 32)}”` : kind ? '' : 'an element'}`.trim()); }
+        tell(`${k}${c.op}`, /^\s*<script/i.test(html) ? 'Added code' : /^\s*<style/i.test(html) ? 'Added styles' : `Added ${kind || ''}${kind && called(html) ? ' ' : ''}${called(html) ? `“${called(html)}”` : kind ? '' : 'an element'}`);
+      } else if (c.kind === 'remove') { const kind = kindOf(String(c.before ?? '').match(/^[^>]*?\sdata-marble-part="([^"]*)"/)?.[1]); tell(k, `Removed ${kind ? `${kind} ` : ''}${called(c.before) ? `“${called(c.before)}”` : kind ? '' : 'an element'}`.trim()); }
       else if (c.kind === 'move') tell(k, `Moved ${names?.(c.id)?.words ? `“${names(c.id).words}”` : 'an element'}`);
       else if (c.kind === 'attr' && nameOf(c) === PART) {
         const a = new Map(linesOf(was).map((l) => [lineKey(l), l])), b = new Map(linesOf(op.value).map((l) => [lineKey(l), l]));

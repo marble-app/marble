@@ -561,8 +561,8 @@ const server = http.createServer(async (req, res) => {
       touched.note(name, client, ids);
       // Being somewhere and working there are different news: `mode` says which
       // it is, and a page has no need to draw the first.
-      const said = whoIn(url, client, 'person');
-      broadcastPresence(name, { client, ids, mode: body?.mode === 'write' ? 'write' : 'look', ...(said.who ? { who: said.who } : {}) }, { except: client, me: said.me });
+      const by = authorOf(url.searchParams.get('by'), client), said = whoIn(url, client, by);
+      broadcastPresence(name, { client, ids, mode: body?.mode === 'write' ? 'write' : 'look', ...(by ? { by } : {}), ...(said.who ? { who: said.who } : {}) }, { except: client, me: said.me });
       return json(res, 200, { ok: true });
     }
 
