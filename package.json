@@ -1,6 +1,6 @@
 {
   "name": "@bdhmin/marble",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "type": "module",
   "license": "MIT",
   "description": "Small apps in single HTML files. Using the app edits the file.",

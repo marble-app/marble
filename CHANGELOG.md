@@ -1,5 +1,15 @@
 # Changes
 
+## 0.5.1
+
+- Typing goes on in words a page's own script made editable (`contentEditable`) when the host
+  corrects them or the page moves to a version of your own. The caret used to drop out.
+- Two people on one line that has bold or a link in it: both sets of words are joined as they
+  are in a plain line, where the line was kept twice if those parts had ids.
+- In a note that is one editable area, what you have hold of is the paragraph the caret is in.
+  Others' words for it come in when you leave it or stop, and the document is read once for it.
+- A host giving parts their ids is no longer taken for somebody changing the page.
+
 ## 0.5.0
 
 Several people and agents work in one page, live, without getting in each other's way.

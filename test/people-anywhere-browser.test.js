@@ -34,7 +34,7 @@ test('what somebody types is marked in the words, and folds away', async () => {
   const app = await doc(), a = await tab(ada, app), b = await tab(ben, app);
   await b.locator(el('para0002')).click(); await b.keyboard.press('End'); await b.keyboard.type(' And a hat.');
   await until(async () => await words(a, 'para0002') === 'Two pairs of shoes. And a hat.', { says: 'Ben’s words on Ada’s page' });
-  const s = await until(async () => { const x = await shown(a); return x.active.includes('Ben') && x; }, { says: 'Ben to be somebody' });
+  const s = await until(async () => { const x = await shown(a); return x.active.includes('Ben') && x.marks.length && x; }, { says: 'Ben to be somebody' });
   assert.ok(s.marks.some((m) => m.form === 'words' && m.name === 'Ben'), JSON.stringify(s.marks));
   assert.ok(!(await host.read(app)).includes('marble-people'), 'nothing of it is in the file');
   await end(a, b);
@@ -105,4 +105,56 @@ test('a host that draws its agents itself is left to it', async () => {
   await w.read(); await w.post({ type: 'setText', id: 'para0001', text: 'Bring the good hat.' });
   await until(async () => (await shown(a)).marks.length === 1, { says: 'a person’s is drawn' });
   await end(a);
+});
+
+test('typing goes on where the page’s own script made the words editable and the file does not say so', async () => {
+  const app = `trip${n += 1}`;
+  await host.make(app, PAGE.replaceAll(' contenteditable="true"', ' data-write').replaceAll("'[contenteditable]'", "'[data-write]'")
+    .replace("document.addEventListener('input'", "for (const x of document.querySelectorAll('[data-write]')) x.contentEditable = 'plaintext-only';\ndocument.addEventListener('input'"));
+  const a = await tab(ada, app), b = await tab(ben, app), want = 'Please, everybody: Bring the good umbrella. It rains there.';
+  await a.locator(el('para0001')).click(); await a.keyboard.press('Home');
+  await b.locator(el('para0001')).click(); await b.keyboard.press('End');
+  await Promise.all([a.keyboard.type('Please, everybody: ', { delay: 40 }), b.keyboard.type(' It rains there.', { delay: 40 })]);
+  for (const p of [a, b]) await until(async () => await words(p, 'para0001') === want, { says: 'every word of both' });
+  await until(async () => (await host.read(app)).includes(`>${want}<`), { says: 'the file' });
+  assert.doesNotMatch(await host.read(app), /contenteditable=/);
+  await end(a, b);
+});
+
+test('the host giving parts their ids is nobody', async () => {
+  const app = `trip${n += 1}`;
+  await host.make(app, PAGE.replace('data-marble-id="para0002" ', ''));
+  const a = await tab(ada, app), w = writer(host, app, 'host', { who: null, by: 'page' });
+  await w.read(); await w.post({ type: 'assignId', path: [1, 0, 1, 2], id: 'para0002' });
+  await until(() => a.evaluate(() => Boolean(marble.byId('para0002'))), { says: 'the id' });
+  assert.deepEqual((await shown(a)).active, []); assert.deepEqual((await shown(a)).labels, []);
+  await end(a);
+});
+
+// A note is often one editable area with every paragraph in it.
+const NOTE = `<!doctype html><html data-marble-id="root0001"><head data-marble-id="head0001"><meta charset="utf-8"><title>Note</title></head><body data-marble-id="body0001">
+<article data-marble-id="flow0001"><p data-marble-id="para0001">Bring the <i data-marble-id="ital0001">good</i> umbrella.</p><p data-marble-id="para0002">Two <b data-marble-id="bold0001">pairs</b> of shoes.</p></article>
+<script data-marble-id="scrp0001">
+document.querySelector('article').contentEditable = 'true';
+document.addEventListener('input', () => { const n = getSelection().focusNode, p = (n.nodeType === 1 ? n : n.parentElement).closest('p'); if (p) marble.op({ type: 'setInner', id: marble.id(p), html: marble.source.inner(p) }); });
+</script></body></html>`;
+
+for (const leaves of [true, false]) test(`two people on one line of a note: each keeps their place, and has the other’s words ${leaves ? 'on leaving it' : 'on stopping'}`, async () => {
+  const app = `trip${n += 1}`; await host.make(app, NOTE);
+  const said = async (p) => (await words(p, 'para0001')).replace(/\u00a0/g, ' ');
+  const a = await tab(ada, app), b = await tab(ben, app), want = 'Please: Bring the good umbrella. It rains.';
+  let reads = 0; a.on('request', (r) => { if (r.url().includes('/a/')) reads += 1; });
+  for (const [p, key] of [[a, 'Home'], [b, 'End']]) { await p.locator(el('para0001')).click(); await p.keyboard.press(key); }
+  await Promise.all([a.keyboard.type('Please: ', { delay: 90 }), b.keyboard.type(' It rains.', { delay: 90 })]);
+  assert.match(await said(a), /^Please: Bring/, 'her own words, where she put them');
+  assert.match(await said(b), /umbrella\. It rains\.$/);
+  await until(async () => /Please: .* It rains\./.test((await host.read(app)).replace(/<[^>]+>/g, '').replace(/&nbsp;|\u00a0/g, ' ')), { says: 'both in the file' });
+  if (leaves) for (const p of [a, b]) await p.locator(el('para0002')).click();
+  for (const p of [a, b]) await until(async () => await said(p) === want, { says: 'both on the page', within: 9000 });
+  assert.ok(reads <= 3, `the document is read again once or twice, not ${reads} times`);
+  assert.equal(await a.locator(el('ital0001')).count(), 1);
+  // And what is typed next takes nothing away.
+  await a.locator(el('para0001')).click(); await a.keyboard.press('End'); await a.keyboard.type(' Yes.'); await saved(a);
+  await until(async () => await said(b) === `${want} Yes.`, { says: 'what came after', within: 9000 });
+  await end(a, b);
 });

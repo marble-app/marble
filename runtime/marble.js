@@ -1177,13 +1177,16 @@
   const keyOf = (node) =>
     node.nodeType === Node.ELEMENT_NODE ? node.getAttribute(ID) : null;
 
+  // Whether words can be typed in is often put on by the page's own script and
+  // never filed. The file not saying it is no reason to take it off: that would
+  // drop the caret of whoever is typing there.
   function syncAttrs(live, next) {
     for (const { name, value } of next.attributes) {
       if (name === 'class') continue;
       if (live.getAttribute(name) !== value) live.setAttribute(name, value);
     }
     for (const { name } of [...live.attributes]) {
-      if (name === 'class' || PAGE_ONLY.has(name)) continue;
+      if (name === 'class' || name === 'contenteditable' || PAGE_ONLY.has(name)) continue;
       if (!next.hasAttribute(name)) live.removeAttribute(name);
     }
     const ours = [...live.classList].filter(isRuntimeClass);
@@ -2005,6 +2008,8 @@
         return false;
       }
     }
+    // A keystroke is about to be filed: read once it is, not over and over until then.
+    if (aim === shown && unfiled()) { setTimeout(() => { resetDue = true; kick(); }, 150); return false; }
 
     let versionHeader = null;
     const from = aim, moving = from !== shown;
@@ -2131,8 +2136,15 @@
   const writes = (el) => Boolean(el) && (el.isContentEditable || /^(input|textarea|select)$/i.test(el.localName));
   function inHand() {
     if (pressed?.isConnected) return pressed;
-    const el = document.activeElement;
+    const el = caretIn(document.activeElement);
     return writes(el) && (performance.now() - lastHand < HELD_FOR || asides.has(idOf(el))) ? el : null;
+  }
+  // A page can be one editable area with every paragraph in it. What somebody has
+  // hold of there is the paragraph the caret is in.
+  function caretIn(el) {
+    if (!el?.isContentEditable) return el;
+    const at = getSelection()?.focusNode, near = (at?.nodeType === 1 ? at : at?.parentElement)?.closest(`[${ID}]`);
+    return near && near !== el && el.contains(near) ? near : el;
   }
 
   function notShown() {

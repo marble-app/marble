@@ -91,16 +91,20 @@ const escaped = (s) => String(s).replace(/&/g, '&amp;').replace(/\u00a0/g, '&nbs
 // Words with bold, links and line breaks in them, merged as words are. A tag is
 // one character that belongs to no word, so making a word bold and changing the
 // sentence after it are two different places. Null where both changed the same
-// words, where there is something in it that has an id (that is not words, and
-// is brought together by its ids), or where what comes out does not nest.
+// words, where the parts with ids in it are not the same ones on every side (those
+// are brought together by their ids), or where what comes out does not nest.
 const TAG = /<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/gi;
+const IN_TAG = /\sdata-marble-id="([^"]*)"/;
 const FREE = [...Array(31).keys()].map((n) => String.fromCharCode(n + 1)).filter((c) => !/[\t\n\f\r]/.test(c));
 const same = (html) => { try { return serialize(parseFragment(html)); } catch { return null; } };
 // Several pieces of markup as strings whose tags are single characters, the same
 // one for the same tag in all of them, and the way back.
 function flattened(all) {
   all = all.map((h) => same(String(h ?? '')));
-  if (all.some((h) => h === null || h.includes(ID) || h.includes('<!--') || FREE.some((c) => h.includes(c)))) return null;
+  if (all.some((h) => h === null || h.includes('<!--') || FREE.some((c) => h.includes(c)))) return null;
+  const named = (h) => { const ids = [...h.matchAll(TAG)].flatMap((m) => m[0].match(IN_TAG)?.[1] ?? []).sort(); return new Set(ids).size === ids.length ? ids.join('\n') : null; };
+  const ids = named(all[0]);
+  if (ids === null || all.some((h) => named(h) !== ids)) return null;
   const tags = [];
   const flat = all.map((h) => {
     let out = '', at = 0;
@@ -122,7 +126,7 @@ function flattened(all) {
   const typed = !flat.some((s) => /[\t\n\r\f]|  /.test(s));
   if (typed) flat.forEach((s, k) => { flat[k] = s.replace(/\u00a0/g, (c, i) => (edge(beside(s, i, -1)) || edge(beside(s, i, 1)) ? ' ' : c)); });
   const hard = (s) => { let out = ''; for (let i = 0; i < s.length; i += 1) out += s[i] === ' ' && (beside(s, i, 1) === '' || edge(beside(out + s.slice(i), i, -1)) && beside(out, out.length, -1) !== '\u00a0') ? '\u00a0' : s[i]; return out; };
-  const back = (text) => { const html = escaped(typed ? hard(text) : text).replace(/[\x01-\x1f]/g, (c) => tags[FREE.indexOf(c)] ?? c); return same(html) === html ? html : null; };
+  const back = (text) => { const html = escaped(typed ? hard(text) : text).replace(/[\x01-\x1f]/g, (c) => tags[FREE.indexOf(c)] ?? c); return same(html) === html && named(html) === ids ? html : null; };
   return { flat, back };
 }
 // Where somebody is typing is said in letters, and tags are none. What they typed
@@ -182,7 +186,7 @@ class Both extends Rebase {
   one(raw, i) {
     const out = super.one(raw, i);
     if (raw.type === 'setInner' && raw.id) {
-      const html = String(raw.html ?? ''), said = { id: raw.id, html: html.length < 20_000 && !html.includes(ID) ? html : null, ...(raw.run ? { run: raw.run } : {}) };
+      const html = String(raw.html ?? ''), said = { id: raw.id, html: html.length < 20_000 ? html : null, ...(raw.run ? { run: raw.run } : {}) };
       this.gaveInner.push(said);
       this.mineInner.push({ ...said, v: Infinity });
     } else if (raw.type === 'setText' && raw.id) this.mineInner.push({ id: raw.id, v: Infinity, text: String(raw.text ?? ''), ...(raw.run ? { run: raw.run } : {}) });
