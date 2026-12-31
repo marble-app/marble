@@ -29,7 +29,7 @@ import { parseHTML } from '../lib/records/dom-lite.js';
 import { check } from '../lib/records/node.js';
 import { openDocument } from './engine.js';
 import { mergeText } from './merge-text.js';
-import { idsIn, kindOf, lineKey, linesOf, mergeAttr, without } from './pieces.js';
+import { BOTH, idsIn, kindOf, lineKey, linesOf, mergeAttr, without } from './pieces.js';
 import { applyBatch, attrOfElement, placeOfElement, textOfElement } from './sync.js';
 
 const ID = 'data-marble-id';
@@ -116,6 +116,8 @@ function readNames(source) {
   };
 }
 
+export const describeChanges = (entries, source) => describe(entries.filter((e) => e.reset || targetsOf(e).length), readNames(source));
+
 // One line per thing, so a list of a feature's forty ops still reads.
 function describe(entries, names) {
   if (entries.some((e) => e.reset)) return ['Changed the whole document'];
@@ -140,6 +142,8 @@ function describe(entries, names) {
         const a = new Map(linesOf(was).map((l) => [lineKey(l), l])), b = new Map(linesOf(op.value).map((l) => [lineKey(l), l]));
         for (const [n, l] of b) if (a.get(n) !== l) tell(`${kindOf(op.value)} ${n}`, `Every ${kindOf(op.value)} ${a.has(n) ? 'changed' : 'has'} ${l}`);
         for (const n of a.keys()) if (!b.has(n)) tell(`${kindOf(was)} ${n}`, `No ${kindOf(was)} has ${n} any more`);
+      } else if (c.kind === 'attr' && nameOf(c) === BOTH) {
+        tell(k, `${whose(c.id)}${op.value == null ? 'Chose one of two answers' : 'Kept two answers'}`);
       } else if (c.kind === 'attr') {
         if (nameOf(c) === 'style' || nameOf(c) === 'class') { tell(k, `${whose(c.id)}Changed how it looks`); continue; }
         const v = (x) => (x === null || x === undefined ? 'nothing' : x === '' ? 'yes' : clip(x, 32));

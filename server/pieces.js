@@ -9,6 +9,7 @@ import { parseHTML, serialize } from '../lib/records/dom-lite.js';
 import { splitTop } from '../lib/records/decl.js';
 
 const ID = 'data-marble-id';
+export const BOTH = 'data-marble-both';
 const PART = 'data-marble-part';
 
 export const kindOf = (part) => String(part ?? '').split('{')[0].trim();
@@ -47,10 +48,16 @@ export function mergeKeyed(base, ours, theirs, key) {
 // One attribute's value brought together, or undefined when it is one thing (or
 // one piece of it was changed two ways) and only a person can say.
 export function mergeAttr(name, base, ours, theirs) {
-  if (theirs === null) return undefined;
+  if (theirs === null && name !== BOTH) return undefined;
   if (name === PART && base && ours && kindOf(base) === kindOf(theirs)) {
     const m = mergeKeyed(linesOf(base), linesOf(ours), linesOf(theirs), lineKey);
     return m ? `${kindOf(theirs)} { ${m.join('; ')} }` : undefined;
+  }
+  // Sides of open choices: one added here and one settled there both stand.
+  if (name === BOTH) {
+    const w = (s) => { try { const l = JSON.parse(s ?? '[]'); return Array.isArray(l) ? l.map((x) => JSON.stringify(x)) : []; } catch { return []; } };
+    const key = (x) => { const e = JSON.parse(x) ?? {}; return `${e.of} ${e.client ?? e.who ?? ''}`; };
+    return (mergeKeyed(w(base), w(ours), w(theirs), key) ?? w(theirs)).map((x) => x).join(',').replace(/^(.+)$/s, '[$1]') || null;
   }
   if (name === 'class') { const w = (s) => String(s ?? '').split(/\s+/).filter(Boolean); const m = mergeKeyed(w(base), w(ours), w(theirs), (x) => x); return m ? m.join(' ') || null : undefined; }
   if (name === 'style') { const w = (s) => splitTop(s ?? '', ';'); const m = mergeKeyed(w(base), w(ours), w(theirs), (x) => x.split(':')[0].trim().toLowerCase()); return m ? m.join('; ') || null : undefined; }

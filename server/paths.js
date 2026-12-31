@@ -24,7 +24,10 @@ export const appsDir = () =>
 export const logDir = () =>
   process.env.MARBLE_APPS ? path.join(appsDir(), '.marble') : path.join(ROOT, '.marble');
 
-export const appPath = (name) => path.join(appsDir(), `${name}.mrbl`);
+// `name~id` is somebody's own version of a document (server/drafts.js). It is a
+// document like any other, kept with the host's notes and not in the folder.
+export const appPath = (name) => (name.includes('~') ? path.join(logDir(), 'drafts', `${name}.mrbl`) : path.join(appsDir(), `${name}.mrbl`));
+export const documentOf = (key) => key.split('~')[0];
 
 // A path as it should be shown to a person. Relative is right when the file is
 // under the directory they are standing in, and wrong the moment it is not:
@@ -42,6 +45,7 @@ export function displayPath(file) {
 
 export const isValidName = (name) =>
   /^[a-z0-9][a-z0-9._-]*$/i.test(name) && !name.includes('..');
+export const isValidKey = (key) => /^[^~]+(~[a-z0-9]{4,16})?$/.test(key) && isValidName(documentOf(key));
 
 export const exists = (file) =>
   fsp

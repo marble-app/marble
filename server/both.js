@@ -19,6 +19,7 @@
 //             place   where it stands               to: { parent, before }
 //             gone    whether it is there at all    (the other one took it out)
 //             left    something written in a part that is no longer anywhere
+//                                               at: what it was in
 //   by who client   whose the other one is
 //   for     of a removal: the element that has started to use this one
 //
@@ -49,12 +50,12 @@
 import { openDocument } from './engine.js';
 import { checkShapes, guardOps } from './guard.js';
 import { mergeText } from './merge-text.js';
-import { mergeAttr, without } from './pieces.js';
+import { BOTH, mergeAttr, without } from './pieces.js';
 import { Rebase, addressedAbove, attrOf, idsInHtml, idsUnder, textOf } from './sync.js';
 
-export const BOTH = 'data-marble-both';
+export { BOTH };
 const ID = 'data-marble-id';
-const KEEP = 6; // sides of one element
+const KEEP = 40; // sides of one element
 const RAW = new Set(['style', 'script']);
 
 export function readBoth(value) {
@@ -87,6 +88,11 @@ class Both extends Rebase {
     // document's: what it does to them next, it does there.
     this.aside = new Map(Object.entries(options.own?.aside ?? {}));
     this.brought = new Set(); // ids that were gone and are back
+    // The document's changes on their way into somebody's own version: what they
+    // took out of it stays out, whatever is done to it elsewhere.
+    this.quiet = Boolean(options.quiet);
+    // Its sender asks again later about what is not here.
+    this.waits = Boolean(options.waits);
     // Sides it has and has not been told of: it goes on with them.
     this.mineSides = new Set(options.own?.sides ?? []);
     this.ownSides = true; // sync.js: ask, also when nobody else has done anything
@@ -108,28 +114,58 @@ class Both extends Rebase {
     return super.finishFixes();
   }
 
+  // What it names is not here. With nothing known that took it away, its sender
+  // is looking at something else than the document and has to read it again.
+  missing(id) {
+    if (id == null || this.has(id)) return null;
+    const why = super.missing(id);
+    if (why === null || why === 'missing') this.reload = true;
+    return why ?? 'missing';
+  }
+
   decide(op, i, raw) {
     const x = op.type === 'insert' ? op.parentId : op.id;
     if (x != null && this.aside.has(x) && !raw.look && op.type !== 'assignId' && this.onSide(op, this.aside.get(x), i)) return undefined;
     // Their own side of an open choice, also when nobody else has done anything
     // since: sync.js has nothing to decide then, and would write it on theirs.
-    if (!this.live) {
+    // Words for something that was called by its place, and the place has moved:
+    // which element was meant is not known, and the words are kept all the same.
+    if (x != null && !this.has(x) && this.lost.has(x) && !this.quiet && !this.waits) {
+      const words = op.type === 'setText' ? op.text : op.html, at = words?.trim() ? this.top() : null;
+      if (at) { this.need(at); return this.leftOver(at, this.signed({ of: 'left', at: idsInHtml(words)[0] ?? x, v: words, ...(op.type === 'setText' ? { text: true } : {}) }), i); }
+    }
+    if (!this.live && !this.missing(x) && !(op.type === 'move' && op.parentId != null && this.missing(op.parentId))) {
       const of = raw.look ? null : { setAttr: String(op.name).toLowerCase(), setText: 'words', setInner: 'inside' }[op.type];
-      if (!of || of === BOTH || !this.has(op.id) || !this.onMySide(raw, op.id, of)) return this.apply(op, i, raw);
+      if (!of || of === BOTH || !this.has(op.id) || !this.onMySide(raw, op.id, of)) {
+        // Words for something that has more than words in it by now.
+        if (of === 'words' && this.has(op.id) && idsUnder(this.doc, this.node(op.id)).size) return this.keep(op.id, this.signed({ of, v: op.text }), i);
+        if (op.type === 'setInner') return this.refill(op, i, raw);
+        const taken = op.type === 'insert' ? idsInHtml(op.html).filter((id) => this.has(id)) : [];
+        return this.apply(taken.length ? { ...op, html: this.remint(op.html, taken) } : op, i, raw);
+      }
       return of === 'inside' ? this.beside(op.id, op.html, i) : this.keep(op.id, this.signed({ of, v: of === 'words' ? op.text : op.value }), i);
     }
     return super.decide(op, i, raw);
   }
 
   onSide(op, owner, i) {
-    const entry = this.has(owner) ? this.ownSide(owner, 'inside') : null;
+    if (!this.has(owner)) return false;
+    const x = op.type === 'insert' ? op.parentId : op.id;
+    const entry = this.entries(owner).findLast((e) => !e.text && (e.of === 'inside' || e.of === 'left') && this.isMine(e) && (e.of === 'inside' && x === owner ? true : idsInHtml(e.v).includes(x)));
     if (!entry) return false;
     try {
-      const s = scratch(entry.v, this.node(owner).tag);
+      const s = scratch(entry.v, entry.of === 'left' ? 'div' : this.node(owner).tag);
       s.run(inScratch(op, owner, s));
-      this.beside(owner, s.inner(), i);
+      if (entry.of === 'left') this.leftOver(owner, { ...entry, v: s.inner() }, i);
+      else this.beside(owner, s.inner(), i);
       return true;
     } catch { return false; }
+  }
+  isMine(e) { return this.client !== null && e.client === this.client; }
+  // Written in something that is no longer anywhere: kept by what was nearest.
+  leftOver(id, entry, i) {
+    this.keep(id, entry, i);
+    if (!entry.text) for (const n of idsInHtml(entry.v)) this.aside.set(n, id);
   }
   // The sender's contents for an element, kept beside the ones it has.
   beside(id, html, i) {
@@ -150,11 +186,11 @@ class Both extends Rebase {
 
   // The other side, written on the element. One writer has one side of a thing.
   keep(id, entry, i) {
-    const same = (e) => e.of === entry.of && (e.client ?? null) === (entry.client ?? null) && (e.who ?? null) === (entry.who ?? null);
+    const same = (e) => e.of === entry.of && (e.at ?? null) === (entry.at ?? null) && (e.client || entry.client ? e.client === entry.client : (e.who ?? null) === (entry.who ?? null));
     const list = this.entries(id).filter((e) => !same(e));
     list.push(entry);
     this.apply({ type: 'setAttr', id, name: BOTH, value: writeBoth(list.slice(-KEEP)) }, i, null);
-    this.sides.push({ id, of: entry.of });
+    this.sides.push({ id, of: entry.of, op: i });
     if (this.client !== null && entry.client === this.client) this.mineSides.add(`${id} ${entry.of}`);
     this.fix(id);
   }
@@ -176,7 +212,14 @@ class Both extends Rebase {
   setAttr(op, i, raw) {
     const lower = String(op.name).toLowerCase();
     if (!this.reach(op, i, raw)) return undefined;
-    if (lower === BOTH || lower === ID) return this.apply(op, i, raw);
+    if (lower === ID) return this.apply(op, i, raw);
+    if (lower === BOTH) {
+      const w = this.W.find((c) => c.k === 'attr' && !c.look && c.id === op.id && String(c.name ?? '').toLowerCase() === BOTH);
+      if (!w) return this.apply(op, i, raw);
+      const cur = attrOf(this.doc, this.node(op.id), BOTH), to = mergeAttr(BOTH, w.before ?? null, op.value ?? null, cur);
+      this.fix(op.id);
+      return to === cur ? undefined : this.apply({ ...op, value: to }, i, raw);
+    }
     if (this.onMySide(raw, op.id, lower)) return this.keep(op.id, this.signed({ of: lower, v: op.value }), i);
     const base = this.attrBase(op.id, lower);
     if (!base) return this.apply(op, i, raw);
@@ -349,10 +392,18 @@ class Both extends Rebase {
     if (op.type === 'move') { super.move(op, i, raw); return false; }
     // Nothing it was in is left. The words go on what is nearest.
     const words = op.type === 'setText' ? op.text : op.type === 'insert' || op.type === 'setInner' ? op.html : null;
-    const near = words?.trim() ? this.chain(x).find((id) => this.has(id)) : null;
-    if (near) { this.need(near); this.keep(near, this.signed({ of: 'left', v: words, ...(op.type === 'setText' ? { text: true } : {}) }), i); return false; }
+    const near = words?.trim() && !this.quiet ? this.chain(x).find((id) => this.has(id)) ?? (this.waits ? null : this.top()) : null;
+    if (near) { this.need(near); this.leftOver(near, this.signed({ of: 'left', at: idsInHtml(words)[0] ?? x, v: words, ...(op.type === 'setText' ? { text: true } : {}) }), i); return false; }
     this.drop(i, this.missing(x) ?? 'missing', op);
     return false;
+  }
+
+  // The page itself, for words with nothing nearer to be kept by.
+  top() {
+    let found = null;
+    const walk = (n) => { for (const c of n.c) { if (found) return; if (c.tag === 'body' && c.id !== null) found = c.id; else if (c.tag === 'body' || c.tag === 'html') { walk(c); found ??= c.c.find((k) => k.id !== null)?.id ?? null; } } };
+    walk({ c: [this.doc.index().root] });
+    return found;
   }
 
   // The element it goes before says where, when the parent is not known.
@@ -364,7 +415,7 @@ class Both extends Rebase {
   // and says who took it out.
   bring(id, i, depth = 0) {
     if (this.has(id)) return true;
-    if (depth > 8) return false;
+    if (this.quiet || depth > 8) return false;
     const w = this.W.findLast((c) => c.k === 'remove' && !c.look && c.ids?.includes(id));
     if (!w || !w.before || !w.parent) return false;
     if (!this.has(w.parent) && !this.bring(w.parent, i, depth + 1)) return false;

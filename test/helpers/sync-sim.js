@@ -86,40 +86,9 @@ class Copy {
   }
 }
 
-// Still there, with another word typed into the middle of it.
-const split = (text, word) => text.replace(/ ?Q\d+x[0-9a-z]+Z ?/g, (w) => (w.includes(word) ? w : '')).includes(word);
-
-// `keepClean`: a copy does not make an edit that leaves a clean document
-// unclean (nesting the parser rewrites), which every later op on it would then
-// pay a whole parse for. A document that starts unclean stays as it is.
-// `both`: every copy can show two answers, so the host keeps both sides of a
-// clash (server/both.js). Then every word a batch leaves on its sender's copy
-// has to be in the host's document as soon as the batch has landed, whatever
-// anybody else did meanwhile: `unlanded` lists the ones that are not.
-// A word somebody typed another word into the middle of is still all there.
-// `verify`: check the host's live index against a fresh parse at every version.
-export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, log = null, trace = false, keepClean = true, verify = trace, both = false }) {
-  const r = rng(seed);
-  const host = { doc: openDocument(source), v: 0, log: [] };
-  const fleet = Array.from({ length: copies }, (_, i) => new Copy(i, source, i === 0 ? 'agent' : 'person'));
-  const net = [];
-  const stats = {
-    seed, copies, batches: 0, versions: 0, opsSent: 0, opsCanonical: 0, dropped: {}, forks: 0, lww: 0,
-    fixes: 0, fixBytes: 0, fixMissing: 0, copySkips: 0, refused: 0, refusals: [], localRefused: 0,
-    stale: 0, concurrentRecords: 0, markers: 0, markersLost: 0, markersExplained: 0, unexplained: [],
-    emptyBumps: 0, reloads: 0, indexDrift: null, sides: 0, unlanded: [],
-  };
-  const markers = new Map(); // marker → { v, client, el }
-  // With `trace`, the host's bytes at every version, and the first place a copy
-  // that has caught up to a version holds anything else.
-  const at = trace ? [source] : null;
-  let firstSplit = null;
-  const checkCopy = (c, how) => {
-    if (!at || firstSplit || c.inflight) return;
-    if (c.doc.source !== at[c.v]) firstSplit = { copy: c.client, v: c.v, how, source: c.doc.source };
-  };
-  let sent = 0;
-
+// Random edits to a copy `{ doc, client, index, n }`, of every kind of op, that its
+// document will take. Each new word is `Q<index>x<number>Z`, so it can be found.
+export function editsOf({ r, stats, maxOps = 4, keepClean = true }) {
   // ----------------------------------------------------- a copy's edits
 
   const word = (c) => `Q${c.index}x${String(c.n++).padStart(5, '0')}Z`;
@@ -230,9 +199,8 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
     return `<p ${ID}="${newId(c)}">${w}</p>`;
   }
 
-  function makeBatch(c) {
+  function editsBy(c) {
     const ops = [];
-    const first = c.n;
     const want = 1 + r.int(maxOps);
     for (let tries = 0; ops.length < want && tries < want * 3; tries++) {
       const op = randomOp(c);
@@ -260,6 +228,49 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
         stats.localRefused += 1;
       }
     }
+    return ops;
+  }
+  return { editsBy };
+}
+
+// Still there, with another word typed into the middle of it.
+const split = (text, word) => text.replace(/ ?Q\d+x[0-9a-z]+Z ?/g, (w) => (w.includes(word) ? w : '')).includes(word);
+
+// `keepClean`: a copy does not make an edit that leaves a clean document
+// unclean (nesting the parser rewrites), which every later op on it would then
+// pay a whole parse for. A document that starts unclean stays as it is.
+// `both`: every copy can show two answers, so the host keeps both sides of a
+// clash (server/both.js). Then every word a batch leaves on its sender's copy
+// has to be in the host's document as soon as the batch has landed, whatever
+// anybody else did meanwhile: `unlanded` lists the ones that are not.
+// A word somebody typed another word into the middle of is still all there.
+// `verify`: check the host's live index against a fresh parse at every version.
+export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, log = null, trace = false, keepClean = true, verify = trace, both = false }) {
+  const r = rng(seed);
+  const host = { doc: openDocument(source), v: 0, log: [] };
+  const fleet = Array.from({ length: copies }, (_, i) => new Copy(i, source, i === 0 ? 'agent' : 'person'));
+  const net = [];
+  const stats = {
+    seed, copies, batches: 0, versions: 0, opsSent: 0, opsCanonical: 0, dropped: {}, forks: 0, lww: 0,
+    fixes: 0, fixBytes: 0, fixMissing: 0, copySkips: 0, refused: 0, refusals: [], localRefused: 0,
+    stale: 0, concurrentRecords: 0, markers: 0, markersLost: 0, markersExplained: 0, unexplained: [],
+    emptyBumps: 0, reloads: 0, indexDrift: null, sides: 0, unlanded: [],
+  };
+  const markers = new Map(); // marker → { v, client, el }
+  // With `trace`, the host's bytes at every version, and the first place a copy
+  // that has caught up to a version holds anything else.
+  const at = trace ? [source] : null;
+  let firstSplit = null;
+  const checkCopy = (c, how) => {
+    if (!at || firstSplit || c.inflight) return;
+    if (c.doc.source !== at[c.v]) firstSplit = { copy: c.client, v: c.v, how, source: c.doc.source };
+  };
+  let sent = 0;
+
+  const { editsBy } = editsOf({ r, stats, maxOps, keepClean });
+  function makeBatch(c) {
+    const first = c.n;
+    const ops = editsBy(c);
     if (!ops.length) return;
     const batch = `${c.client}-b${c.seq++}`;
     c.inflight = { batch, base: c.v, ops };
@@ -289,7 +300,7 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
     stats.forks += result.forks.length;
     stats.lww += result.lww.length;
     stats.sides += result.sides?.length ?? 0;
-    for (const w of msg.words ?? []) if (!host.doc.source.includes(w) && !split(host.doc.source, w) && !result.dropped.some((d) => d.reason === 'moved')) stats.unlanded.push(`${w} in ${msg.batch}: ${JSON.stringify(msg.ops.map((o) => [o.type, o.id ?? o.parentId, (o.text ?? o.html ?? '').slice(0, 90)]))} ${JSON.stringify(result.dropped)} ${JSON.stringify(result.ops.map((o) => [o.type, o.id ?? o.parentId, (o.text ?? o.html ?? o.value ?? '').slice(0, 90)]))} ${JSON.stringify(concurrent.flatMap((r) => r.changes).filter((ch) => msg.ops.some((o) => [o.id, o.parentId].includes(ch.id) || ch.ids?.includes(o.id ?? o.parentId))).map((ch) => [ch.kind, ch.id, ch.parent, (ch.before ?? '').slice(0, 80)]))}`);
+    for (const w of msg.words ?? []) if (!host.doc.source.includes(w) && !split(host.doc.source, w)) stats.unlanded.push(`${w} in ${msg.batch}: ${JSON.stringify(msg.ops.map((o) => [o.type, o.id ?? o.parentId, (o.text ?? o.html ?? '').slice(0, 90)]))} ${JSON.stringify(result.dropped)} ${JSON.stringify(result.ops.map((o) => [o.type, o.id ?? o.parentId, (o.text ?? o.html ?? o.value ?? '').slice(0, 90)]))} ${JSON.stringify(concurrent.flatMap((r) => r.changes).filter((ch) => msg.ops.some((o) => [o.id, o.parentId].includes(ch.id) || ch.ids?.includes(o.id ?? o.parentId))).map((ch) => [ch.kind, ch.id, ch.parent, (ch.before ?? '').slice(0, 80)]))}`);
     const fixes = fixesFor(host.doc, result.fixIds);
     stats.fixes += fixes.length;
     stats.fixBytes += fixes.reduce((n, f) => n + f.html.length, 0);

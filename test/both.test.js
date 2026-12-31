@@ -58,7 +58,7 @@ test('a value set two ways: the first stays in effect and the other is kept with
   const { attr, both, result } = meet([set('milk', 'data-price', '45')], [set('milk', 'data-price', '54')]);
   assert.equal(attr('milk', 'data-price'), '45');
   assert.deepEqual(both('milk'), [{ of: 'data-price', v: '54', ...ANA }].map(({ of, v, by, who, client }) => ({ by, who, client, of, v })));
-  assert.deepEqual(result.sides, [{ id: 'milk', of: 'data-price' }]);
+  assert.deepEqual(result.sides, [{ id: 'milk', of: 'data-price', op: 0 }]);
   assert.ok(result.fixIds.includes('milk'), 'the sender is told what it is now');
 });
 
@@ -129,6 +129,12 @@ test('choosing is an ordinary edit: the value, and the attribute without that en
   rebaseBoth(m.doc, [set('milk', 'data-price', '54'), set('milk', BOTH, writeBoth(left))], { client: 'x-ben', batch: 'pick', concurrent: [] });
   assert.equal(m.attr('milk', 'data-price'), '54');
   assert.ok(!m.doc.source.includes(BOTH), 'nothing of the choice stays in the file');
+});
+
+test('settling one choice while another is made on the same thing keeps the new one', () => {
+  const start = PAGE.replace('data-marble-id="milk"', `data-marble-id="milk" ${BOTH}='${writeBoth([{ of: 'data-votes', v: '9', by: 'person', client: 'x-cy' }])}'`);
+  const m = meet([set('milk', BOTH, writeBoth([{ of: 'data-votes', v: '9', by: 'person', client: 'x-cy' }, { of: 'data-price', v: '6', by: 'person', client: 'x-di' }]))], [set('milk', 'data-votes', '9'), set('milk', BOTH, null)], { source: start });
+  assert.deepEqual(m.both('milk').map((e) => e.of), ['data-price']);
 });
 
 test('a value given new contents while somebody works inside: their work is done again on the new contents', () => {
