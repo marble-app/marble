@@ -107,3 +107,27 @@ test('words: tight, fill, and round what is laid in them', async () => {
   assert.ok(w.size > 40, JSON.stringify(w));
   assert.deepEqual(page.errors, []);
 });
+
+test('a place that is only as tall as the part in it is not a tile, however far its large digits reach', async () => {
+  const now = (h) => `<div id="tile" style="width:300px;${h}"><section id="now" data-marble-id="s" data-marble-part="now { temp: number }" data-temp="72" style="display:flex;align-items:center;gap:12px"><output data-marble-id="o" data-marble-field="temp" style="font-size:44px;line-height:.7"></output><h2 data-marble-id="h" style="margin:0;font-size:15px">San Diego</h2></section></div>`;
+  const size = (page) => page.evaluate(() => [document.querySelector('#now').getAttribute('data-marble-boxed'), document.querySelector('h2').getBoundingClientRect().height, document.querySelector('#now').getAttribute('style')]);
+  const page = await open(now(''));
+  const [boxed, tall, style] = await size(page);
+  assert.equal(boxed, null);
+  assert.ok(await page.evaluate(() => { const e = document.querySelector('#now'); return e.scrollHeight > e.clientHeight + 1; }), 'its digits do reach past it');
+  assert.equal(style, 'display:flex;align-items:center;gap:12px', 'and asking left nothing behind');
+  assert.ok(tall > 16);
+  assert.match((await size(await open(now('height:26px')))).join(), /in/, 'a place with a height of its own still is one');
+});
+
+test('told to keep its size while the page is open, a part has it back at once', async () => {
+  const page = await open(ROW().replace('style="width:600px"', 'style="width:220px;height:40px"'));
+  const now = () => page.evaluate(() => [document.querySelectorAll('[data-marble-eased]').length > 0, document.querySelector('section').hasAttribute('data-marble-boxed'), document.querySelector('section').getAttribute('style')]);
+  assert.deepEqual((await now()).slice(0, 2), [true, true]);
+  await page.evaluate(() => { document.querySelector('section').setAttribute('data-marble-hold', 'fixed'); window.marbleRecords.refresh(); });
+  await calm(page);
+  assert.deepEqual(await now(), [false, false, null]);
+  await page.evaluate(() => { document.querySelector('section').removeAttribute('data-marble-hold'); window.marbleRecords.refresh(); });
+  await calm(page);
+  assert.deepEqual((await now()).slice(0, 2), [true, true]);
+});

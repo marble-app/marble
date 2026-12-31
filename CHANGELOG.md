@@ -17,6 +17,8 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
   written. `data-marble-hold="fixed"` keeps one as it is. `data-marble-fit="each"` is still read and
   only needed on what is not a part. **This changes pages that never asked for it**: in a narrow
   column a row may wrap or a table become blocks. Rows made to scroll are left to scroll.
+  A place that is only as tall as the part in it is not a tile, and a part told to keep its size
+  while the page is open has it back at once.
 - `data-marble-fit="tight"` and `"fill"` set words to their room, and words go round a thing laid
   over them.
 - `data-marble-when="view = notes"` shows an element while something holds, so tabs and empty states
