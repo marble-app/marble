@@ -23,16 +23,43 @@ const setHome = (source, id, field, value) => M.change(source, { do: 'set', reco
 const firstPart = (source) => M.modelOf(source).root.querySelector('[data-marble-link]').getAttribute('data-marble-id');
 
 test('a link reads, and is written back the same', () => {
-  const t = 'all with Home bills#rent; serves from Tacos#top; spent from Home bills#home.total; split own';
-  const { lines, issues } = M.parseLink(t);
-  assert.deepEqual(issues, []);
-  assert.equal(M.formatLink(lines), t);
-  assert.equal(M.parseLink('amount near Home').issues.length, 1);
+  for (const t of ['with Home bills#rent', 'from #rent', 'was Home bills#rent', 'was Trip', 'own', "with Ada's bills#rent"]) {
+    const { lines, issues } = M.parseLink(t);
+    assert.deepEqual(issues, []);
+    assert.equal(M.formatLink(lines), t);
+  }
+  assert.equal(M.parseLink('near Home').issues.length, 1);
+  assert.match(M.parseLink('from Home#home.spent').issues[0], /in the declaration/);
+});
+
+test('one value says where it is from in the declaration, in the same words', () => {
+  const t = 'bill { title: words, own; amount: money, min 0; spent: money, from Home bills#home.total; serves: number, with Tacos#top.serves }';
+  const d = M.parseDecl(t);
+  assert.deepEqual(d.issues, []);
+  assert.equal(M.parseDecl(M.formatDecl(d)).issues.length, 0);
+  assert.deepEqual(M.linksOf(d).map((l) => [l.names[0], l.way, l.page, l.id, l.field]), [['title', 'own', null, null, null], ['spent', 'from', 'Home bills', 'home', 'total'], ['serves', 'with', 'Tacos', 'top', null]]);
+  assert.match(M.parseDecl('b { x: calc(1 + 1), from Home#a.x }').issues[0], /worked out here/);
+});
+
+test('items of one list may be from different places, and are still one kind', () => {
+  const li = (id, extra) => `<li data-marble-id="${id}" data-marble-part="bill { title: words; amount: money${extra} }" data-amount="1"><b data-marble-id="${id}t" data-marble-field="title">T</b></li>`;
+  const list = (...x) => page(`<section data-marble-id="s" data-marble-part="h { bills: list of bill }"><ul data-marble-id="l" data-marble-field="bills">${x.join('')}</ul></section>`);
+  assert.deepEqual(M.check(list(li('p', ''), li('q', ', from Home#rent.amount'), li('r', ', own'))).errors, []);
+  assert.equal(M.check(list(li('p', ''), li('q', ', min 5'))).errors[0].code, 'kind-differs');
+  // What is new about the kind goes on every one of them, and each keeps its own place.
+  const r = M.declare(list(li('p', ''), li('q', ', from Home#rent.amount')), 'bill { title: words; amount: money, min 0 }');
+  assert.match(r.source, /amount: money, from Home#rent\.amount, min 0/);
+  assert.match(r.source, /"bill \{ title: words; amount: money, min 0 \}"/);
+  const p = M.change(list(li('p', ''), li('q', ', from Home#rent.amount')), { do: 'declare', kind: 'bill', line: 'tip: money' });
+  assert.match(p.source, /amount: money, from Home#rent\.amount; tip: money/);
+  // A new one is only itself.
+  const add = M.change(list(li('q', ', from Home#rent.amount')), { do: 'add', collection: 'h/bills', values: { title: 'New', amount: 2 }, container: 'l' });
+  assert.equal(add.source.match(/from Home#rent/g).length, 1);
 });
 
 test('a copied item follows the original and changes it, both ways', () => {
   const c = copyTo('rent');
-  assert.match(c.html, /data-marble-link="all with Home#rent"/);
+  assert.match(c.html, /data-marble-link="with Home#rent"/);
   let s = step(c.source, HOME);
   assert.equal(s.home, HOME, 'nothing to do, nothing done');
   s = step(s.copy, setHome(HOME, 'rent', 'amount', 1900));
@@ -52,7 +79,7 @@ test('who paid can still be changed in a copy, and arrives as the same person', 
 
 test('what is worked out there is followed here', () => {
   const c = copyTo('left');
-  assert.match(c.html, /home \{ budget: money; spent: money; left: calc\(budget - spent\) \}/);
+  assert.match(c.html, /home \{ budget: money; spent: money, from Home#home\.spent; left: calc\(budget - spent\) \}/);
   const s0 = step(c.source, HOME);
   assert.equal(only(s0.copy).spent, '1930');
   const s = step(s0.copy, setHome(HOME, 'power', 'amount', 190));
@@ -111,7 +138,7 @@ test('a change the original does not allow stays out of it, and is not lost', ()
 test('followed only, it is not changed here; let go, it is, and nothing more arrives', () => {
   const s0 = step(copyTo('rent', 'from').source, HOME), id = firstPart(s0.copy);
   assert.match(M.change(s0.copy, { do: 'set', record: { id }, field: 'amount', value: 1 }).says, /^This follows Home/);
-  const gone = s0.copy.replace('all from Home#rent', 'all was Home#rent');
+  const gone = s0.copy.replace('from Home#rent', 'was Home#rent');
   const mine = M.change(gone, { do: 'set', record: { id }, field: 'amount', value: 1 }).source;
   assert.equal(only(step(mine, setHome(HOME, 'rent', 'amount', 5)).copy).amount, '1');
 });
@@ -127,6 +154,6 @@ test('the original gone or out of reach, the copy goes on with what it has', () 
 
 test('several unlike things keep talking to each other', () => {
   const c = copyTo(['bud', 'left', 'rent']);
-  assert.match(c.html, /^<div [^>]*data-marble-part="home \{ budget: money; bills: list of bill; spent: money; left: calc\(budget - spent\);/);
-  assert.match(c.html, /data-marble-link="all with Home#home; bills own"/);
+  assert.match(c.html, /^<div [^>]*data-marble-part="home \{ budget: money; bills: list of bill, own; spent: money, from Home#home\.spent; left: calc\(budget - spent\);/);
+  assert.match(c.html, /data-marble-link="with Home#home"/);
 });

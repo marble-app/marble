@@ -7,11 +7,20 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 
 - A copy brings what it reads. A sum brings the values it is made of, a choice from a list left
   behind keeps its names, and scripts, buttons and rules bring what they need.
-- `data-marble-link` keeps a copy the same thing as the original, value by value, both ways or
-  one. Changes made apart are put together, and two answers to one value are both kept.
-- `data-marble-fit="box"` fits a part to a height as well as a width. `each` also covers one tile
-  taken from a row of several, and a choice too narrow to say what was chosen.
-- `data-marble-words` sets words to their room: `tight`, `fill`, `lines 3`, `around`.
+- `data-marble-link="with Home bills#rent"` keeps a copy the same thing as the original, both ways,
+  or `from` one way. One value can say otherwise in its declaration: `spent: money, from
+  Home#home.spent`. Changes made apart are put together, and two answers to one value are both kept.
+  This takes the place of `data-marble-copied-from`, which is still read.
+- Every part fits the width it is given, and the height when it is alone in a tile, with nothing
+  written. `data-marble-hold="fixed"` keeps one as it is. `data-marble-fit="each"` is still read and
+  only needed on what is not a part. **This changes pages that never asked for it**: in a narrow
+  column a row may wrap or a table become blocks. Rows made to scroll are left to scroll.
+- `data-marble-fit="tight"` and `"fill"` set words to their room, and words go round a thing laid
+  over them.
+- `data-marble-when="view = notes"` shows an element while something holds, so tabs and empty states
+  need no script. `title contains find` asks for one text in another, so neither does a search box.
+  A list whose `where` reads the page around it hides the items that do not match.
+- The checker points out two words with nothing between them, which used to be read as "and".
 - A list can have its rows in a CSV, TSV or JSON file: `list of ride, from 'rides.csv' where …`.
 - For hosts: `marble.page(name)` and `marble.file(path)`. Marble's own host does not answer them yet,
   so links work within one page, and a file is fetched by its path.

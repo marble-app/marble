@@ -44,7 +44,7 @@ This is what each one asks of the page, and what keeps it:
 | 3. Versions | nothing | the host keeps the document before each change, with who made it | `ledger` |
 | 4. Together | nothing | every batch of edits has a number and is merged with what its sender had not seen; two answers to one question are both kept on the element | `language-browser` 4, `ledger`, `both`, and the `people-` tests |
 | 5. Each element | nothing | an element's versions are the moments its own part of the file changed; going back is an edit to that element alone | `language-browser` 5 |
-| 6. Responsive | `data-marble-hold`, `data-marble-fit` | the page measures each part where it sits and takes room from what matters least; `"each"` eases everything else that does not fit | `language-browser` 6, `each-fits` |
+| 6. Responsive | `data-marble-hold`, `data-marble-fit` | the page measures each part where it sits and takes room from what matters least; everything else that does not fit is eased | `language-browser` 6, `each-fits` |
 | 7. Words make room | nothing | a part dragged through words has the lines beside it wrap at every frame, and the drop is an edit | `language-browser` 7 |
 | 8. Copy and paste | nothing | a copy is the element's own markup with what it leans on settled into it | `language-browser` 8 |
 | 9. Selecting | `data-marble-select`, or nothing | a drag holds words, a value, an item, a list or a part, by where its ends are | `language-browser` 9 |
@@ -156,6 +156,22 @@ dragging it to another column changes its stage. A place with no filter takes th
 is for. Where nothing an item could be given makes a filter hold (`hours > 5`),
 the drop is refused and the page says what the place is for.
 
+A filter that reads the page around the list is a question, and the items that do not
+answer it are out of sight until they do. A search box is a value and a list that asks
+about it:
+
+```html
+<section data-marble-part="library { find: string, look; papers: list of paper }">
+  <input data-marble-field="find">
+  <ul data-marble-field="papers where title contains find">…</ul>
+  <p data-marble-when="count(papers where title contains find) = 0">Nothing has that in its title.</p>
+</section>
+```
+
+`data-marble-when` shows any element only while something holds, which is all that tabs
+and empty states need: `data-marble-when="view = notes"`. What is out of sight stays in
+the file, and nothing about it is written there.
+
 `data-marble-do` says what a button does: `add bills`, `add bills paid-by=maya`,
 `remove`, `set stage=2`, `toggle settled`, `cycle split 1 2`, `up`, `down`, `undo`,
 `redo`, `show changes`, `show fields`, or an act by name. A button whose act cannot be done now is dimmed and
@@ -172,9 +188,17 @@ it would leave no way to mend it.
 
 ### Expressions
 
+A space only parts one word from the next, as in a sentence, and so does a line break. Two
+spaces mean what one does. The meaning is in the words between: in
+`papers where title contains find`, `where` and `contains` belong to the language, and
+`papers`, `title` and `find` are names the page has given. A label with a space in it goes
+in quotes. Two names with nothing between them say nothing about each other, and the
+checker points that out.
+
 Arithmetic, comparisons, `and`, `or`, `not`, `if(c, a, b)`, `round`, `min`, `max`,
-`days`, `has`, `contains`, `today`, `now` and `me`, and over a list `count`, `sum`,
-`avg`, `min` and `max`, each with an optional `where`. A name means the part's own
+`days`, `has`, `today`, `now` and `me`, and over a list `count`, `sum`,
+`avg`, `min` and `max`, each with an optional `where`. `title contains find` is true when one
+text has the other in it, whatever the capitals, and `contains(title, find)` is the same. A name means the part's own
 value first and then a value of the parts around it, nearest first. Inside a
 list's `where` a name is the item's before it is anybody else's, and
 `parent.name` is the part that is asking. An option is compared by its word or, in
@@ -300,11 +324,11 @@ stylesheet can answer to it, and never in the file.
 ### Everything else
 
 Saying what matters is for the parts an author thought about. Most of a page is
-not that, and it has to work in a column a third as wide all the same.
-`data-marble-fit="each"` on an element says that everything in it fits the room it
-is in. The page looks at each thing where it sits, never at the window, and where
-one runs past its edge, breaks its words or sets a few letters to a line, it is
-given the least that puts it right, from the outside in:
+not that, and it has to work in a column a third as wide all the same. So every
+part fits the room it is in, with nothing written for it. The page looks at each
+thing where it sits, never at the window, and where one runs past its edge, breaks
+its words or sets a few letters to a line, it is given the least that puts it
+right, from the outside in:
 
 | Relief | For |
 |---|---|
@@ -316,21 +340,22 @@ given the least that puts it right, from the outside in:
 | `words` | a word longer than its line |
 
 What was done is `data-marble-eased` on the element, on the page and never in the
-file, and it is worked out again from nothing when a width changes. A page needs the
-parts runtime for this, or `lib/records/marble-ease.js` alone, which is 17 KB and
-leans on nothing.
+file, and it is worked out again from nothing when a width changes. Items of one list
+change shape together. A row its author made to scroll goes on scrolling, and a part
+that says `data-marble-hold="fixed"` is left as it is. A page needs the parts runtime
+for this, or `lib/records/marble-ease.js` alone, which leans on nothing. What is not a
+part can ask for the same with `data-marble-fit="each"`.
 
-A part that is given a height too, a tile or a pane, says `data-marble-fit="box"`, beside `each` or
-any forms. What does not fit is put right in order, each step only while it is needed: two columns
-where it is wide and short, less room around things, what yields left out, a long list cut to the
-rows there is room for with a count of the rest, type no smaller than four fifths, and scrolling
-last. What holds firm is never left out.
+A part alone in a place that has a height, a tile or a pane, fits the height too. What does
+not fit is put right in order, each step only while it is needed: two columns where it is wide and
+short, less room around things, what yields left out, a long list cut to the rows there is room for
+with a count of the rest, type no smaller than four fifths, and scrolling last. What holds firm is
+never left out.
 
-Words can answer to their room as well, with `data-marble-words`: `tight` is as wide as its longest
-line, for a bubble; `fill` is as large as fits; `lines 3` shows three lines and then `more`;
-`around` goes round what is set down in it with `data-marble-hold="fixed"`. Each word is measured
-once, so finding a width or a size is arithmetic and not a new layout. The file keeps one element
-with its text in it.
+Words can be fitted closer. `data-marble-fit="tight"` makes them as wide as their longest line, for a
+bubble, and `"fill"` as large as there is room for, for a headline. Words go round a thing laid over
+them that says `data-marble-hold="fixed"`. Each word is measured once, so finding a width or a size
+is arithmetic and not a new layout. The file keeps one element with its text in it.
 
 It is a net. Columns that fold (`repeat(auto-fit, …)`), rows that wrap and
 `@container` say it better, and a copy takes them along: a rule that asked how wide
@@ -362,7 +387,7 @@ as `paid-by: maya 'Maya' | sam 'Sam', or none`, with the word only where it diff
 Scripts, buttons and rules bring what they read. The page's styles that reached it are brought
 along, scoped to it. A
 copied item keeps its values and its acts. Its history stays with the original,
-and `data-marble-copied-from` says where it came from.
+and `data-marble-link="was Recipes#k3x9"` says where it came from.
 
 A paste is one edit with fresh ids. It joins a list of its kind when the selection
 or the caret is in one, or when the page has only one. Anywhere else it lands as
@@ -376,21 +401,25 @@ refused.
 
 ### Staying in step
 
-A copy holds all it needs, so it works alone and offline. A link is said on top of that, in
-`data-marble-link`, one line for each place its values belong with, separated by semicolons:
+A copy holds all it needs, so it works alone and offline. Where it belongs is said on top of that,
+in `data-marble-link`, one line for the whole part:
 
 | Line | Means |
 |---|---|
-| `all with Home bills#rent` | the same bill in both places: a change on either side reaches the other |
-| `spent from Home bills#home` | follows the other side, and is not changed here |
-| `note own` | kept here, whatever a line for `all` says |
-| `all was Home bills#rent` | came from there, and no longer follows it |
+| `with Home bills#rent` | the same bill in both places: a change on either side reaches the other |
+| `from Home bills#rent` | follows the other side, and is not changed here |
+| `was Home bills#rent` | came from there, and no longer follows it |
+
+One value that differs says so where it is declared, in the same words, and `own` keeps it here:
+
+`home { budget: money; spent: money, from Home bills#home.spent; note: words, own }`
 
 A place is a page and the id or key of an element in it, or `#rent` on this page. It may end in the
-value's name there: `total from Home bills#home.spent`. A linked list has the same items on both
-sides: added, removed, moved and changed. A value the other side works out can only be followed.
+value's name there. Items of one list can come from different places and are still one kind. A linked
+list has the same items on both sides: added, removed, moved and changed. A value the other side
+works out can only be followed.
 
-`data-marble-agreed` holds what both sides said when they last met, first written when the copy is
+`data-marble-seen` holds what both sides said when they last met, first written when the copy is
 made. It shows which side changed. If one did, its value is taken. If both changed a sentence in
 different places, both edits stand. If both changed one value, the original's holds and the other is
 kept beside it in `data-marble-both`, to choose. Something removed on one side and changed on the
@@ -407,8 +436,8 @@ A list too long for a page, or one other things use too, can stay in its file:
 `from` takes CSV, TSV or JSON. `where` picks rows, `by` puts them in order and `keep` says how many
 are shown. An answer about the list, such as `avg(rides.fare)`, is worked out over every row that
 passes and not only those shown. The rows shown are items in the page. The answers are written beside
-them in `data-marble-had`, with the time they were read in `data-marble-asof`, so the page says the
-same when the file is out of reach. The file is asked again when the question changes. Its columns
+them in `data-marble-seen`, with the time they were read, so the page says the same when the file is
+out of reach. The file is asked again when the question changes. Its columns
 are not changed from the page. A field the file has no column for is the page's own. A copy of the
 list, or of one answer about it, brings the question along.
 

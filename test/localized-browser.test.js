@@ -44,8 +44,8 @@ const copied = (page, id, spot, opts = { link: 'with' }) => page.evaluate(async 
 test('a linked copy on the same page follows the original, and the original follows it', async () => {
   const page = await open(`${HOME}<aside data-marble-id="spot" style="width:420px"></aside>`, { css: BILLS });
   const c = await copied(page, 'rent', 'spot');
-  assert.match(c.html, /data-marble-link="all with [^"]*#rent"/);
-  assert.match(c.html, /data-marble-agreed="[^"]*1800/, 'the copy knows what both sides said when it was made');
+  assert.match(c.html, /data-marble-link="with [^"]*#rent"/);
+  assert.match(c.html, /data-marble-seen="[^"]*1800/, 'the copy knows what both sides said when it was made');
   await calm(page);
   const says = () => page.evaluate((id) => { const el = document.querySelector(`[data-marble-id="${id}"]`), r = el.matches('[data-amount]') ? el : el.querySelector('[data-amount]'); return [document.querySelector('[data-marble-id="rent"]').dataset.amount, r.dataset.amount, document.querySelector('[data-marble-id="spent"]').textContent.replace(/\D/g, '')]; }, c.id);
   assert.deepEqual(await says(), ['1800', '1800', '1890']);
@@ -95,7 +95,7 @@ test('a piece pasted into a page that was empty fits it at once, and a tile of t
 
 test('a list in a tile shows the rows there is room for, says how many more, and gives them back', async () => {
   const items = Array.from({ length: 12 }, (_, i) => `<li data-marble-id="i${i}" data-marble-part="item { name: words }"><span data-marble-id="i${i}n" data-marble-field="name">Thing ${i + 1}</span></li>`).join('');
-  const page = await open(`<div id="tile" style="width:300px;height:700px"><section data-marble-id="s" data-marble-fit="each box" data-marble-part="shop { items: list of item; n: calc(count(items)) }"><h2 data-marble-id="h" data-marble-hold="firm">Shopping</h2><ul data-marble-id="l" data-marble-field="items">${items}</ul></section></div>`);
+  const page = await open(`<div id="tile" style="width:300px;height:700px"><section data-marble-id="s" data-marble-part="shop { items: list of item; n: calc(count(items)) }"><h2 data-marble-id="h" data-marble-hold="firm">Shopping</h2><ul data-marble-id="l" data-marble-field="items">${items}</ul></section></div>`);
   const seen = () => page.evaluate(() => { const t = document.querySelector('#tile').getBoundingClientRect(), li = [...document.querySelectorAll('#tile li[data-marble-part]')].filter((e) => e.getClientRects().length); return { shown: li.length, past: li.filter((e) => e.getBoundingClientRect().bottom > t.bottom + 1).length, more: document.querySelector('.marble-more')?.textContent || '', title: !!document.querySelector('h2').getClientRects().length }; });
   assert.equal((await seen()).shown, 12);
   await wide(page, '#tile', 300, 200);

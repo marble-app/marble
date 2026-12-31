@@ -122,10 +122,15 @@ in quotes. A choice starts at its first option.
 - a `ul`, `div`, `tbody` or `g` with a `list of` field holds the items. Give it a
   `<template>` with one empty item. A list shown in several places filters:
   `data-marble-field="tasks where status = doing"`; an item moves between them
-  as its value changes, and dragging it between them sets the value.
+  as its value changes, and dragging it between them sets the value. A filter that
+  reads the page around it hides what does not match, so a search box is
+  `find: string, look`, an `input` for it, and `data-marble-field="papers where title contains find"`.
 - an `output` (or any other element) is drawn: `$120`, `May 2`, a ref's name. It
   may be an expression: `data-marble-field="count(tasks where not done)"`. Leave
   its content empty in the file.
+
+`data-marble-when="view = notes"` shows an element only while that holds: tabs, steps,
+"nothing here yet". Declare `view: list | notes, look`. No script hides anything.
 
 `data-marble-do` on a button: `add bills`, `add bills kind=food`, `remove`,
 `set stage=2`, `toggle settled`, `cycle split 1 2`, `up`, `down`, `undo`, `redo`,
@@ -133,9 +138,10 @@ in quotes. A choice starts at its first option.
 
 Expressions: `+ - * /`, `=`, `!=`, `<`, `<=`, `and`, `or`, `not`, `if(c, a, b)`,
 `round(x, 1)`, `min(a, b)`, `max(a, b)`, `days(due)`, `today`, `has(tags, "x")`,
-`contains(title, "x")`, `count(bills)`, `sum(bills.amount where settled)`,
+`title contains find`, `count(bills)`, `sum(bills.amount where settled)`,
 `avg`, `min`, `max` of a list. A name is looked for on the part, then on the
-parts around it. Inside a list's `where`, a name is the item's own and
+parts around it. Spaces only separate words: put `and`, `=` or `contains` between two
+names. Inside a list's `where`, a name is the item's own and
 `parent.name` is the asking part's. `paid-by.name` reads through a ref.
 
 ## Selecting
@@ -180,23 +186,24 @@ themselves: `repeat(auto-fit, minmax(min(100%, 12rem), 1fr))`, `flex-wrap: wrap`
 `max-width: 100%`. No width `@media`, no fixed pixel widths, no margin kept empty
 for something else. Where a layout must change shape, put
 `container-type: inline-size` on what holds it and ask with `@container`, so the
-answer is right in any column and goes along when the element is copied. Then put
-`data-marble-fit="each"` on the outermost element as the net under it: whatever
-inside is too wide or too tight for its place is eased. A row wraps, a grid has
-fewer columns, a table's rows become blocks with its `<th>`s beside the values, a
-week or a drawing keeps its shape and scrolls. Never write `data-marble-eased` in
-the file.
+answer is right in any column and goes along when the element is copied. Under
+that is a net, and it needs nothing written: whatever in a part is too wide or too
+tight for its place is eased. A row wraps, a grid has fewer columns, a table's rows
+become blocks with its `<th>`s beside the values, a week or a drawing keeps its
+shape and scrolls. A row with `overflow-x: auto` is left to scroll, and a part with
+`data-marble-hold="fixed"` is left alone. Never write `data-marble-eased` in the file.
 
-A tile, a pane or anything given a height says `data-marble-fit="each box"`. Mark what must stay
-`data-marble-hold="firm"` and what may go `"yield"`. For words, `data-marble-words="tight"` suits a
-chat bubble, `"fill"` a headline, `"lines 3"` a preview.
+A part alone in a tile or a pane fits its height too. Mark what must stay `data-marble-hold="firm"`
+and what may go `"yield"`. For words, `data-marble-fit="tight"` suits a chat bubble and `"fill"` a
+headline. A preview of three lines is CSS (`-webkit-line-clamp`).
 
 ## Copies and links
 
 Copy with `marbleRecords.copy` or `marble parts copy`, never by hand: it brings what the element
 reads. A copy stands alone. To keep it the same thing as the original, copy with a link, which writes
-`data-marble-link="all with Home bills#rent"`. `with` goes both ways, `from` only follows, `own` keeps
-a value here, `was` lets go. Never write `data-marble-agreed` or `data-marble-both`.
+`data-marble-link="with Home bills#rent"` on the part. `with` goes both ways, `from` only follows, `was`
+lets go. A value that differs says so in the declaration: `spent: money, from Home bills#home.spent`, or
+`note: words, own`. Never write `data-marble-seen` or `data-marble-both`.
 
 ## Rows in a file
 
