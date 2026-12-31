@@ -10,7 +10,7 @@
 // carrier can inline it as it is (runtime/marble.js merges remote words into
 // local unsent typing with the same function the host settles them with).
 //
-//   mergeText(base, ours, theirs) → { text, clean }
+//   mergeText(base, ours, theirs, run, theirRun) → { text, clean, run, theirRun }
 //   diffText(a, b) → [[aStart, aEnd, bStart, bEnd], …]
 //
 // `ours` and `theirs` are each diffed against `base`. A diff of characters alone
@@ -30,11 +30,19 @@
 //     start overlaps it (which comes first is not knowable); changes that only
 //     touch overlap when they touch inside a word;
 //   - two insertions at the same point both apply, theirs first, then ours
-//     (once, if they inserted the same text), and that is clean;
+//     (once, if they inserted the same text and neither is being typed), and
+//     that is clean;
 //   - the same change made on both sides applies once;
 //   - anything else is an overlap: `clean` is false and `text` takes ours for
 //     the overlapping region (theirs everywhere else), so a caller that cannot
 //     fork still gets a deterministic answer.
+// `run` is [start, end] in `ours`: the unbroken typing its writer is in the
+// middle of, which ends at the caret. It says two things a diff cannot see:
+// where among equal letters something was typed, and that an insertion goes on
+// with what was typed there before. What goes on comes first, so nobody's word
+// is parted by somebody else's. `theirRun` is the same for the other side, and
+// the ones that come back are where each is in the merged text.
+//
 // The diff is bounded: past a fixed amount of work (counted, not timed, so the
 // answer is the same on every machine) the unmatched middle of a range is one
 // replacement, which can only make a merge less clean, never wrong.
@@ -156,8 +164,24 @@ function tokenStarts(s) {
   return starts;
 }
 
+// Where a[as, ae) is in b[bs, be) with the edge of a word on the same side in
+// both, counted from bs; or -1. Letters alone are found anywhere.
+function whole(a, as, ae, b, bs, be) {
+  const was = a.slice(as, ae);
+  const now = b.slice(bs, be);
+  const edge = (s, at) => at <= 0 || at >= s.length || isWord(s.charCodeAt(at - 1)) !== isWord(s.charCodeAt(at));
+  const [starts, ends] = [edge(a, as), edge(a, ae)];
+  for (let at = now.indexOf(was); at >= 0; at = now.indexOf(was, at + 1)) {
+    if ((starts && edge(b, bs + at)) || (ends && edge(b, bs + at + was.length))) return at;
+  }
+  return -1;
+}
+
 // Hunks turning `a` into `b`: [aStart, aEnd, bStart, bEnd], in order, disjoint.
-export function diffText(a, b) {
+// `caret`, when known, is where in `b` the last thing typed ends. `kept` is
+// given the stretches of `a` found again in the middle of a change; without it
+// (null) a change is not looked into.
+export function diffText(a, b, caret = -1, kept = []) {
   a = String(a);
   b = String(b);
   const ctx = { work: 0 };
@@ -181,7 +205,29 @@ export function diffText(a, b) {
   const coarse = [];
   diffSeq(ta, 0, ta.length, tb, 0, tb.length, coarse, ctx);
 
-  const hunks = coarse.map(([ts, te, us, ue]) => [sa[ts], sa[te], sb[us], sb[ue]]);
+  // A word that is still whole inside what replaced it ("Rent" → "to Rents") was
+  // added to on either side, and so was not replaced.
+  const hunks = [];
+  for (const [ts, te, us, ue] of coarse) {
+    let [as, ae, bs, be] = [sa[ts], sa[te], sb[us], sb[ue]];
+    while (as < ae && bs < be && a.charCodeAt(as) === b.charCodeAt(bs)) {
+      as++;
+      bs++;
+    }
+    while (ae > as && be > bs && a.charCodeAt(ae - 1) === b.charCodeAt(be - 1)) {
+      ae--;
+      be--;
+    }
+    const was = a.slice(as, ae);
+    const now = b.slice(bs, be);
+    const at = kept && was.length > 1 && now.length > was.length ? whole(a, as, ae, b, bs, be) : -1;
+    const cut = kept && now.length > 1 && was.length > now.length ? whole(b, bs, be, a, as, ae) : -1;
+    if (at >= 0) kept.push([as, ae]);
+    if (cut >= 0) kept.push([as + cut, as + cut + now.length]);
+    if (at >= 0) hunks.push([as, as, bs, bs + at], [ae, ae, bs + at + was.length, be]);
+    else if (cut >= 0) hunks.push([as, as + cut, bs, bs], [as + cut + now.length, ae, be, be]);
+    else hunks.push([as, ae, bs, be]);
+  }
 
   // Each change trimmed to where it differs, slid to its best place, whole pairs.
   const out = [];
@@ -198,7 +244,7 @@ export function diffText(a, b) {
     if (as === ae && bs === be) continue;
     const lo = out.length ? out[out.length - 1][1] : 0;
     const hi = k + 1 < hunks.length ? hunks[k + 1][0] : a.length;
-    if (as === ae || bs === be) [as, ae, bs, be] = slide(a, b, as, ae, bs, be, lo, hi);
+    if (as === ae || bs === be) [as, ae, bs, be] = slide(a, b, as, ae, bs, be, lo, hi, caret);
     while (as > lo && bs > 0 && (isLow(a.charCodeAt(as)) || isLow(b.charCodeAt(bs))) && a.charCodeAt(as - 1) === b.charCodeAt(bs - 1)) {
       as--;
       bs--;
@@ -228,8 +274,9 @@ function edgeScore(x, y) {
 
 // A pure insertion (as === ae) or deletion (bs === be) can sit anywhere its
 // text repeats around it; put it where its edges score best, leftmost on a tie,
-// never past the change before it (`lo`) or the one after it (`hi`).
-function slide(a, b, as, ae, bs, be, lo, hi) {
+// never past the change before it (`lo`) or the one after it (`hi`). Where the
+// caret is known, an insertion that can end there was typed there.
+function slide(a, b, as, ae, bs, be, lo, hi, caret) {
   const ins = as === ae;
   const left = () => (ins ? a.charCodeAt(as - 1) === b.charCodeAt(be - 1) : a.charCodeAt(as - 1) === a.charCodeAt(ae - 1));
   const right = () => (ins ? a.charCodeAt(as) === b.charCodeAt(bs) : a.charCodeAt(as) === a.charCodeAt(ae));
@@ -248,6 +295,7 @@ function slide(a, b, as, ae, bs, be, lo, hi) {
       : ins
         ? edgeScore(a.charCodeAt(as - 1), b.charCodeAt(bs)) + edgeScore(b.charCodeAt(be - 1), a.charCodeAt(as))
         : edgeScore(a.charCodeAt(as - 1), a.charCodeAt(as)) + edgeScore(a.charCodeAt(ae - 1), a.charCodeAt(ae));
+    if (ins && be === caret && !split) return [as, ae, bs, be];
     if (score > bestScore) {
       bestScore = score;
       best = [as, ae, bs, be];
@@ -263,27 +311,66 @@ function slide(a, b, as, ae, bs, be, lo, hi) {
 
 // ------------------------------------------------------------ the merge
 
-// Changes of `side` against base, as [start, end, text, side].
-function hunks(base, other, side) {
-  return diffText(base, other).map(([as, ae, bs, be]) => [as, ae, other.slice(bs, be), side]);
+// Where somebody was typing says exactly what they did: one stretch, ending at
+// the caret. Null when more than that differs.
+function stretch(base, other, run) {
+  const caret = run[1];
+  const k = base.length - (other.length - caret);
+  if (k < 0 || caret > other.length || base.slice(k) !== other.slice(caret)) return null;
+  let s = 0;
+  while (s < k && s < caret && base.charCodeAt(s) === other.charCodeAt(s)) s++;
+  if (s < run[0] && s !== k && s !== caret) return null;
+  return s === k && s === caret ? [] : [[s, k, s, caret]];
 }
 
-export function mergeText(base, ours, theirs) {
+// Changes of `side` against base, as [start, end, text, side, where in `other`].
+function hunks(base, other, side, run, kept) {
+  return ((run && stretch(base, other, run)) ?? diffText(base, other, run ? run[1] : -1, kept)).map(([as, ae, bs, be]) => [as, ae, other.slice(bs, be), side, bs]);
+}
+
+export function mergeText(base, ours, theirs, run = null, theirRun = null) {
   base = String(base ?? '');
   ours = String(ours ?? '');
   theirs = String(theirs ?? '');
-  if (ours === theirs) return { text: ours, clean: true };
-  if (base === theirs) return { text: ours, clean: true };
-  if (base === ours) return { text: theirs, clean: true };
+  // Two people who begin with the same letters have each typed them.
+  if (ours === theirs && !run) return { text: ours, clean: true, ...(run && { run }) };
+  if (base === theirs) return { text: ours, clean: true, ...(run && { run }) };
+  if (base === ours && !run) return { text: theirs, clean: true, ...(theirRun && { theirRun }) };
+
+  // What one side added on both sides of stands only while the other left it
+  // whole: a word they changed the inside of was written over after all.
+  const [keptT, keptO] = [[], []];
+  let hisHunks = hunks(base, theirs, 1, theirRun, keptT);
+  let myHunks = hunks(base, ours, 0, run, keptO);
+  const into = (list, kept) => kept.some(([s, e]) => list.some((h) => h[0] < e && h[1] > s));
+  if (into(myHunks, keptT)) hisHunks = hunks(base, theirs, 1, theirRun, null);
+  if (into(hisHunks, keptO)) myHunks = hunks(base, ours, 0, run, null);
 
   // By start; insertions before ranges at the same start; theirs first.
-  const all = [...hunks(base, theirs, 1), ...hunks(base, ours, 0)].sort(
+  const all = [...hisHunks, ...myHunks].sort(
     (x, y) => x[0] - y[0] || (x[1] - x[0]) - (y[1] - y[0]) || y[3] - x[3],
   );
 
   const parts = [];
+  let out = 0;
   let pos = 0;
   let clean = true;
+  // Where each stretch of either side came to: [from, to, where, whether typed].
+  const came = [[], []];
+  const ahead = [0, 0]; // how much longer each is than the base, up to here
+  const put = (s) => {
+    parts.push(s);
+    out += s.length;
+  };
+  const still = (from, to) => {
+    for (const k of [0, 1]) came[k].push([from + ahead[k], to + ahead[k], out, false]);
+    put(base.slice(from, to));
+  };
+  const place = (h) => {
+    came[h[3]].push([h[4], h[4] + h[2].length, out, true]);
+    ahead[h[3]] = h[4] + h[2].length - h[1];
+    put(h[2]);
+  };
   for (let i = 0; i < all.length; ) {
     const start = all[i][0];
     let end = all[i][1];
@@ -299,39 +386,80 @@ export function mergeText(base, ours, theirs) {
       j++;
     }
     const group = all.slice(i, j);
-    parts.push(base.slice(pos, start));
+    still(pos, start);
     pos = end;
     i = j;
 
     const mine = group.filter((h) => h[3] === 0);
     const yours = group.filter((h) => h[3] === 1);
     if (!mine.length || !yours.length) {
-      for (const h of group) parts.push(h[2]);
+      for (const h of group) place(h);
       continue;
     }
     if (group.every((h) => h[0] === start && h[1] === start)) {
-      // Insertions at one point: theirs, then ours.
+      // Insertions at one point: theirs, then ours, unless ours goes on with
+      // what is already there.
       const t = yours.map((h) => h[2]).join('');
-      const o = mine.map((h) => h[2]).join('');
-      parts.push(t === o ? t : t + o);
+      const first = run && run[0] < mine[0][4];
+      const once = !run && !theirRun && t === mine.map((h) => h[2]).join('');
+      if (!first && !once) yours.forEach(place);
+      mine.forEach(place);
+      if (first) yours.forEach(place);
+      continue;
+    }
+    // Typing that has just been written over ("a" taken back for "b", the space a
+    // browser puts behind a word turning into the next letter), and something put
+    // in where that typing began: what was put in stands before it.
+    const [over, added] = group[0][3] === 0 ? [yours, mine] : [mine, yours];
+    const typed = over === mine ? run : theirRun;
+    if (typed && over.length === 1 && over[0][0] === start && over[0][4] >= typed[0] && added.every((h) => h[0] === start && h[1] === start)) {
+      added.forEach(place);
+      place(over[0]);
       continue;
     }
     const same =
       mine.length === yours.length &&
       mine.every((h, k) => h[0] === yours[k][0] && h[1] === yours[k][1] && h[2] === yours[k][2]);
     if (same) {
-      for (const h of mine) parts.push(h[2]);
+      mine.forEach(place);
+      ahead[1] = ahead[0];
       continue;
     }
     // An overlap: ours for this region.
     clean = false;
     let at = start;
     for (const h of mine) {
-      parts.push(base.slice(at, h[0]), h[2]);
+      still(at, h[0]);
+      place(h);
       at = h[1];
     }
-    parts.push(base.slice(at, end));
+    still(at, end);
+    ahead[1] = yours.at(-1)[4] + yours.at(-1)[2].length - yours.at(-1)[1];
   }
-  parts.push(base.slice(pos));
-  return { text: parts.join(''), clean };
+  still(pos, base.length);
+  const where = (k, r) => [spot(came[k], r[0], 0), spot(came[k], r[1], 1)];
+  return { text: parts.join(''), clean, ...(run && { run: where(0, run) }), ...(theirRun && { theirRun: where(1, theirRun) }) };
+}
+
+// Where a place in one side is now. The two ends of a run hold on to what is in
+// it: what came in beside it stays outside.
+function spot(came, at, end) {
+  const here = came.filter(([from, to]) => from <= at && at <= to);
+  const c = here.find((x) => x[3] && x[end] === at) ?? (end ? here.find((x) => x[0] < at) : here.findLast((x) => x[1] > at)) ?? here[0];
+  return c ? c[2] + at - c[0] : at;
+}
+
+// One side's changes, in order and each on the last, met by several of the
+// other's: `chain` is [{ before, after, run }] on what `text` was made on, and
+// comes back as the same changes on `text`, with `text` as all of them leave it.
+export function mergeOver(chain, text, run = null) {
+  const next = [];
+  let clean = true;
+  for (const w of chain) {
+    const m = mergeText(w.before, text, w.after, run, w.run ?? null);
+    clean &&= m.clean;
+    next.push({ before: text, after: m.text, run: m.theirRun ?? null });
+    ({ text, run = null } = m);
+  }
+  return { text, clean, chain: next, ...(run && { run }) };
 }

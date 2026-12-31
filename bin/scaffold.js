@@ -103,7 +103,7 @@ export function compose(source, wanted) {
 export const STARTERS = ['app', 'bills', 'groceries', 'day', 'jobs', 'recipe', 'savings'];
 
 // A starter with this document's name, ids and script in it.
-function fillIn(template, name, script) {
+export function fillIn(template, name, script) {
   // A title from the file name: `weekly-notes` reads as "Weekly notes".
   const title = name.replace(/[-_]+/g, ' ').replace(/^./, (c) => c.toUpperCase());
   const d = new Date(), two = (n) => String(n).padStart(2, '0');

@@ -135,7 +135,7 @@ import { parseFragment } from 'parse5';
 
 import { ID, escapeAttr, escapeText, parseSource } from './engine.js';
 import { checkIntegrity, checkShapes } from './guard.js';
-import { mergeText } from './merge-text.js';
+import { mergeOver, mergeText } from './merge-text.js';
 
 export { mergeText };
 
@@ -194,7 +194,7 @@ export function seededIds(key) {
   };
 }
 
-function idsInHtml(html) {
+export function idsInHtml(html) {
   const out = [];
   for (const m of String(html).matchAll(ID_ATTR)) if (m[2]) out.push(m[2]);
   return out;
@@ -202,7 +202,7 @@ function idsInHtml(html) {
 
 // ------------------------------------------------------------ reading
 
-function textOf(doc, node) {
+export function textOf(doc, node) {
   if (!node?.loc || node.es < 0) return '';
   const inner = doc.read(node.te, node.es);
   if (!/[<&]/.test(inner)) return inner;
@@ -220,7 +220,7 @@ function textOf(doc, node) {
   return text;
 }
 
-function attrOf(doc, node, lower) {
+export function attrOf(doc, node, lower) {
   const ix = doc.index();
   const at = ix.attrRange(node, lower);
   if (at === null) return null;
@@ -235,12 +235,12 @@ function attrOf(doc, node, lower) {
 }
 
 // Nearest addressed strict ancestor.
-function addressedAbove(node) {
+export function addressedAbove(node) {
   for (let n = node?.p; n; n = n.p) if (n.id !== null) return n.id;
   return null;
 }
 
-function idsUnder(doc, node) {
+export function idsUnder(doc, node) {
   return doc.index().idsUnder(node);
 }
 
@@ -271,7 +271,7 @@ function flatten(concurrent, client) {
     if (!rec || (client != null && rec.client === client)) continue;
     for (const ch of rec.changes ?? []) {
       const look = ch.kind === 'look';
-      out.push({ ...ch, k: look ? ch.as ?? 'attr' : ch.kind, look, v: rec.v, client: rec.client ?? null, by: rec.by ?? null });
+      out.push({ ...ch, k: look ? ch.as ?? 'attr' : ch.kind, look, v: rec.v, client: rec.client ?? null, by: rec.by ?? null, who: rec.who ?? null });
     }
   }
   return out;
@@ -304,7 +304,25 @@ function footprintsOfChange(w) {
 
 // ------------------------------------------------------------ the batch
 
-class Rebase {
+// One writer's words with what others did to them, each change exactly as it was
+// made and in the order it landed, and what the writer did in between with it.
+// `theirs` is [{ v, before, after, run }], `own` [{ v, text, run }], both oldest
+// first. Null where the steps do not join up, so something else was done here.
+export function foldOver(theirs, own, text, run = null) {
+  own = [...own];
+  let chain = [];
+  const over = (v) => { while (own.length && (v === null || own[0].v < v)) { const s = own.shift(); chain = mergeOver(chain, s.text, s.run ?? null).chain; } };
+  for (const w of theirs) {
+    over(w.v ?? 0);
+    const last = chain.at(-1)?.after;
+    if (last !== undefined && last !== (w.before ?? '')) return null;
+    chain.push({ before: w.before ?? '', after: w.after, run: w.run ?? null });
+  }
+  over(null);
+  return mergeOver(chain, text, run);
+}
+
+export class Rebase {
   constructor(doc, { client, by, batch, concurrent, own }) {
     this.doc = doc;
     this.client = client ?? null;
@@ -326,7 +344,11 @@ class Rebase {
     // one, and the text it had put in each element by then.
     this.rename = new Map(Object.entries(own?.names ?? {})); // sender's id → the id it has now
     this.mine = new Map(Object.entries(own?.texts ?? {})); // sender's id → { v, text }
+    this.said = [...(own?.said ?? [])]; // [{ id, v, text, run }], every one of them in order
+    this.told = []; // this batch's
     this.wrote = new Map(); // sender's id → the text this batch puts in it, or null
+    this.mineAttrs = new Map(Object.entries(own?.attrs ?? {})); // "id name" → { v, value }, as `mine`
+    this.gave = new Map(); // "id name" → the value this batch gives it
     this.lost = new Map(); // id an earlier dropped op would have made → reason
     this.memo = new Map();
     this.reload = false;
@@ -525,7 +547,7 @@ class Rebase {
       dropped: this.dropped,
       fixIds,
       record: { client: this.client, by: this.by, changes: this.changes },
-      own: { names: Object.fromEntries(this.rename), texts: Object.fromEntries(this.wrote) },
+      own: { names: Object.fromEntries(this.rename), texts: Object.fromEntries([...this.wrote].filter(([, text]) => text === null)), attrs: Object.fromEntries(this.gave), ...(this.told.length ? { said: this.told } : {}), ...(this.aside?.size ? { aside: Object.fromEntries(this.aside) } : {}) },
       source: doc.source,
       lww: this.lww,
       ...(this.reload ? { reload: true } : {}),
@@ -542,8 +564,8 @@ class Rebase {
   }
 
   renamed(raw) {
-    if (!this.rename.size) return { ...raw };
-    const op = { ...raw };
+    const { on, ...op } = raw; // which version it was written on is for this only
+    if (!this.rename.size) return op;
     for (const f of ['id', 'parentId', 'beforeId']) {
       if (op[f] != null && this.rename.has(op[f])) op[f] = this.rename.get(op[f]);
     }
@@ -560,10 +582,19 @@ class Rebase {
     const op = this.renamed(raw);
     if (raw.type === 'setText') this.wrote.set(raw.id, String(raw.text ?? ''));
     else if (raw.type === 'setInner') this.wrote.set(raw.id, null);
-    if (!this.live) return this.apply(op, i, raw);
+    else if (raw.type === 'setAttr' && !raw.look && String(raw.value ?? '').length < 2000) this.gave.set(`${raw.id} ${String(raw.name).toLowerCase()}`, raw.value);
+    if (!this.live && !this.ownSides) {
+      if (raw.type === 'setText') this.told.push({ id: raw.id, text: String(raw.text ?? ''), ...(raw.run ? { run: raw.run } : {}) });
+      return this.apply(op, i, raw);
+    }
     // The sender's copy applied this op, whatever happens to it here.
     this.footprintFixes(raw);
     const result = this.decide(op, i, raw);
+    if (raw.type === 'setText') {
+      const said = { id: raw.id, text: String(raw.text ?? ''), ...(raw.run ? { run: raw.run } : {}) };
+      this.said.push({ ...said, v: Infinity });
+      this.told.push(said);
+    }
     // An op on an element the host knows by another name (re-minted in a fork
     // or a collision): what it changed sits under that name, which the sender
     // does not have, so the nearest element it does know by name goes back.
@@ -659,11 +690,31 @@ class Rebase {
     return this.apply(op, i, raw);
   }
 
+  // What others changed in an element and the sender had not seen. Words come
+  // with the version they were written on (`on`), which a page can put later than
+  // the batch's: by the time they go out it has merged in all it has heard.
+  unseenBy(raw, pred) {
+    return this.content((w) => pred(w) && !(Number.isInteger(raw?.on) && w.v <= raw.on));
+  }
+
+  // The sender's words with everything the others wrote there, each exactly as it
+  // was done and in the order it landed: the same steps every page takes with
+  // them. What the sender did there since, and before this, goes first.
+  wordsWith(op, raw, texts, theirs) {
+    const id = raw?.id ?? op.id;
+    if (texts.every((w) => w.after !== undefined)) {
+      const m = foldOver(texts, this.said.filter((s) => s.id === id && !(Number.isInteger(raw?.on) && s.v <= raw.on)), op.text, raw?.run ?? null);
+      if (m) return m;
+    }
+    const mine = this.mine.get(id);
+    return mergeText(mine && mine.v > (texts[0].v ?? 0) ? mine.text : texts[0].before ?? '', op.text, theirs, raw?.run);
+  }
+
   setText(op, i, raw) {
     const x = op.id;
     const why = this.missing(x);
     if (why) return this.drop(i, why, op);
-    const structural = this.content((w) => (w.k === 'inner' && w.id === x) || this.inside(w, x));
+    const structural = this.unseenBy(raw, (w) => (w.k === 'inner' && w.id === x) || this.inside(w, x));
     if (structural.length) return this.conflict(op, i, raw, structural[structural.length - 1]);
     // Addressed children the sender's copy did not have (it could not have sent
     // this otherwise): concurrent changes put them there, however indirectly.
@@ -671,16 +722,13 @@ class Rebase {
       const last = this.content(() => true).pop() ?? this.W[this.W.length - 1];
       return this.conflict(op, i, raw, last);
     }
-    const texts = this.content((w) => w.k === 'text' && w.id === x);
+    const texts = this.unseenBy(raw, (w) => w.k === 'text' && w.id === x);
     if (!texts.length) return this.apply(op, i, raw);
     const theirs = textOf(this.doc, this.node(x));
-    // A batch sent before the last one was answered was typed on top of what
-    // that one said, so that is what its changes are measured from.
-    const mine = this.mine.get(raw?.id);
-    const merged = mergeText(mine && mine.v > (texts[0].v ?? 0) ? mine.text : texts[0].before ?? '', op.text, theirs);
+    const merged = this.wordsWith(op, raw, texts, theirs);
     if (merged.clean) {
       if (merged.text !== op.text) this.fix(x);
-      return this.apply({ ...op, text: merged.text }, i, raw);
+      return this.apply({ ...op, text: merged.text, ...(merged.run ? { run: merged.run } : {}) }, i, raw);
     }
     return this.conflict(op, i, raw, texts[texts.length - 1]);
   }
@@ -760,6 +808,9 @@ class Rebase {
   // Fresh ids for these in the markup; the sender's later ops follow them.
   remint(html, ids) {
     const fresh = new Map(ids.map((id) => [id, this.mint()]));
+    // On the copy, what others did to the element that has the name may have
+    // gone to the sender's one.
+    if (this.live) for (const id of ids) if (this.W.some((w) => w.id === id)) this.fix(this.parentOf(id));
     for (const [from, to] of fresh) this.rename.set(from, to);
     return html.replace(ID_ATTR, (m, q, id) => (fresh.has(id) ? `data-marble-id=${q}${fresh.get(id)}${q}` : m));
   }
@@ -1170,8 +1221,18 @@ class Rebase {
     if (!raw || !this.live) return;
     for (const o of this.footprints(raw)) {
       for (const w of this.wfp) for (const id of this.interact(o, w)) this.need(id);
+      // Taken out and put back since: the copy lost what this op did there when
+      // it went, and got back what was there before.
+      for (const id of new Set([o.x, o.p, o.mv, o.from, o.to])) if (id != null) for (const a of this.returned(id)) this.need(a);
     }
     this.formatFixes(raw);
+  }
+
+  // The elements others put in that hold `id`, which the sender knew before.
+  returned(id) {
+    this.putIn ??= new Set(this.W.filter((w) => w.k === 'insert').flatMap((w) => w.added ?? []));
+    const in_ = [...this.putIn].filter((a) => this.ancEver(a, id));
+    return in_.length ? [...in_, id] : NONE;
   }
 
   interact(o, w) {
@@ -1205,6 +1266,8 @@ class Rebase {
     // Two moves where one lands inside what the other moves: in one order
     // that is a cycle the copy cannot apply.
     if (o.mv && w.mv && (this.ancEver(o.mv, w.to) || this.ancEver(w.mv, o.to))) return [o.from, o.to, w.from, w.to];
+    // The copy carried it off inside something else, to a place that has gone.
+    if (o.mv && w.mv && o.to != null && !this.has(o.to) && this.ancEver(o.mv, w.mv)) return [o.from, o.to, w.from, w.to];
     // The copy removed what something was moved out of.
     if (!o.inn && !o.mv && w.mv && !w.inn && this.ancEver(o.out, w.from)) return [w.to];
     // The copy removed where something was moved into: the move fails there.
@@ -1281,14 +1344,17 @@ class Rebase {
         const holder = b ? b.p : this.node(op.parentId);
         if (holder) {
           const parent = holder.id ?? addressedAbove(holder);
-          const was = new Set(holder.c.map((c) => c.id));
-          const count = holder.c.length;
+          // A row put in a table sits in a <tbody> the parser made for it.
+          const kidsOf = (n) => n.c.flatMap((c) => (c.id === null && !c.loc ? kidsOf(c) : [c]));
+          const before = kidsOf(holder);
+          const was = new Set(before.map((c) => c.id));
+          const count = before.length;
           const text = String(op.html).trim();
           const anonText = !(text.startsWith('<') && text.endsWith('>'));
           const nl = !b && this.endInsertBreaks(holder);
           finish = () => {
             const h = op.beforeId != null ? this.node(op.beforeId)?.p : this.node(op.parentId);
-            const kids = h ? h.c : [];
+            const kids = h ? kidsOf(h) : [];
             const added = kids.filter((c) => c.id !== null && !was.has(c.id)).map((c) => c.id);
             const anon = anonText || kids.length - count > added.length;
             for (const id of added) this.lastParent.set(id, parent);

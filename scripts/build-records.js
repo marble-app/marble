@@ -7,8 +7,8 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lib/records');
-const ORDER = ['expr', 'decl', 'core', 'parts', 'look', 'tools', 'select', 'fit', 'ease', 'reflow', 'shape', 'panels', 'runtime'];
-const PAGE = new Set(['select', 'fit', 'ease', 'reflow', 'shape', 'panels', 'runtime']); // only a page that runs the runtime needs these
+const ORDER = ['expr', 'decl', 'core', 'parts', 'look', 'tools', 'select', 'fit', 'ease', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'runtime'];
+const PAGE = new Set(['select', 'fit', 'ease', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'runtime']); // only a page that runs the runtime needs these
 
 function transform(name, src) {
   const exported = [];
@@ -31,6 +31,11 @@ const bundle = (names) => names.map((n) => transform(n, strip(fs.readFileSync(pa
   .replace(/<\/(script)/gi, '<\\/$1')
   .replace(/<!--/g, '<\\!--');
 const out = `// Marble records runtime ${'2'} (marble ${pkg.version}). Built by scripts/build-records.js from lib/records; edit those.\n(() => {\nif (window.marbleRecords) return;\n${bundle(ORDER)}\n__m_runtime.start(window);\n})();\n`;
+// A page gets this put into it by whatever makes the page, often with a plain
+// `html.replace(mark, runtime)`, where these mean something else, and always in
+// a <script>, which the last two would end.
+const unsafe = out.match(/.{0,40}(?:\$[&`'$]|<\/script|<!--).{0,20}/i);
+if (unsafe) throw new Error(`the bundle cannot be put into a page as it is: ${unsafe[0]}`);
 fs.writeFileSync(path.join(DIR, 'marble-records.js'), out);
 console.log(`lib/records/marble-records.js: ${out.length} bytes`);
 

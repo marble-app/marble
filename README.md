@@ -185,6 +185,22 @@ and sends them on like anyone else's.
 
 [How Marble works](docs/HOW-IT-WORKS.md) is the long version.
 
+## Working with other people
+
+Open the page from another computer or a phone on your network, at your computer's address
+and the same port, and both of you can use it at once. What they change appears as they change it, with their letter on it for a
+moment. Reading is never shown, and your own line and caret stay where they are.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/together-choice-dark.webp">
+  <img src="https://raw.githubusercontent.com/marble-app/marble/main/docs/figures/together-choice-light.webp" alt="Two people renamed one bill. The page offers Use yours, Keep this and Keep both, and shows the bill as it would be with Keep both." width="620">
+</picture>
+
+If two of you change the same thing, both answers are kept, and pointing at one shows the
+page with it. You can keep your changes to yourself until you share them, work on a part
+while others go on, and point at any line of the history (⌥H) to see what it changed and
+take it back. [Working together](docs/COLLABORATION.md) shows how it works.
+
 ## Working with a coding agent
 
 `marble init` writes the rules for `.mrbl` files where your agent already looks for them.
@@ -221,12 +237,13 @@ notes, a calculator.
 It does not suit a public site with accounts, because its host believes whoever can reach
 it. It does not suit more data than one page can hold, because the app is one file. And it
 is early: the format can still change between versions, so keep anything you cannot lose
-in git as well. Apps made with 0.3 still run in 0.4.
+in git as well. Apps made with 0.3 and 0.4 still run in 0.5.
 
 ## More to read
 
 - [Quickstart](docs/QUICKSTART.md): your first app, your agent, and undo
 - [The language](docs/LANGUAGE.md): everything an element can say about itself
+- [Working together](docs/COLLABORATION.md): how changes are merged, shown, kept back and taken back
 - [How Marble works](docs/HOW-IT-WORKS.md): the edit path, the format and the example apps
 - [Configuration](docs/CONFIG.md): ports, folders, and a model for the chat box inside a page
 - [Specification](SPEC.md): the principles, the roadmap and the open questions

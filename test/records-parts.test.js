@@ -101,6 +101,22 @@ test('a row copied out arrives in a list of one and keeps working where it is pa
   assert.equal(applyOps(p.source, p.undo).replace(/\s+/g, ''), note.replace(/\s+/g, ''));
 });
 
+test('an open choice between two people stays in the document it is about', () => {
+  const both = `data-marble-both='[{"of":"data-cost","v":"450","by":"person","who":"Ben","client":"x1"}]'`;
+  const open = trip.replace('data-marble-id="r1"', `data-marble-id="r1" ${both}`);
+  assert.notEqual(open, trip);
+  const c = copy(open, 'r1', { from: 'Trip' });
+  assert.doesNotMatch(c.html, /data-marble-both|Ben/, 'the copy has what is in effect, and nobody’s name');
+  const p = paste(app('<h1 data-marble-id="n1">Sam’s note</h1>'), c.html.replace('data-marble-key="flights"', `data-marble-key="flights" ${both}`), { parent: 'b' });
+  assert.doesNotMatch(p.source, /"of":"data-cost"/, 'nor does one come in with a paste');
+  // A new row made in the shape of one that has a choice open has none.
+  const one = app(list('p', 'Book flights').replace('data-status="todo"', `data-status="todo" ${both.replace('data-cost', 'data-status')}`));
+  const add = change(one, { do: 'add', collection: 'trip/tasks', values: { title: 'Buy sunscreen' } });
+  assert.equal(add.refused, false, add.says);
+  assert.match(add.source, /Buy sunscreen/);
+  assert.equal(add.source.split('data-marble-both=').length, 2, 'only the first still has it');
+});
+
 test('something inside a record keeps the record’s values itself', () => {
   const src = app(`<ul data-marble-records="tasks" data-marble-id="l">
       <li data-marble-record data-status="todo" data-cost="40" data-marble-id="r">

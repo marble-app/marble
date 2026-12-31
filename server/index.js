@@ -15,6 +15,8 @@ import path from 'node:path';
 import { applyOps } from './patcher.js';
 import { changesOf, planTakeBack } from './changes.js';
 import { createTouched, diffSources, idsOfOps, mergeOps, mergeWrite } from './collab.js';
+import { rebaseBoth, nameOfAgent } from './both.js';
+import { createDrafts } from './drafts.js';
 import { createLedger, frameOf, settleFixes, shaOf } from './ledger.js';
 import { openDocument } from './engine.js';
 import { applyBatch, rebaseBatch } from './sync.js';
@@ -27,7 +29,7 @@ import {
   readCheckpoint,
   writeAtomic,
 } from './history.js';
-import { ROOT, appPath, appsDir, displayPath, exists, isValidName, logDir } from './paths.js';
+import { ROOT, appPath, appsDir, displayPath, documentOf, exists, isValidKey, isValidName, logDir } from './paths.js';
 import { chooseProvider, loadProvider } from './providers/index.js';
 import { safeIds } from '../lib/records/merge.js';
 import { canon, namedOps, reidentify } from './reidentify.js';
@@ -57,11 +59,67 @@ const ledger = createLedger();
 const touched = createTouched();
 const listeners = new Map();
 
-function enqueue(name, task) {
+// A document and everybody's own versions of it take turns together, because a
+// change to one is a change to the others.
+function enqueue(key, task) {
+  const name = documentOf(key);
   const next = (writeQueues.get(name) ?? Promise.resolve()).then(task, task);
   writeQueues.set(name, next.catch(() => {}));
   return next;
 }
+
+// Somebody's own version of a document, and the parts of it they are holding.
+const drafts = createDrafts({
+  ledger,
+  take: (key) => take(key),
+  write: (key, source, was) => save(key, source, was),
+  checkpoint: (name, source, by) => checkpoint(name, source, { label: 'shared', by }).catch((err) => console.error(`[marble] could not checkpoint ${name}: ${err.message}`)),
+  heard: (key, entry) => broadcast(key, entry),
+  changed: (name, soon) => tellTogether(name, soon),
+});
+async function save(key, source, was = null) {
+  lastKnown.set(key, source);
+  try { await writeAtomic(appPath(key), source); } catch (err) { if (was === null) lastKnown.delete(key); else lastKnown.set(key, was); throw err; }
+}
+// Who holds what and who has a version of their own, for every page of the
+// document. Typing in a copy changes it many times a second; the news waits.
+const told = new Map();
+function tellTogether(name, soon = false) {
+  if (soon && told.has(name)) return;
+  clearTimeout(told.get(name));
+  told.set(name, setTimeout(() => {
+    told.delete(name);
+    enqueue(name, () => drafts.state(name)).then((state) => {
+      for (const [key, set] of listeners) if (documentOf(key) === name) for (const l of set) l.res.write(`event: together\ndata: ${JSON.stringify(seenBy(state, l.me))}\n\n`);
+    }).catch((err) => console.error(`[marble] ${name}: ${err.message}`));
+  }, soon ? 400 : 0));
+}
+// The id a browser keeps for itself says whose edits are whose, so nobody else is
+// told it: each page hears which of the things on the list are its own.
+const seenBy = (state, me) => {
+  const one = ({ me: whose, ...x }) => ({ ...x, mine: whose === me });
+  return { ...state, areas: state.areas.map(one), drafts: state.drafts.map(one) };
+};
+const isHere = (name, me) => [...listeners].some(([key, set]) => documentOf(key) === name && [...set].some((l) => l.me === me));
+
+// What nobody is there to do: offer what somebody left behind in a held part,
+// and let go of a part whose holder has gone.
+const TICK = Number(process.env.MARBLE_TOGETHER_TICK) || 1000;
+const AWAY = { offer: 3 * TICK, part: 120 * TICK, agent: 600 * TICK };
+const goneSince = new Map();
+setInterval(() => {
+  for (const name of new Set([...drafts.names()])) {
+    enqueue(name, async () => {
+      const s = await drafts.of(name), now = Date.now();
+      for (const d of [...s.drafts]) if (d.kind === 'area' && !d.offered && !d.kept && !d.left && now - d.touched > AWAY.offer && !isHere(name, d.me)) await drafts.offer(d);
+      for (const a of [...s.areas]) {
+        if (isHere(name, a.me)) { goneSince.delete(a.id); continue; }
+        if (!goneSince.has(a.id)) goneSince.set(a.id, now);
+        if (now - goneSince.get(a.id) > (a.by === 'person' ? AWAY.part : AWAY.agent)) { goneSince.delete(a.id); await drafts.release(name, a.id); }
+      }
+    }).catch((err) => console.error(`[marble] ${name}: ${err.message}`));
+  }
+}, TICK).unref();
 
 function injectCarrier(html, name, v) {
   // The carrier, and after it the vocabulary reader. Serving a *reader* is not
@@ -72,8 +130,10 @@ function injectCarrier(html, name, v) {
     `<script src="/runtime/marble.js" data-marble-app="${name}" data-marble-transient></script>`,
     '<script src="/runtime/affords.js" data-marble-transient></script>',
   ].join('\n');
-  // The number these bytes have, and that this host's streams are plain events.
-  const meta = `<meta name="marble-version" content="${v}" data-marble-streams="events" data-marble-transient>`;
+  // The number these bytes have, that this host's streams are plain events, how
+  // often (ms) typing may be sent, and that it keeps both sides of a clash,
+  // private versions and held parts.
+  const meta = `<meta name="marble-version" content="${v}" data-marble-streams="events" data-marble-live="70" data-marble-together data-marble-transient>`;
   const top = html.match(/<head\b[^>]*>/i) || html.match(/<html\b[^>]*>/i) || html.match(/<!doctype[^>]*>/i);
   const at = top ? top.index + top[0].length : 0;
   html = html.slice(0, at) + meta + html.slice(at);
@@ -106,16 +166,15 @@ async function readBody(req, limit = 5 * 1024 * 1024) {
 // gesture ends up fighting itself mid-drag. Every other tab is showing a document
 // that has moved underneath it and has to be told.
 function broadcast(name, entry) {
-  const frame = sse(entry);
-  for (const listener of listeners.get(name) ?? []) if (!entry.client || listener.id !== entry.client) listener.res.write(frame);
+  for (const listener of listeners.get(name) ?? []) if (!entry.client || listener.id !== entry.client) listener.res.write(sse(frameOf(entry, listener.me)));
 }
-const sse = (entry) => `id: ${entry.v}\nevent: batch\ndata: ${JSON.stringify(frameOf(entry))}\n\n`;
+const sse = (frame) => `id: ${frame.v}\nevent: batch\ndata: ${JSON.stringify(frame)}\n\n`;
 
-function broadcastPresence(name, data, { except = null } = {}) {
-  const payload = `event: presence\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const listener of listeners.get(name) ?? []) {
+function broadcastPresence(key, data, { except = null, me = null } = {}) {
+  const name = documentOf(key);
+  for (const [k, set] of listeners) if (documentOf(k) === name) for (const listener of set) {
     if (except && listener.id === except) continue;
-    listener.res.write(payload);
+    listener.res.write(`event: presence\ndata: ${JSON.stringify(me === null ? data : { ...data, mine: listener.me === me })}\n\n`);
   }
 }
 
@@ -308,6 +367,91 @@ async function listDocs() {
   return docs.filter(Boolean).sort((a, b) => b.modified - a.modified);
 }
 
+// Whose it is: `me` tells one person's browsers from another's and is shown to
+// nobody; `who` is the name they gave, if they gave one.
+function whoIn(url, client, by) {
+  const who = (url.searchParams.get('who') ?? '').replace(/[\s<>"]+/g, ' ').trim().slice(0, 40) || null;
+  const me = url.searchParams.get('me') ?? '';
+  // An agent that gives no name goes by its own: `agent:claude` is Claude.
+  return { who: who ?? nameOfAgent(by), me: /^[\w:-]{1,64}$/.test(me) ? me : client ?? (who ? `by:${who}` : `by:${by ?? 'person'}`) };
+}
+// What a page has heard of and not shown: { version: [the ops of it] }.
+function unseenIn(said) {
+  if (!said) return null;
+  try {
+    const u = JSON.parse(said);
+    const out = Object.entries(u).filter(([v, l]) => /^\d+$/.test(v) && Array.isArray(l) && l.every(Number.isInteger));
+    return out.length ? Object.fromEntries(out) : null;
+  } catch { return null; }
+}
+const answerOf = (next, ops, { v, fixes, reload }) => ({ v, sha: shaOf(next.source), applied: next.ops?.length ?? ops.length, bytes: bytesOf(next.source), ops: next.ops ?? [], forks: (next.forks ?? []).map((f) => f.id ?? f), dropped: next.dropped ?? [], fixes, ...(next.lww?.length ? { over: [...new Set(next.lww)] } : {}), ...(next.sides?.length ? { sides: next.sides } : {}), ...(reload || next.reload ? { reset: true } : {}) });
+
+// Typing goes out a few letters at a time. One place to go back to is enough for
+// a run of it.
+const typing = new Map();
+function goesOnTyping(name, client, ops) {
+  const at = ops.length === 1 && ops[0].type === 'setText' && client ? `${client} ${ops[0].id}` : null;
+  const last = typing.get(name), now = Date.now();
+  const goesOn = at !== null && last?.at === at && now - last.t < 2000 && now - last.since < 20_000;
+  typing.set(name, { at, t: now, since: goesOn ? last.since : now });
+  return goesOn;
+}
+
+const bothLanes = (a, b) => ({ ...b, names: { ...a.names, ...b.names }, aside: { ...a.aside, ...b.aside } });
+
+// A batch made in somebody's own version.
+async function landInCopy(key, ops, ask, by) {
+  const name = documentOf(key);
+  const d = await drafts.draftOf(key);
+  if (!d) {
+    // It has been shared, or let go of, since this was made. What was made in it
+    // after that goes on in the document, which has the rest.
+    const was = await drafts.closedAs(key);
+    const { source, v } = await take(name);
+    if (source === null) throw new Error(`there is no document "${name}"`);
+    if (!was || was.how !== 'landed') return { v, sha: shaOf(source), applied: 0, ops: [], forks: [], dropped: ops.map((_, index) => ({ index, reason: 'let go' })), fixes: [], reset: true, moved: name };
+    const next = rebaseBoth(openDocument(source), ops, { client: ask.client, by: ask.by, who: ask.who, batch: ask.batch ?? undefined, concurrent: await ledger.missed(name, was.v, ask.client), own: bothLanes(await drafts.after(was), await ledger.own(name, was.v, ask.client)) });
+    const entry = await ledger.landed(name, { batch: ask.batch, client: ask.client, by, who: ask.who, me: ask.me, source: next.source, ops: next.ops, record: next.record, own: next.own, note: ask.note, change: ask.change, back: ask.back }, next.source !== source && (() => save(name, next.source, source)));
+    broadcast(name, entry);
+    await drafts.catchUpAll(name);
+    const answer = { ...answerOf(next, ops, { v: entry.v, fixes: [], reload: true }), moved: name };
+    await ledger.answered(key, ask.batch, answer);
+    return answer;
+  }
+  if ((await take(key)).source === null) throw new Error('that version could not be read');
+  const { next, doc, entry } = await drafts.edit(d, ops, { ...ask, by });
+  const { fixes, reload } = ask.base === null ? { fixes: [], reload: false } : settleFixes(doc, next.fixIds ?? [], next.forks);
+  const answer = answerOf(next, ops, { v: entry.v, fixes, reload });
+  await ledger.answered(key, ask.batch, answer);
+  return answer;
+}
+
+// What a page can ask for about who works where.
+async function together(name, { do: what, draft: id = null, part = null, ids = [], label = null, pieces = null }, me) {
+  const refuse = (says) => { throw Object.assign(new Error(says), { status: 409 }); };
+  const d = id === null ? null : (await drafts.of(name)).drafts.find((x) => x.id === id) ?? null;
+  const only = Array.isArray(pieces) ? pieces.map(String) : null;
+  if (what === 'hold') return drafts.hold(name, { ...me, ids: ids.map(String).slice(0, 200), label: label ? String(label).slice(0, 80) : null });
+  if (what === 'let go') {
+    const a = await drafts.areaOf(name, part) ?? (await drafts.of(name)).areas.find((x) => x.me === me.me);
+    if (a && a.me !== me.me) refuse('Only whoever holds a part can let go of it.');
+    if (a) await drafts.release(name, a.id);
+    return {};
+  }
+  if (what === 'keep mine') { const n = await drafts.open(name, { ...me, kind: 'mine' }); return { draft: { id: n.id, key: n.key } }; }
+  if (!d) return { gone: true };
+  // Whose it is, and whoever holds a part it was offered for.
+  const own = d.me === me.me, holds = Boolean(d.offered) && (await drafts.of(name)).areas.some((a) => a.me === me.me);
+  if (what === 'take') return holds || own ? drafts.takeIn(d, only) : refuse('That version was not offered to you.');
+  if (what === 'leave') return holds || own ? drafts.leave(d) : refuse('That version was not offered to you.');
+  if (!own) refuse('That version is somebody else’s.');
+  if (what === 'offer') return drafts.offer(d);
+  if (what === 'share') return drafts.share(d);
+  if (what === 'withdraw') return drafts.withdraw(d);
+  if (what === 'drop') { await drafts.close(name, d, 'dropped'); return {}; }
+  return refuse(`There is nothing called "${what}" to ask for.`);
+}
+
 const server = http.createServer(async (req, res) => {
   // A request line that is no address ("//") is answered, not thrown: an error
   // out here ends the host.
@@ -347,7 +491,7 @@ const server = http.createServer(async (req, res) => {
     // against it has to read.
     if (route === '/source' && req.method === 'GET') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
       const { source, v } = await current(name);
       if (source === null) return json(res, 404, { error: `there is no document "${name}"` });
       return send(res, 200, source, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Marble-Version': String(v) });
@@ -370,8 +514,10 @@ const server = http.createServer(async (req, res) => {
 
     if (route.startsWith('/a/')) {
       const name = decodeURIComponent(route.slice(3));
-      if (!isValidName(name)) return send(res, 400, 'bad app name');
+      if (!isValidKey(name)) return send(res, 400, 'bad app name');
       const { source: html, v } = await current(name);
+      // Somebody's own version that is over: the document has what was shared.
+      if (html === null && name.includes('~') && await drafts.closedAs(name)) return send(res, 302, '', { Location: `/a/${documentOf(name)}` });
       if (html === null) return send(res, 404, `no app "${name}"`);
       return send(res, 200, injectCarrier(html, name, v), {
         'Content-Type': 'text/html; charset=utf-8',
@@ -381,38 +527,43 @@ const server = http.createServer(async (req, res) => {
 
     if (route === '/events') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return send(res, 400, 'bad app name');
+      if (!isValidKey(name)) return send(res, 400, 'bad app name');
       res.writeHead(200, {
         'Content-Type': 'text/event-stream',
         'Cache-Control': 'no-store',
         Connection: 'keep-alive',
       });
       res.write(': connected\n\n');
-      const client = { id: url.searchParams.get('client'), res };
+      const client = { id: url.searchParams.get('client'), me: whoIn(url, url.searchParams.get('client'), 'person').me, res };
       if (!listeners.has(name)) listeners.set(name, new Set());
       listeners.get(name).add(client);
       // Anything that landed between the version this page has and the stream
       // opening. It is listening already, and a number it has seen is ignored.
       const seen = req.headers['last-event-id'] ?? url.searchParams.get('since');
       if (/^\d+$/.test(seen ?? '')) {
-        const { v, batches } = await ledger.since(name, Number(seen));
+        const { v, batches } = await ledger.since(name, Number(seen), client.me);
         if (batches) for (const b of batches) { if (!b.client || b.client !== client.id) res.write(sse(b)); } else res.write(sse({ v, ops: null }));
       }
+      enqueue(name, () => drafts.state(documentOf(name))).then((state) => res.write(`event: together\ndata: ${JSON.stringify(seenBy(state, client.me))}\n\n`)).catch(() => {});
       req.on('close', () => {
         listeners.get(name)?.delete(client);
         if (client.id) touched.drop(name, client.id);
+        if (client.id) broadcastPresence(name, { client: client.id, gone: true }, { except: client.id });
       });
       return;
     }
 
     if (route === '/presence' && req.method === 'POST') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
       const client = url.searchParams.get('client');
       const body = JSON.parse(await readBody(req));
       const ids = Array.isArray(body?.ids) ? body.ids.map(String) : [];
       touched.note(name, client, ids);
-      broadcastPresence(name, { client, ids }, { except: client });
+      // Being somewhere and working there are different news: `mode` says which
+      // it is, and a page has no need to draw the first.
+      const by = authorOf(url.searchParams.get('by'), client), said = whoIn(url, client, by);
+      broadcastPresence(name, { client, ids, mode: body?.mode === 'write' ? 'write' : 'look', ...(by ? { by } : {}), ...(said.who ? { who: said.who } : {}) }, { except: client, me: said.me });
       return json(res, 200, { ok: true });
     }
 
@@ -421,7 +572,7 @@ const server = http.createServer(async (req, res) => {
     if (route === '/intents' && req.method === 'GET') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
       const id = url.searchParams.get('id');
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
 
       const log = await fsp
         .readFile(path.join(logDir(), `${name}.intents.jsonl`), 'utf8')
@@ -439,7 +590,7 @@ const server = http.createServer(async (req, res) => {
 
     if (route === '/ops' && req.method === 'POST') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
       const client = url.searchParams.get('client');
       const by = authorOf(url.searchParams.get('by'), client);
 
@@ -456,20 +607,39 @@ const server = http.createServer(async (req, res) => {
 
       const ops = JSON.parse(await readBody(req));
       if (!Array.isArray(ops)) return json(res, 400, { error: 'expected an array of ops' });
+      const ask = {
+        client, by: by === 'page' ? 'person' : (by ?? 'person').split(':')[0], batch, base, ...about,
+        ...whoIn(url, client, by),
+        // The page can show two answers to one question, so neither is thrown away.
+        both: url.searchParams.get('both') === '1',
+        unseen: unseenIn(url.searchParams.get('unseen')),
+      };
 
       const result = await enqueue(name, async () => {
         // Sent before, and its answer never arrived: it lands once.
         const already = await ledger.seen(name, batch);
         if (already) return already;
+        if (name.includes('~')) return landInCopy(name, ops, ask, by);
         const { source, v: at } = await take(name);
         if (source === null) throw new Error(`there is no document "${name}"`);
         const doc = openDocument(source);
-        const who = { client, by: by === 'page' ? 'person' : (by ?? 'person').split(':')[0], batch: batch ?? undefined };
+        const who = { client, by: ask.by, who: ask.who, batch: batch ?? undefined };
+        // To a part somebody else is holding: it becomes a version of the
+        // sender's own, which is offered to whoever holds it.
+        const missed = async () => (base === null ? { concurrent: [] } : { concurrent: await ledger.missed(name, base, client, ask.unseen), own: await ledger.own(name, base, client, ask.unseen) });
+        const to = await drafts.divert(name, ops, { ...ask, by, kind: ask.by }, missed);
+        if (to) {
+          const answer = { v: at, sha: shaOf(source), applied: to.ops.length, bytes: bytesOf(source), ops: [], forks: [], dropped: to.dropped, fixes: [], reset: true, drafted: { id: to.d.id, key: to.d.key, v: to.entry.v, part: to.area.id, by: to.area.who } };
+          await ledger.answered(name, batch, answer);
+          return answer;
+        }
+        const past = await missed();
         // A batch that says which version it was made on is rebased over what
         // its sender had not seen. One that does not is compared with what
         // every other open page has touched, where records settle what they can.
         let next;
-        if (base !== null) next = rebaseBatch(doc, ops, { ...who, concurrent: await ledger.missed(name, base, client), own: await ledger.own(name, base, client) });
+        if (ask.both) next = rebaseBoth(doc, ops, { ...who, ...past });
+        else if (base !== null) next = rebaseBatch(doc, ops, { ...who, ...past });
         else {
           const settled = safeIds(source, ops);
           const others = isSettled(ops, settled) ? [] : touched.except(name, client).filter((id) => !settled.has(id));
@@ -478,9 +648,9 @@ const server = http.createServer(async (req, res) => {
         }
         const { fixes, reload } = base === null ? { fixes: [], reload: false } : settleFixes(doc, next.fixIds ?? [], next.forks);
         const changed = next.source !== source;
-        if (changed) {
-          // Before the write, so the state being replaced is the one you can get
-          // back to. A failure here must not cost the edit, only the restore point.
+        // Before the write, so the state being replaced is the one you can get
+        // back to. A failure here must not cost the edit, only the restore point.
+        if (changed && !(url.searchParams.get('typing') === '1' && goesOnTyping(name, client, next.ops ?? ops))) {
           await checkpoint(name, source, { label: 'ops', ops: next.ops ?? ops, by }).catch((err) =>
             console.error(`[marble] could not checkpoint ${name}: ${err.message}`),
           );
@@ -490,18 +660,16 @@ const server = http.createServer(async (req, res) => {
         let v = at;
         if (changed || fixes.length || reload || (base !== null && base !== at)) {
           const forked = base === null && next.forks.length;
-          const entry = await ledger.landed(name, { batch, client: forked ? null : client, by, source: next.source, ops: next.ops, record: next.record, own: next.own, ...about }, changed && (async () => {
-            lastKnown.set(name, next.source);
-            try { await writeAtomic(appPath(name), next.source); } catch (err) { lastKnown.set(name, source); throw err; }
-          }));
+          const entry = await ledger.landed(name, { batch, client: forked ? null : client, by, who: ask.who, me: ask.me, source: next.source, ops: next.ops, record: next.record, own: next.own, ...about }, changed && (() => save(name, next.source, source)));
           if (changed) {
             await logOps(name, next.ops ?? ops, by).catch((err) => console.error(`[marble] could not log ${name}: ${err.message}`));
             touched.note(name, client, idsOfOps(ops));
           }
           v = entry.v;
           broadcast(name, entry);
+          await drafts.catchUpAll(name);
         }
-        const answer = { v, sha: shaOf(next.source), applied: next.ops?.length ?? ops.length, bytes: bytesOf(next.source), ops: next.ops ?? [], forks: next.forks.map((f) => f.id ?? f), dropped: next.dropped ?? [], fixes, ...(next.lww?.length ? { over: [...new Set(next.lww)] } : {}), ...(reload || next.reload ? { reset: true } : {}) };
+        const answer = answerOf(next, ops, { v, fixes, reload });
         await ledger.answered(name, batch, answer);
         return answer;
       });
@@ -509,12 +677,36 @@ const server = http.createServer(async (req, res) => {
       return json(res, 200, { ok: true, ...result });
     }
 
+    // Who is holding what, and who has a version of their own; and asking for
+    // either (server/drafts.js).
+    if (route === '/together' && req.method === 'GET') {
+      const name = url.searchParams.get('app') ?? DEFAULT_APP;
+      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      return json(res, 200, await enqueue(name, async () => {
+        const id = url.searchParams.get('draft');
+        if (id === null) return seenBy(await drafts.state(name), url.searchParams.get('me'));
+        const d = (await drafts.of(name)).drafts.find((x) => x.id === id);
+        if (!d) return { pieces: [], gone: true };
+        const only = url.searchParams.get('pieces')?.split(',').filter(Boolean) ?? null;
+        return { ...(await drafts.plan(d, only)), pieces: (await drafts.pieces(d)).map(({ id: at, what, picks }) => ({ id: at, what, ops: picks.flatMap(({ e, ops: n }) => n.map((i) => e.ops[i])) })) };
+      }));
+    }
+    if (route === '/together' && req.method === 'POST') {
+      const name = url.searchParams.get('app') ?? DEFAULT_APP;
+      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      const body = JSON.parse(await readBody(req));
+      const client = url.searchParams.get('client');
+      const by = authorOf(url.searchParams.get('by'), client);
+      const me = { ...whoIn(url, client, by), by: by === 'page' ? 'person' : (by ?? 'person').split(':')[0], client };
+      return json(res, 200, { ok: true, ...(await enqueue(name, () => together(name, body, me))) });
+    }
+
     // What a page that has seen version `since` still has to hear.
     if (route === '/ops' && req.method === 'GET') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
       await current(name);
-      return json(res, 200, await ledger.since(name, Number(url.searchParams.get('since') ?? NaN)));
+      return json(res, 200, await ledger.since(name, Number(url.searchParams.get('since') ?? NaN), url.searchParams.get('me')));
     }
 
     // What you can get back to, and going back to it. Restoring is an ordinary
@@ -523,7 +715,7 @@ const server = http.createServer(async (req, res) => {
     // rather than reload.
     if (route === '/history' && req.method === 'GET') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
       return json(res, 200, await listCheckpoints(name));
     }
 
@@ -532,10 +724,13 @@ const server = http.createServer(async (req, res) => {
     // it takes back (`back=`), so a person and an agent do it the same way.
     if (route === '/changes' && req.method === 'GET') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
       const { source, v } = await current(name);
       if (source === null) return json(res, 404, { error: `there is no document "${name}"` });
-      const entries = await ledger.all(name);
+      // In somebody's own version: what is in it, and what the document had had
+      // when it began. The numbers go on from one to the other.
+      const d = name.includes('~') ? await drafts.draftOf(name) : null;
+      const entries = d ? [...(await ledger.all(documentOf(name))).filter((e) => e.v <= d.start), ...(await ledger.all(name)).filter((e) => e.v > d.start)] : await ledger.all(name);
       const take = url.searchParams.get('take');
       if (take !== null) {
         if (!/^\d+(,\d+)*$/.test(take)) return json(res, 400, { error: 'bad change' });
@@ -557,7 +752,7 @@ const server = http.createServer(async (req, res) => {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
       const id = url.searchParams.get('id') ?? '';
       const sha = url.searchParams.get('sha');
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
       if (!/^[\w-]{1,64}$/.test(id)) return json(res, 400, { error: 'bad element id' });
       if (sha !== null && !/^(now|[0-9a-f]{64})$/.test(sha)) return json(res, 400, { error: 'bad version' });
       const { source } = await current(name);
@@ -571,7 +766,7 @@ const server = http.createServer(async (req, res) => {
 
     if (route === '/restore' && req.method === 'POST') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
       const sha = url.searchParams.get('sha');
       if (!/^[0-9a-f]{64}$/.test(sha ?? '')) return json(res, 400, { error: 'bad checkpoint' });
 
@@ -595,6 +790,7 @@ const server = http.createServer(async (req, res) => {
         });
         await logOps(name, ops, by).catch(() => {});
         broadcast(name, entry);
+        if (!name.includes('~')) await drafts.catchUpAll(name);
         return { restored: true, bytes: bytesOf(wanted) };
       });
 
@@ -611,7 +807,7 @@ const server = http.createServer(async (req, res) => {
     // than switched, so nothing that already works has to change to keep working.
     if (route === '/intent' && req.method === 'POST') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
 
       const request = JSON.parse(await readBody(req));
 
@@ -662,7 +858,7 @@ const server = http.createServer(async (req, res) => {
     // thinking about it.
     if (route === '/zoom' && req.method === 'POST') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
-      if (!isValidName(name)) return json(res, 400, { error: 'bad app name' });
+      if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
 
       const request = JSON.parse(await readBody(req));
 
@@ -744,7 +940,11 @@ function whole(before, source, ops, who) {
 
 // The document and its number, with anything written to the file by somebody
 // else taken in first. `take` is for inside the document's queue.
-const current = (name) => enqueue(name, () => take(name));
+const current = (name) => enqueue(name, async () => {
+  const at = await take(name);
+  if (!name.includes('~') && at.source !== null) await drafts.catchUpAll(name);
+  return at;
+});
 async function take(name) {
   const read = () => fsp.readFile(appPath(name), 'utf8').catch(() => null);
   let source = await read();
@@ -816,6 +1016,16 @@ async function take(name) {
       if (next?.ops) { landing = next; source = said.source; }
     } catch (err) {
       console.error(`[marble] could not say what changed in ${name}: ${err.message}`);
+    }
+  }
+  // To a part somebody is holding, like any other change to one: the file keeps
+  // what that part said, and the change is offered to whoever holds it.
+  if (landing.ops?.length && !name.includes('~')) {
+    lastKnown.set(name, source);
+    if (await drafts.touches(name, known, landing.ops)) {
+      await save(name, known, known);
+      await drafts.divert(name, landing.ops, { client: null, by: 'agent', who: null, me: 'by:outside', batch: null }, async () => ({ concurrent: [] }));
+      return take(name);
     }
   }
   lastKnown.set(name, source);

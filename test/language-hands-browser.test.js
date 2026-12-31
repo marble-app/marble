@@ -203,7 +203,7 @@ test('a paste written to get past the check does nothing when it lands, and noth
   await page.context().close();
 });
 
-test('a change to something another person has just removed is said to be left out', async () => {
+test('something removed by one person and changed by another stays, with who removed it, until somebody decides', async () => {
   const li = (id) => `<li data-marble-id="${id}" data-marble-part="item { name: words; done: yes/no }"><span data-marble-id="${id}n" data-marble-field="name">${id}</span></li>`;
   const page = await open(`<section data-marble-id="s" data-marble-part="box { items: list of item }"><ul data-marble-id="l" data-marble-field="items">${li('a')}${li('c')}</ul></section>`);
   const other = await (await browser.newContext()).newPage();
@@ -214,7 +214,14 @@ test('a change to something another person has just removed is said to be left o
   await page.evaluate(() => window.marbleRecords.do({ do: 'remove', record: { id: 'c' } }));
   await until(async () => !/data-marble-id="c"/.test(await page.file()), 'the item gone');
   await other.context().setOffline(false);
-  await other.waitForFunction(() => /your change was left out/.test(document.querySelector('[data-marble-says]')?.textContent || ''), null, { timeout: 15000 });
+  for (const p of [page, other]) {
+    await p.waitForFunction(() => {
+      const c = document.querySelector('[data-marble-id="c"]');
+      return c?.hasAttribute('data-done') && JSON.parse(c.getAttribute('data-marble-both') || '[]').some((e) => e.of === 'gone');
+    }, null, { timeout: 15000 });
+  }
+  // Removing it now, having seen the change, is an ordinary removal.
+  await page.evaluate(() => window.marbleRecords.do({ do: 'remove', record: { id: 'c' } }));
   await until(() => other.evaluate(() => !document.querySelector('[data-marble-id="c"]')), 'the item gone there too');
   await other.context().close();
   await page.shut();

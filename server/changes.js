@@ -25,11 +25,11 @@
 // Taking a take-back back does the change again, so there is no second list of
 // things to redo.
 
-import { parseHTML, serialize } from '../lib/records/dom-lite.js';
-import { splitTop } from '../lib/records/decl.js';
+import { parseHTML } from '../lib/records/dom-lite.js';
 import { check } from '../lib/records/node.js';
 import { openDocument } from './engine.js';
 import { mergeText } from './merge-text.js';
+import { BOTH, idsIn, kindOf, lineKey, linesOf, mergeAttr, without } from './pieces.js';
 import { applyBatch, attrOfElement, placeOfElement, textOfElement } from './sync.js';
 
 const ID = 'data-marble-id';
@@ -82,6 +82,8 @@ export function changesOf(entries, { source = null, limit = 100, within = null }
       vs: es.map((e) => e.v),
       t: es.at(-1).t,
       by: es[0].by ?? 'outside',
+      ...(es[0].who ? { who: es[0].who } : {}),
+      ...(es[0].client ? { client: es[0].client } : {}),
       what: describe(es, names),
       ...(es.some((e) => e.note) ? { note: es.findLast((e) => e.note).note } : {}),
       ids,
@@ -96,10 +98,11 @@ export function changesOf(entries, { source = null, limit = 100, within = null }
 
 const clip = (s, n = 48) => { const t = String(s ?? '').replace(/\s+/g, ' ').trim(); return t.length > n ? `${t.slice(0, n - 1).trimEnd()}…` : t; };
 const plain = (html) => { try { const d = parseHTML(`<!doctype html><body>${html}</body>`); for (const x of d.querySelectorAll('script, style, template')) x.remove(); return clip(d.body.textContent); } catch { return ''; } };
-const kindOf = (part) => String(part ?? '').split('{')[0].trim();
 const say = (name) => String(name).replace(/^data-(marble-)?/, '').replace(/[-_]/g, ' ');
 
 // What an element is called: its kind and its first words, or its words alone.
+// What a piece of markup is called, before or after it is on a page.
+const called = (html) => { try { const el = parseHTML(`<!doctype html><body>${html}</body>`).body.firstElementChild, t = el?.hasAttribute(PART) ? [...el.querySelectorAll('[data-marble-field]')].find((x) => x.closest(`[${PART}]`) === el) : null; return t?.textContent.trim() ? clip(t.textContent, 32) : clip(plain(html), 32); } catch { return ''; } };
 function readNames(source) {
   let doc = null;
   return (id) => {
@@ -115,16 +118,7 @@ function readNames(source) {
   };
 }
 
-export function lineKey(line) {
-  const act = line.match(/^do\s+([^\s:]+)\s*:/);
-  if (act) return `do ${act[1]}`;
-  const name = line.slice(0, line.indexOf(':')).trim();
-  return name === 'must' ? line.replace(/\s+/g, ' ') : name;
-}
-const linesOf = (text) => {
-  const s = String(text ?? '').trim(), i = s.indexOf('{');
-  return i < 0 ? [] : splitTop(s.slice(i + 1, s.endsWith('}') ? -1 : undefined), ';').map((l) => l.replace(/\s+/g, ' '));
-};
+export const describeChanges = (entries, source) => describe(entries.filter((e) => e.reset || targetsOf(e).length), readNames(source));
 
 // One line per thing, so a list of a feature's forty ops still reads.
 function describe(entries, names) {
@@ -143,13 +137,15 @@ function describe(entries, names) {
       else if (c.kind === 'insert') {
         const html = String(e.ops?.[c.op]?.html ?? '');
         const kind = kindOf(html.match(/^[^>]*?\sdata-marble-part="([^"]*)"/)?.[1]);
-        tell(`${k}${c.op}`, /^\s*<script/i.test(html) ? 'Added code' : /^\s*<style/i.test(html) ? 'Added styles' : `Added ${kind || ''}${kind && plain(html) ? ' ' : ''}${plain(html) ? `“${clip(plain(html), 32)}”` : kind ? '' : 'an element'}`);
-      } else if (c.kind === 'remove') { const kind = kindOf(String(c.before ?? '').match(/^[^>]*?\sdata-marble-part="([^"]*)"/)?.[1]); tell(k, `Removed ${kind ? `${kind} ` : ''}${plain(c.before) ? `“${clip(plain(c.before), 32)}”` : kind ? '' : 'an element'}`.trim()); }
+        tell(`${k}${c.op}`, /^\s*<script/i.test(html) ? 'Added code' : /^\s*<style/i.test(html) ? 'Added styles' : `Added ${kind || ''}${kind && called(html) ? ' ' : ''}${called(html) ? `“${called(html)}”` : kind ? '' : 'an element'}`);
+      } else if (c.kind === 'remove') { const kind = kindOf(String(c.before ?? '').match(/^[^>]*?\sdata-marble-part="([^"]*)"/)?.[1]); tell(k, `Removed ${kind ? `${kind} ` : ''}${called(c.before) ? `“${called(c.before)}”` : kind ? '' : 'an element'}`.trim()); }
       else if (c.kind === 'move') tell(k, `Moved ${names?.(c.id)?.words ? `“${names(c.id).words}”` : 'an element'}`);
       else if (c.kind === 'attr' && nameOf(c) === PART) {
         const a = new Map(linesOf(was).map((l) => [lineKey(l), l])), b = new Map(linesOf(op.value).map((l) => [lineKey(l), l]));
         for (const [n, l] of b) if (a.get(n) !== l) tell(`${kindOf(op.value)} ${n}`, `Every ${kindOf(op.value)} ${a.has(n) ? 'changed' : 'has'} ${l}`);
         for (const n of a.keys()) if (!b.has(n)) tell(`${kindOf(was)} ${n}`, `No ${kindOf(was)} has ${n} any more`);
+      } else if (c.kind === 'attr' && nameOf(c) === BOTH) {
+        tell(k, `${whose(c.id)}${op.value == null ? 'Chose one of two answers' : 'Kept two answers'}`);
       } else if (c.kind === 'attr') {
         if (nameOf(c) === 'style' || nameOf(c) === 'class') { tell(k, `${whose(c.id)}Changed how it looks`); continue; }
         const v = (x) => (x === null || x === undefined ? 'nothing' : x === '' ? 'yes' : clip(x, 32));
@@ -162,46 +158,6 @@ function describe(entries, names) {
 }
 
 // ------------------------------------------------------------------ taking back
-
-// Three sets of keyed pieces brought together: what `ours` did to `base`, done
-// to `theirs`. Null when both changed one piece differently.
-function mergeKeyed(base, ours, theirs, key) {
-  const of = (list) => new Map(list.map((x) => [key(x), x]));
-  const b = of(base), o = of(ours), t = of(theirs);
-  const out = [...theirs];
-  for (const k of new Set([...b.keys(), ...o.keys()])) {
-    if (b.get(k) === o.get(k)) continue;
-    if (t.get(k) === o.get(k)) continue;
-    if (t.get(k) !== b.get(k)) return null;
-    const at = out.findIndex((x) => key(x) === k);
-    if (!o.has(k)) out.splice(at, 1);
-    else if (at >= 0) out[at] = o.get(k);
-    else { // back where it stood: after the piece that came before it
-      const was = ours.slice(0, ours.findIndex((x) => key(x) === k)).reverse().map((x) => out.findIndex((y) => key(y) === key(x))).find((i) => i >= 0);
-      out.splice(was === undefined ? 0 : was + 1, 0, o.get(k));
-    }
-  }
-  return out;
-}
-function mergeAttr(name, base, ours, theirs) {
-  if (theirs === null) return undefined;
-  if (name === PART && base && ours && kindOf(base) === kindOf(theirs)) {
-    const m = mergeKeyed(linesOf(base), linesOf(ours), linesOf(theirs), lineKey);
-    return m ? `${kindOf(theirs)} { ${m.join('; ')} }` : undefined;
-  }
-  if (name === 'class') { const w = (s) => String(s ?? '').split(/\s+/).filter(Boolean); const m = mergeKeyed(w(base), w(ours), w(theirs), (x) => x); return m ? m.join(' ') || null : undefined; }
-  if (name === 'style') { const w = (s) => splitTop(s ?? '', ';'); const m = mergeKeyed(w(base), w(ours), w(theirs), (x) => x.split(':')[0].trim().toLowerCase()); return m ? m.join('; ') || null : undefined; }
-  return undefined;
-}
-
-const idsIn = (html) => [...String(html ?? '').matchAll(/data-marble-id="([^"]+)"/g)].map((m) => m[1]);
-// Markup going back in, without the pieces of it that live elsewhere by now.
-function without(html, gone) {
-  if (!gone.length) return html;
-  const doc = parseHTML(`<!doctype html><html><head></head><body>${html}</body></html>`);
-  for (const id of gone) doc.body.querySelector(`[${ID}="${id}"]`)?.remove();
-  return doc.body.childNodes.map(serialize).join('');
-}
 
 const inverseOf = (op, c) => {
   switch (c.kind) {
@@ -217,6 +173,8 @@ const inverseOf = (op, c) => {
 
 export function planTakeBack(source, entries, vs, { settle = true } = {}) {
   const want = new Set(vs);
+  // Old typing is one line for several versions (ledger.js): it goes back whole.
+  for (const e of entries) if (e.from) { let any = want.has(e.v); for (let v = e.from; v < e.v; v += 1) if (want.delete(v)) any = true; if (any) want.add(e.v); }
   const mine = entries.filter((e) => want.has(e.v));
   if (!mine.length || mine.length < want.size) return { refused: true, says: 'That change is too old: the host no longer keeps what it replaced.' };
   if (mine.some((e) => !e.ops || !e.record)) return { refused: true, says: 'That change rewrote the whole document. Go back to the version before it instead.' };

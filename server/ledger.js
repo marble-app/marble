@@ -10,7 +10,7 @@
 //
 // One line per batch is appended to `.marble/<name>.batches.jsonl`:
 //
-//   { v, t, batch, client, by, sha, ops, record, own?, undid?, reset?, note?, change?, back? }
+//   { v, t, batch, client, by, who?, me?, sha, ops, record, own?, undid?, reset?, note?, change?, back?, draft?, of?, aside?, from? }
 //
 //   ops     what was applied, as the other pages apply it; null for a change
 //           that could not be said as ops, which a page answers by reading the
@@ -26,6 +26,15 @@
 //   note    what the sender said it was doing, in words
 //   change  a name the sender gave several batches that are one change
 //   back    the versions this batch takes back (server/changes.js)
+//   who     whose it is, by name, when they gave one
+//   me      whose it is, by the name their browser keeps to itself
+//   draft   it was made in somebody's own version, and came from there
+//           (server/drafts.js)
+//   of      in somebody's own version: this is version `of` of the document
+//   aside   and these of its ops are not in effect there: [what about, number]
+//   shown   what the others were about
+//   from    the first of the versions this line stands for: typing that went out
+//           a few letters at a time is one line once it is old
 //   undid   the version just before, whose line was written and whose document
 //           was not
 //
@@ -83,9 +92,9 @@ export function createLedger() {
     }
     doc.bytes += line.length;
   }
-  async function add(name, doc, { batch = null, client = null, by = null, sha, ops, record = null, own = null, undid = null, note = null, change = null, back = null }) {
-    const said = own && (Object.keys(own.names).length || Object.keys(own.texts).length) ? { own } : {};
-    const entry = { v: doc.v + 1, t: Date.now(), batch, client, by, sha, ops, record, ...said, ...(undid ? { undid } : {}), ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back?.length ? { back } : {}), ...(ops ? {} : { reset: true }) };
+  async function add(name, doc, { batch = null, client = null, by = null, sha, ops, record = null, own = null, undid = null, note = null, change = null, back = null, who = null, me = null, draft = null, of = null, aside = null, shown = null }) {
+    const said = own && [own.names, own.texts, own.attrs, own.said, own.aside, own.sides, own.inners].some((x) => x && Object.keys(x).length) ? { own } : {};
+    const entry = { v: doc.v + 1, t: Date.now(), batch, client, by, ...(who ? { who } : {}), ...(me ? { me } : {}), sha, ops, record, ...said, ...(undid ? { undid } : {}), ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back?.length ? { back } : {}), ...(draft ? { draft } : {}), ...(of ? { of } : {}), ...(aside?.length ? { aside } : {}), ...(shown?.length ? { shown } : {}), ...(ops ? {} : { reset: true }) };
     await write(name, doc, entry);
     doc.v = entry.v;
     doc.sha = entry.sha;
@@ -93,10 +102,17 @@ export function createLedger() {
     return entry;
   }
 
+  // Somebody's own version is measured from where it began, so what came after
+  // that is kept while it is open, and all of what is in it, up to a limit.
+  const holds = new Map(); // name → the version to keep from
+  const hold = (name, v) => { if (v === null) holds.delete(name); else holds.set(name, v); };
+
   async function trim(name, doc) {
-    if (doc.entries.length <= KEEP * 1.5 && doc.bytes <= KEEP_BYTES) return;
+    const most = holds.has(name) ? KEEP * 5 : KEEP;
+    if (doc.entries.length <= most * 1.5 && doc.bytes <= KEEP_BYTES) return;
+    if (!name.includes('~')) doc.entries = squash(doc.entries, Date.now() - SETTLED);
     let bytes = 0, from = doc.entries.length;
-    while (from > 0 && doc.entries.length - from < KEEP) {
+    while (from > 0 && (doc.entries.length - from < KEEP || (doc.entries.length - from < most && doc.entries[from - 1].v > holds.get(name)))) {
       bytes += JSON.stringify(doc.entries[from - 1]).length + 1;
       if (bytes > KEEP_BYTES / 2 && from < doc.entries.length) break;
       from -= 1;
@@ -133,8 +149,9 @@ export function createLedger() {
   }
 
   // The document as it is first found.
-  async function begin(name, source) {
+  async function begin(name, source, v = null) {
     const doc = await of(name);
+    if (v !== null) doc.v = v;
     const entry = { v: doc.v, t: Date.now(), batch: null, client: null, by: null, sha: shaOf(source), ops: [], record: null };
     await write(name, doc, entry);
     doc.sha = entry.sha;
@@ -183,51 +200,96 @@ export function createLedger() {
     }
   }
 
-  // What a batch made on version `base` has not seen: the records of everything
-  // after it by anybody else, oldest first.
-  async function missed(name, base, client) {
-    const doc = await of(name);
-    if (base >= doc.v) {
-      // The page is ahead of the host, whose own count was lost: go on from the
-      // page's number, so no number is ever given out twice.
-      if (base > doc.v && base - doc.v < 10_000) doc.v = base;
-      return [];
-    }
-    const after = doc.entries.filter((e) => e.v > base);
-    if (after.length !== doc.v - base) return [UNKNOWN];
-    const others = after.filter((e) => e.client !== client || !client);
-    const records = others.filter((e) => e.record).map((e) => ({ ...e.record, v: e.v }));
-    return records.length < others.length ? [UNKNOWN, ...records] : records;
-  }
-
-  // What the sender's own batches since `base` did that it had not heard of when
-  // it made this one: { names, texts: { id: { v, text } } }.
-  async function own(name, base, client) {
-    const out = { names: {}, texts: {} };
-    if (!client) return out;
-    for (const e of (await of(name)).entries) {
-      if (e.v <= base || e.client !== client || !e.own) continue;
-      Object.assign(out.names, e.own.names);
-      for (const [id, text] of Object.entries(e.own.texts)) if (text === null) delete out.texts[id]; else out.texts[id] = { v: e.v, text };
-    }
-    return out;
-  }
+  // What a batch made on version `base` has not seen, and what the sender's own
+  // batches since did that it had not heard of when it made this one.
+  const others = (client) => (e) => !client || e.client !== client || Boolean(e.of);
+  const missed = async (name, base, client, unseen = null) => missedIn(await of(name), base, others(client), unseen);
+  const own = async (name, base, client, unseen = null) => ownIn(await of(name), base, (e) => !others(client)(e), unseen);
 
   // What a page that has seen `since` still has to hear.
-  async function since(name, at) {
+  async function since(name, at, me = null) {
     const doc = await of(name);
     const after = doc.entries.filter((e) => e.v > at);
-    if (!Number.isInteger(at) || at < 0 || at > doc.v || after.length !== doc.v - at || after.some((e) => !e.ops)) return { v: doc.v, reset: true };
-    return { v: doc.v, batches: after.map(frameOf) };
+    if (!Number.isInteger(at) || at < 0 || at > doc.v || spanOf(after) !== doc.v - at || after.some((e) => !e.ops)) return { v: doc.v, reset: true };
+    return { v: doc.v, batches: after.map((e) => frameOf(e, me)) };
   }
 
   // Everything kept, oldest first, for whoever asks what has changed.
   const all = async (name) => (await of(name)).entries;
 
-  return { of, all, landed, begin, lastText, seen, answered, missed, own, since };
+    // A copy that is over: nothing of it is kept.
+  async function drop(name) { docs.delete(name); holds.delete(name); await fsp.rm(fileOf(name), { force: true }); }
+
+  return { of, all, landed, begin, lastText, seen, answered, missed, own, since, hold, drop };
 }
 
-export const frameOf = ({ v, batch, client, by, ops, note }) => ({ v, batch, client, by, ops, ...(note ? { note } : {}) });
+// What a page is told of a change. `mine` when the same person made it on another
+// of their pages; who `me` is stays with the host.
+export const frameOf = ({ v, from, batch, client, by, who, me: whose, ops, note, change, back, draft }, me = null) => ({ v, ...(from ? { from } : {}), batch, client, by, ...(who ? { who } : {}), ...(whose && whose === me ? { mine: true } : {}), ops, ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back ? { back } : {}), ...(draft ? { draft } : {}) });
+
+export const afterOf = (c, ops) => { const op = c.kind === 'text' || c.kind === 'inner' ? ops?.[c.op] : null, after = op?.id !== c.id ? undefined : c.kind === 'text' && op.type === 'setText' ? op.text : c.kind === 'inner' && op.type === 'setInner' ? op.html : undefined; return after === undefined ? c : { ...c, after, ...(op.run ? { run: op.run } : {}) }; };
+
+// The records of everything after `base` that `other` says is somebody else's,
+// oldest first. `unseen` is what the page has heard of and not shown, by
+// version: { v: [the ops of it, by number] }.
+export function missedIn(doc, base, other, unseen = null) {
+  if (base >= doc.v && !unseen) {
+    // The page is ahead of the host, whose own count was lost: go on from the
+    // page's number, so no number is ever given out twice.
+    if (base > doc.v && base - doc.v < 10_000) doc.v = base;
+    return [];
+  }
+  const entries = doc.entries.filter((e) => e.v > base || unseen?.[e.v]);
+  const whole = spanOf(entries.filter((e) => e.v > base)) === doc.v - base && Object.keys(unseen ?? {}).every((v) => entries.some((e) => e.v === Number(v)));
+  const theirs = entries.filter(other);
+  const records = theirs.filter((e) => e.record).map((e) => {
+    const only = e.v <= base ? unseen[e.v] : null;
+    // Words come with what they were changed to, and where in them their writer was.
+    const changes = (only ? e.record.changes.filter((c) => only.includes(c.op)) : e.record.changes).map((c) => afterOf(c, e.ops));
+    return { ...e.record, who: e.who ?? null, v: e.v, changes };
+  });
+  return whole && records.length === theirs.length ? records : [UNKNOWN, ...records];
+}
+
+// { names, texts: { id: { v, text } }, attrs, aside, sides, inners, said }: see sync.js.
+// `inners` is every markup its writer gave an element of words, in order, from as
+// far back as the oldest thing it has not shown: { id, v, html | text, run }.
+export function ownIn(doc, base, mine, unseen = null) {
+  const out = { names: {}, texts: {}, attrs: {}, aside: {}, sides: [], inners: [], said: [] };
+  const from = Math.min(base, ...Object.keys(unseen ?? {}).map((v) => Number(v) - 1));
+  for (const e of doc.entries) {
+    if (e.v <= from || !mine(e)) continue;
+    for (const x of e.own?.said ?? []) out.inners.push({ ...x, v: e.v });
+    for (const x of e.own?.inners ?? []) out.inners.push({ ...x, v: e.v });
+    if (e.v <= base || !e.own) continue;
+    Object.assign(out.names, e.own.names);
+    Object.assign(out.aside, e.own.aside);
+    out.sides.push(...(e.own.sides ?? []));
+    for (const { id, text, run } of e.own.said ?? []) { out.texts[id] = { v: e.v, text }; out.said.push({ id, v: e.v, text, ...(run ? { run } : {}) }); }
+    for (const [id, text] of Object.entries(e.own.texts ?? {})) if (text === null) delete out.texts[id]; else out.texts[id] = { v: e.v, text };
+    for (const [key, value] of Object.entries(e.own.attrs ?? {})) out.attrs[key] = { v: e.v, value };
+  }
+  return out;
+}
+
+// How many versions these lines stand for.
+const spanOf = (entries) => entries.reduce((n, e) => n + e.v - (e.from ?? e.v) + 1, 0);
+
+// Typing goes out several times a second. Once nobody can still be behind it, a
+// run of it in one element by one writer is one line: what was there before the
+// run, and what was there after.
+const SETTLED = 120_000;
+export function squash(entries, before = Infinity) {
+  const typed = (e) => e.t < before && e.batch && !e.back && !e.undid && e.ops?.length === 1 && e.ops[0].type === 'setText' && e.record?.changes.length === 1 && e.record.changes[0].kind === 'text';
+  const out = [];
+  for (const e of entries) {
+    const p = out.at(-1);
+    const goesOn = p && typed(p) && typed(e) && p.client === e.client && p.by === e.by && p.who === e.who && p.change === e.change && p.note === e.note && p.draft === e.draft && !p.of && !e.of && p.ops[0].id === e.ops[0].id && e.t - p.t < 30_000;
+    if (goesOn) out[out.length - 1] = { ...e, from: p.from ?? p.v, record: { ...e.record, changes: [{ ...e.record.changes[0], before: p.record.changes[0].before }] } };
+    else out.push(e);
+  }
+  return out;
+}
 
 // The elements a sender has to put right after its batch met others', as they
 // are now: [{ id, html }], outermost only. A forked element is answered under

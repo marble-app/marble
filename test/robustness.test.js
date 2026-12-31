@@ -398,3 +398,14 @@ test('a generated handler that writes the page and files nothing is refused', ()
   );
   assert.match(messages(dead), /changes the page but never calls window\.marble\.op/);
 });
+
+test('the doctor reads the answers people have not chosen between, and says when one cannot be read', () => {
+  const on = (v, id = 'data-marble-id="p"') => findings(`<!doctype html><html><body data-marble-id="b"><p ${id} data-marble-both='${v}'>x</p></body></html>`).filter((f) => /data-marble-both/.test(f.message));
+  assert.deepEqual(on('[{"of":"words","v":"y","by":"person"},{"of":"gone","by":"agent","who":"Claude"},{"of":"place","to":{"parent":"b","before":null}}]'), [], 'an open choice is nothing wrong');
+  for (const [v, says] of [['oops', /not a JSON list/], ['[]', /empty list/], ['[{"v":"y"}]', /what it is about/], ['[{"of":"words"}]', /nothing in it/], ['[{"of":"place"}]', /say where/]]) {
+    assert.equal(on(v).length, 1, v);
+    assert.match(on(v)[0].message, says);
+    assert.equal(on(v)[0].level, 'error');
+  }
+  assert.match(on('[{"of":"words","v":"y"}]', '')[0].message, /nobody can choose/);
+});
