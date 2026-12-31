@@ -452,6 +452,93 @@ async function together(name, { do: what, draft: id = null, part = null, ids = [
   return refuse(`There is nothing called "${what}" to ask for.`);
 }
 
+// One batch of edits: placed over what its sender had not seen, written, and
+// told to everybody else. `url` is the address it was sent to, which says who
+// made it, on which version and what for.
+async function takeOps(name, url, ops) {
+  const client = url.searchParams.get('client');
+  const by = authorOf(url.searchParams.get('by'), client);
+
+  const batch = url.searchParams.get('batch');
+  const said = url.searchParams.get('base');
+  const base = /^\d+$/.test(said ?? '') ? Number(said) : null;
+  // What the sender says about it: in words, as part of a larger change, or
+  // as the taking back of earlier ones.
+  const about = {
+    note: (url.searchParams.get('note') ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || null,
+    change: /^[\w:.-]{1,64}$/.test(url.searchParams.get('change') ?? '') ? url.searchParams.get('change') : null,
+    back: (url.searchParams.get('back') ?? '').split(',').filter((x) => /^\d+$/.test(x)).map(Number).slice(0, 2000),
+  };
+
+  if (!Array.isArray(ops)) throw new Error('expected an array of ops');
+  const ask = {
+    client, by: by === 'page' ? 'person' : (by ?? 'person').split(':')[0], batch, base, ...about,
+    ...whoIn(url, client, by),
+    // The page can show two answers to one question, so neither is thrown away.
+    both: url.searchParams.get('both') === '1',
+    unseen: unseenIn(url.searchParams.get('unseen')),
+  };
+
+  return enqueue(name, async () => {
+    // Sent before, and its answer never arrived: it lands once.
+    const already = await ledger.seen(name, batch);
+    if (already) return already;
+    if (name.includes('~')) return landInCopy(name, ops, ask, by);
+    const { source, v: at } = await take(name);
+    if (source === null) throw new Error(`there is no document "${name}"`);
+    const doc = openDocument(source);
+    const who = { client, by: ask.by, who: ask.who, batch: batch ?? undefined };
+    // To a part somebody else is holding: it becomes a version of the
+    // sender's own, which is offered to whoever holds it.
+    const missed = async () => (base === null ? { concurrent: [] } : { concurrent: await ledger.missed(name, base, client, ask.unseen), own: await ledger.own(name, base, client, ask.unseen) });
+    const to = await drafts.divert(name, ops, { ...ask, by, kind: ask.by }, missed);
+    if (to) {
+      const answer = { v: at, sha: shaOf(source), applied: to.ops.length, bytes: bytesOf(source), ops: [], forks: [], dropped: to.dropped, fixes: [], reset: true, drafted: { id: to.d.id, key: to.d.key, v: to.entry.v, part: to.area.id, by: to.area.who } };
+      await ledger.answered(name, batch, answer);
+      return answer;
+    }
+    const past = await missed();
+    // A batch that says which version it was made on is rebased over what
+    // its sender had not seen. One that does not is compared with what
+    // every other open page has touched, where records settle what they can.
+    let next;
+    if (ask.both) next = rebaseBoth(doc, ops, { ...who, ...past });
+    else if (base !== null) next = rebaseBatch(doc, ops, { ...who, ...past });
+    else {
+      const settled = safeIds(source, ops);
+      const others = isSettled(ops, settled) ? [] : touched.except(name, client).filter((id) => !settled.has(id));
+      const planned = others.length ? mergeOps(source, ops, { touchedIds: others }) : { forks: [] };
+      next = planned.forks.length ? { ...whole(source, planned.source, planned.ops, who), forks: planned.forks } : { ...applyBatch(doc, ops, who), forks: [] };
+    }
+    const { fixes, reload } = base === null ? { fixes: [], reload: false } : settleFixes(doc, next.fixIds ?? [], next.forks);
+    const changed = next.source !== source;
+    // Before the write, so the state being replaced is the one you can get
+    // back to. A failure here must not cost the edit, only the restore point.
+    if (changed && !(url.searchParams.get('typing') === '1' && goesOnTyping(name, client, next.ops ?? ops))) {
+      await checkpoint(name, source, { label: 'ops', ops: next.ops ?? ops, by }).catch((err) =>
+        console.error(`[marble] could not checkpoint ${name}: ${err.message}`),
+      );
+    }
+    // A batch that came to nothing takes a number only when its sender has
+    // something to put right, which is put right at a number.
+    let v = at;
+    if (changed || fixes.length || reload || (base !== null && base !== at)) {
+      const forked = base === null && next.forks.length;
+      const entry = await ledger.landed(name, { batch, client: forked ? null : client, by, who: ask.who, me: ask.me, source: next.source, ops: next.ops, record: next.record, own: next.own, ...about }, changed && (() => save(name, next.source, source)));
+      if (changed) {
+        await logOps(name, next.ops ?? ops, by).catch((err) => console.error(`[marble] could not log ${name}: ${err.message}`));
+        touched.note(name, client, idsOfOps(ops));
+      }
+      v = entry.v;
+      broadcast(name, entry);
+      await drafts.catchUpAll(name);
+    }
+    const answer = answerOf(next, ops, { v, fixes, reload });
+    await ledger.answered(name, batch, answer);
+    return answer;
+  });
+}
+
 const server = http.createServer(async (req, res) => {
   // A request line that is no address ("//") is answered, not thrown: an error
   // out here ends the host.
@@ -591,90 +678,25 @@ const server = http.createServer(async (req, res) => {
     if (route === '/ops' && req.method === 'POST') {
       const name = url.searchParams.get('app') ?? DEFAULT_APP;
       if (!isValidKey(name)) return json(res, 400, { error: 'bad app name' });
-      const client = url.searchParams.get('client');
-      const by = authorOf(url.searchParams.get('by'), client);
-
-      const batch = url.searchParams.get('batch');
-      const said = url.searchParams.get('base');
-      const base = /^\d+$/.test(said ?? '') ? Number(said) : null;
-      // What the sender says about it: in words, as part of a larger change, or
-      // as the taking back of earlier ones.
-      const about = {
-        note: (url.searchParams.get('note') ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) || null,
-        change: /^[\w:.-]{1,64}$/.test(url.searchParams.get('change') ?? '') ? url.searchParams.get('change') : null,
-        back: (url.searchParams.get('back') ?? '').split(',').filter((x) => /^\d+$/.test(x)).map(Number).slice(0, 2000),
-      };
-
-      const ops = JSON.parse(await readBody(req));
-      if (!Array.isArray(ops)) return json(res, 400, { error: 'expected an array of ops' });
-      const ask = {
-        client, by: by === 'page' ? 'person' : (by ?? 'person').split(':')[0], batch, base, ...about,
-        ...whoIn(url, client, by),
-        // The page can show two answers to one question, so neither is thrown away.
-        both: url.searchParams.get('both') === '1',
-        unseen: unseenIn(url.searchParams.get('unseen')),
-      };
-
-      const result = await enqueue(name, async () => {
-        // Sent before, and its answer never arrived: it lands once.
-        const already = await ledger.seen(name, batch);
-        if (already) return already;
-        if (name.includes('~')) return landInCopy(name, ops, ask, by);
-        const { source, v: at } = await take(name);
-        if (source === null) throw new Error(`there is no document "${name}"`);
-        const doc = openDocument(source);
-        const who = { client, by: ask.by, who: ask.who, batch: batch ?? undefined };
-        // To a part somebody else is holding: it becomes a version of the
-        // sender's own, which is offered to whoever holds it.
-        const missed = async () => (base === null ? { concurrent: [] } : { concurrent: await ledger.missed(name, base, client, ask.unseen), own: await ledger.own(name, base, client, ask.unseen) });
-        const to = await drafts.divert(name, ops, { ...ask, by, kind: ask.by }, missed);
-        if (to) {
-          const answer = { v: at, sha: shaOf(source), applied: to.ops.length, bytes: bytesOf(source), ops: [], forks: [], dropped: to.dropped, fixes: [], reset: true, drafted: { id: to.d.id, key: to.d.key, v: to.entry.v, part: to.area.id, by: to.area.who } };
-          await ledger.answered(name, batch, answer);
-          return answer;
-        }
-        const past = await missed();
-        // A batch that says which version it was made on is rebased over what
-        // its sender had not seen. One that does not is compared with what
-        // every other open page has touched, where records settle what they can.
-        let next;
-        if (ask.both) next = rebaseBoth(doc, ops, { ...who, ...past });
-        else if (base !== null) next = rebaseBatch(doc, ops, { ...who, ...past });
-        else {
-          const settled = safeIds(source, ops);
-          const others = isSettled(ops, settled) ? [] : touched.except(name, client).filter((id) => !settled.has(id));
-          const planned = others.length ? mergeOps(source, ops, { touchedIds: others }) : { forks: [] };
-          next = planned.forks.length ? { ...whole(source, planned.source, planned.ops, who), forks: planned.forks } : { ...applyBatch(doc, ops, who), forks: [] };
-        }
-        const { fixes, reload } = base === null ? { fixes: [], reload: false } : settleFixes(doc, next.fixIds ?? [], next.forks);
-        const changed = next.source !== source;
-        // Before the write, so the state being replaced is the one you can get
-        // back to. A failure here must not cost the edit, only the restore point.
-        if (changed && !(url.searchParams.get('typing') === '1' && goesOnTyping(name, client, next.ops ?? ops))) {
-          await checkpoint(name, source, { label: 'ops', ops: next.ops ?? ops, by }).catch((err) =>
-            console.error(`[marble] could not checkpoint ${name}: ${err.message}`),
-          );
-        }
-        // A batch that came to nothing takes a number only when its sender has
-        // something to put right, which is put right at a number.
-        let v = at;
-        if (changed || fixes.length || reload || (base !== null && base !== at)) {
-          const forked = base === null && next.forks.length;
-          const entry = await ledger.landed(name, { batch, client: forked ? null : client, by, who: ask.who, me: ask.me, source: next.source, ops: next.ops, record: next.record, own: next.own, ...about }, changed && (() => save(name, next.source, source)));
-          if (changed) {
-            await logOps(name, next.ops ?? ops, by).catch((err) => console.error(`[marble] could not log ${name}: ${err.message}`));
-            touched.note(name, client, idsOfOps(ops));
+      const sent = JSON.parse(await readBody(req));
+      if (!Array.isArray(sent)) return json(res, 400, { error: 'expected an array of ops' });
+      // What a page still had waiting as it closed: several batches in the order
+      // they were made, each with the address it would have had by itself. One that
+      // is refused does not hold up the rest, as it would not on the page.
+      if (url.searchParams.get('several') === '1') {
+        const results = [];
+        for (const { as, ops } of sent) {
+          try {
+            const each = new URL(`/ops?${as}`, url);
+            if (each.searchParams.get('app') !== name) throw new Error('a batch for another document');
+            results.push({ ok: true, ...(await takeOps(name, each, ops)) });
+          } catch (err) {
+            results.push({ ok: false, error: err.message });
           }
-          v = entry.v;
-          broadcast(name, entry);
-          await drafts.catchUpAll(name);
         }
-        const answer = answerOf(next, ops, { v, fixes, reload });
-        await ledger.answered(name, batch, answer);
-        return answer;
-      });
-
-      return json(res, 200, { ok: true, ...result });
+        return json(res, 200, { ok: results.every((r) => r.ok), results });
+      }
+      return json(res, 200, { ok: true, ...(await takeOps(name, url, sent)) });
     }
 
     // Who is holding what, and who has a version of their own; and asking for

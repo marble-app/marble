@@ -600,6 +600,7 @@ The routes are:
 | `GET /a/<name>` | the page, with its number in `X-Marble-Version` and `<meta name="marble-version">` |
 | `GET /source?app=` | the file's own bytes, with the number |
 | `POST /ops?app=&client=&batch=&base=&by=&note=&change=&back=&who=&me=&both=&unseen=&typing=` | ops → `{ v, ops, forks, over, dropped, fixes, … }`; `fixes` are the elements the sender must replace because the merge differed from what it shows. `who` is a name to sign with, `me` a private id of this browser that no other page is told, `both=1` that this page can show two answers, `unseen` changes it is holding back from what the person is typing in, `typing=1` that the person is still at it |
+| `POST /ops?app=&client=&several=1` | what a page still had waiting as it closed: `[{ as, ops }]`, in the order they were made, `as` being the query each would have been sent with → `{ results }`. One that is refused does not hold up the rest. A host without this may refuse it: they come again on the next visit |
 | `GET /ops?app=&since=` | the batches after a number, or `{ reset: true }` when the page has to read the document again |
 | `GET /events?app=&client=&since=` | each batch as it lands: `event: batch`, `id: <number>` |
 | `GET /element?app=&id=` | one element's versions; with `&sha=` its markup then; with `&plan` the ops that make it that again |
