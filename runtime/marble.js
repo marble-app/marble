@@ -143,6 +143,7 @@
   function push(op, { immediate = false, look = false, sum = false, note = null, change = null, back = null } = {}) {
     if (look && op && !op.look) op = { ...op, look: true };
     if (sum && op && !op.sum) op = { ...op, sum: true };
+    if ((op?.type === 'setText' || op?.type === 'setInner') && !op.run && runOf(op.id)) op = { ...op, run: [...runOf(op.id)] };
     if (op && !op.look && asides.has(op.id) && (op.type === 'setText' || op.type === 'setInner')) op = { ...op, side: true };
     touchedLately(op);
     const said = {
@@ -154,7 +155,7 @@
     if (Object.keys(said).length) saidOf.set(op, said);
     // Typing produces one op per keystroke; only the last one matters.
     const last = queue[queue.length - 1];
-    if (op.type === 'setText' && last?.type === 'setText' && last.id === op.id) {
+    if (op.type === 'setText' && last?.type === 'setText' && last.id === op.id && goesOn(last, op)) {
       queue[queue.length - 1] = op;
     } else {
       queue.push(op);
@@ -226,10 +227,12 @@
   // either of them, so one Mod+Z took back both visits at once. The inverses
   // have to match too — within one sitting every keystroke reports the same
   // `undo`, and a new sitting reports a different one.
-  function record({ redo, undo }, { coalesce = false } = {}) {
-    const redoOps = asOps(redo);
-    const undoOps = asOps(undo);
+  function record({ redo, undo }, { coalesce = false, turned = false } = {}) {
+    const redoOps = asOps(redo).map((op) => ({ ...op }));
+    const undoOps = asOps(undo).map((op) => ({ ...op }));
     if (!redoOps.length || !undoOps.length) return;
+    // Whoever wires a field says what it held when the person came to it.
+    if (!turned) for (const op of undoOps) if (op.type === 'setText') op.text = turn(op.text, (beside.get(op.id) ?? []).map(([was, now]) => [was, now])) ?? op.text;
 
     const tip = undoStack[undoStack.length - 1];
     const words = (op) => (op.type === 'setText' ? op.text : op.type === 'setInner' ? op.html : null);
@@ -501,23 +504,6 @@
     });
   }
 
-  // For each element a batch sets the text of, the text it was typed over: the
-  // document's, or what an earlier batch of ours still on its way will make it.
-  // When the host merges the batch with someone else's, this is what the page
-  // merges the same way to know what the host's answer should say.
-  function noteTexts(batch, ops) {
-    batch.texts ??= {};
-    for (const op of ops) {
-      if (op.type !== 'setText' || op.id in batch.texts) continue;
-      let before = confirmed.get(op.id);
-      for (const earlier of outbox) {
-        if (earlier === batch || earlier.client !== CLIENT) continue;
-        for (const o of earlier.ops) if (o.type === 'setText' && o.id === op.id) before = o.text;
-      }
-      batch.texts[op.id] = before;
-    }
-  }
-
   // Move the queue into the outbox. Ops are added to the last batch while that
   // batch has never been sent, so a long outage makes one batch rather than one
   // per pause; once a batch has gone out its ops are fixed, because the host may
@@ -554,19 +540,17 @@
     ) {
       for (const op of ops) {
         const last = tail.ops[tail.ops.length - 1];
-        if (op.type === 'setText' && last?.type === 'setText' && last.id === op.id) {
+        if (op.type === 'setText' && last?.type === 'setText' && last.id === op.id && goesOn(last, op)) {
           tail.ops[tail.ops.length - 1] = op;
         } else {
           tail.ops.push(op);
         }
       }
-      noteTexts(tail, ops);
       tail.stored = outboxStore.swap(tail, written);
     } else {
-      const batch = { ...written, at: shown, base, ops, ...(unseen ? { unseen } : {}), ...(said ? { said } : {}), tries: 0, texts: {} };
+      const batch = { ...written, at: shown, base, ops, ...(unseen ? { unseen } : {}), ...(said ? { said } : {}), tries: 0 };
       if (LIVE !== null && ops.length === 1 && ops[0].type === 'setText' && ops[0].id === typed.id && Date.now() - typed.t < 2000) batch.typing = true;
       if (ops.length === 1 && ops[0].type === 'setText') typed = { id: ops[0].id, t: Date.now() };
-      noteTexts(batch, ops);
       if (batch.client === CLIENT) mine.add(batch.id);
       batch.stored = outboxStore.put(batch);
       outbox.push(batch);
@@ -626,6 +610,24 @@
     }
   }
 
+  // Words go out as they are now, on the version this page has reached, with
+  // nothing of its own before them still to be answered: then what they change
+  // is known exactly, at the host as here. Where that takes too long they go as
+  // they were, on the version they were formed at.
+  async function upToDate(batch) {
+    const texts = batch.ops.filter((op) => op.type === 'setText');
+    if (!texts.length || version === null || batch.client !== CLIENT || (batch.at ?? batch.doc) !== shown) return;
+    const open = () => [...inbox.values()].some((e) => e.own);
+    for (let i = 0; open() && i < 10; i += 1) { await Promise.race([kick(), new Promise((r) => setTimeout(r, 25))]); if (open()) await new Promise((r) => setTimeout(r, 15)); }
+    if (open() || (batch.at ?? batch.doc) !== shown) return;
+    for (const op of texts) {
+      if (waitingAt.has(op.id) || asides.has(op.id)) continue;
+      const now = came.get(op);
+      if (now) { op.text = now.text; if (now.run) op.run = now.run; came.delete(op); }
+      op.on = version;
+    }
+  }
+
   function scheduleRetry() {
     clearTimeout(retryTimer);
     const base = Math.min(BACKOFF_CAP, BACKOFF * 2 ** Math.max(0, attempt - 1));
@@ -650,6 +652,7 @@
       const batch = outbox[0];
       // A refusal stays the news until this drain is over.
       if (refused === null) report(attempt ? (isOffline() ? 'offline' : 'retrying') : 'saving');
+      if (!batch.tries) await upToDate(batch);
       const sentAt = performance.now();
       const result = await send(batch);
 
@@ -962,6 +965,7 @@
 
       case 'setText': {
         const el = mustEl(op.id);
+        if (typing?.id === op.id && moved?.text !== op.text) typing = null; // set, not typed
         // Everything but the transient chrome, which lives in the page only.
         for (const node of [...el.childNodes]) {
           if (node.nodeType === Node.ELEMENT_NODE && isTransient(node)) continue;
@@ -1311,7 +1315,13 @@
     const nodes = textNodesOf(el);
     if (!nodes.length) return;
     const now = textOf(el);
-    let offset = mark.text !== undefined && mark.text !== now ? mapOffset(mark.text, now, mark.offset) : mark.offset;
+    const exact = moved?.id === mark.id && moved.text === now && moved.from === mark.offset ? moved.to : null;
+    if (exact === null && typing?.id === mark.id && mark.text !== now) {
+      const { run } = mergeText(mark.text ?? '', mark.text ?? '', now, typing.run);
+      if (typing.run[1] === mark.offset) moved = { id: mark.id, from: mark.offset, text: now, to: run[1] };
+      typing.run = run;
+    }
+    let offset = (moved?.id === mark.id && moved.text === now && moved.from === mark.offset ? moved.to : null) ?? (mark.text !== undefined && mark.text !== now ? mapOffset(mark.text, now, mark.offset) : mark.offset);
     offset = Math.max(0, Math.min(offset, now.length));
     let node = nodes[nodes.length - 1];
     let at = node.nodeValue.length;
@@ -1343,6 +1353,35 @@
       }
     }
     return hit;
+  }
+
+  // What others have written in an element since somebody came to it, so what they
+  // had then can be told in the words of now: undoing your sentence, or Esc, is
+  // not undoing the sentence somebody put beside it meanwhile.
+  const beside = new Map(); // id → [[before, after, where they were typing], …]
+  document.addEventListener('focusin', (e) => { const id = idOf(e.target?.closest?.(`[${ID}]`)); if (id) beside.set(id, []); }, true);
+  const turn = (text, steps) => {
+    for (const [before, after, run] of steps) {
+      const m = mergeText(before, text, after, null, run);
+      if (!m.clean) return null;
+      ({ text } = m);
+    }
+    return text;
+  };
+  function wroteBeside(id, before, after, run) {
+    if (before === after) return;
+    const step = [before, after, run ?? null];
+    if (beside.has(id)) beside.set(id, [...beside.get(id), step].slice(-200));
+    for (const stack of [undoStack, redoStack]) {
+      for (const entry of [...stack]) {
+        const ops = [...entry.undo, ...entry.redo].filter((op) => op.type === 'setText' && op.id === id);
+        const now = ops.map((op) => turn(op.text, [step]));
+        if (now.includes(null)) stack.splice(stack.indexOf(entry), 1);
+        else ops.forEach((op, i) => { op.text = now[i]; });
+      }
+    }
+    reportHistory();
+    document.dispatchEvent(new CustomEvent('marble:beside', { detail: { id, turn: (text) => turn(text, [step]) ?? text } }));
   }
 
   function pruneHistory(ops) {
@@ -1416,18 +1455,20 @@
   function localPending() {
     const texts = new Set();
     const attrs = new Set();
+    const inners = new Set();
     let any = false;
     const scan = (ops) => {
       for (const op of ops) {
         any = true;
         if (op.type === 'setText') texts.add(op.id);
+        else if (op.type === 'setInner') inners.add(op.id);
         else if (op.type === 'setAttr') attrs.add(`${op.id}\n${op.name}`);
       }
     };
     scan(queue);
     for (const batch of outbox) if (batch.client === CLIENT) scan(batch.ops);
     for (const entry of inbox.values()) if (entry.own && entry.sent) scan(entry.sent);
-    return { texts, attrs, any };
+    return { texts, attrs, inners, any };
   }
 
   // The base for a merge is captured before typing starts: when an element is
@@ -1450,31 +1491,80 @@
 
   // The queue says what the page shows; after a merge it shows something else.
   function retext(id, text) {
-    let changed = false;
-    for (const op of queue) {
-      if (op.type === 'setText' && op.id === id && op.text !== text) {
-        op.text = text;
-        changed = true;
-      }
-    }
-    if (changed) saveDraft();
+    const op = queue.findLast((o) => o.type === 'setText' && o.id === id);
+    if (!op || (op.text === text && !op.run)) return;
+    op.text = text;
+    if (op.run && runOf(id)) op.run = [...runOf(id)];
+    saveDraft();
   }
 
-  // Someone else's text for an element this page has unsent typing in.
-  function mergeInto(el, theirs) {
+  // The typing somebody is in the middle of: which element, where in its words it
+  // began and where it is up to. Merging goes by it (server/merge-text.js).
+  let typing = null;
+  let typedAt = -1;
+  const caretOf = (el) => { const m = caretMark(); return m && m.id === idOf(el) ? m.offset : -1; };
+  document.addEventListener('beforeinput', (e) => {
+    const el = e.target?.closest?.(`[${ID}]`);
+    typedAt = el?.isContentEditable && getSelection()?.isCollapsed ? caretOf(el) : -1;
+    // Starting somewhere else: what was typed where they were goes by itself.
+    if (typing && (typing.id !== idOf(el) || typing.run[1] !== typedAt)) document.dispatchEvent(new CustomEvent('marble:elsewhere'));
+  }, true);
+  document.addEventListener('input', (e) => {
+    const el = e.target?.closest?.(`[${ID}]`), id = idOf(el);
+    if (!id || !el.isContentEditable) return;
+    const at = caretOf(el);
+    if (at < 0) { typing = null; return; }
+    if (typing?.id === id && typing.run[1] === typedAt) typing.run = [Math.min(typing.run[0], at), at];
+    else typing = { id, run: [typedAt < 0 ? at : Math.min(typedAt, at), at] };
+  }, true);
+  // One unbroken run is one op however long it gets; what is typed somewhere else
+  // after it is another, so each says exactly what it did.
+  const goesOn = (a, b) => !a.run || !b.run || (a.run[0] === b.run[0] && b.run[1] >= a.run[0]);
+  const runOf = (id) => (typing?.id === id ? typing.run : null);
+
+  // Someone else's text for an element this page has unsent typing in. What is
+  // on its way to the host is merged too, each batch by itself: that is what the
+  // host makes of it, so its answer is no news.
+  function mergeInto(el, { text: theirs, run: theirRun = null }, pending = true) {
     const id = idOf(el);
     const ours = textOf(el);
-    const base = confirmed.get(id);
+    // Letters typed a moment ago may not have been filed yet, so what the page
+    // last knew the document to say is the base, not what is on the screen.
+    const base = confirmed.get(id) ?? (pending ? undefined : ours);
     confirmed.set(id, theirs);
     // Without a base there is no telling whose change is whose; ours stays on
     // screen and the host, which has one, settles it.
-    if (base === undefined || ours === theirs) return;
-    const { text, clean } = mergeText(base, ours, theirs);
+    if (base === undefined || (ours === theirs && !runOf(id))) return;
+    // Over each thing of ours in the order it was done, as the host does it.
+    let chain = [{ before: base, after: theirs, run: theirRun }];
+    for (const op of pending ? onTheirWay() : []) {
+      if (op.type !== 'setText' || op.id !== id) continue;
+      const was = came.get(op) ?? op;
+      const m = mergeOver(chain, was.text, was.run ?? null);
+      came.set(op, m);
+      chain = m.chain;
+    }
+    if (pending) for (const op of queue) if (op.type === 'setText' && op.id === id && op !== queue.findLast((o) => o.type === 'setText' && o.id === id)) {
+      const m = mergeOver(chain, op.text, op.run ?? null);
+      op.text = m.text;
+      if (m.run) op.run = m.run;
+      chain = m.chain;
+    }
+    const m = mergeOver(chain, ours, runOf(id));
     // Two ways of saying the same thing: the host keeps both, and what somebody
     // is writing is not turned into half of each while they write it.
-    if (!clean && together.shows) return;
-    if (text === ours) return;
-    applyOpToDom({ type: 'setText', id, text });
+    if (!m.clean && together.shows) return;
+    settleWords(id, ours, m);
+  }
+  const came = new WeakMap(); // an op of ours the host has yet to answer → what its words have become
+  const onTheirWay = () => [...[...inbox.values()].filter((e) => e.own && e.sent).sort((a, b) => a.v - b.v).flatMap((e) => e.sent), ...outbox.filter((b) => b.client === CLIENT && ![...inbox.values()].some((e) => e.own && e.batch === b.id)).flatMap((b) => b.ops)];
+
+  // The words of an element somebody may be typing in are these now, and the
+  // caret and the run of typing are where they were among them.
+  let moved = null;
+  function settleWords(id, was, { text, run }) {
+    if (typing?.id === id && run) { moved = { id, from: typing.run[1], text, to: run[1] }; typing.run = run; }
+    if (text !== was) applyOpToDom({ type: 'setText', id, text });
     retext(id, text);
   }
 
@@ -1483,7 +1573,8 @@
   // those after this batch, so where the two touch the same thing the page lets
   // its own stand, as the host will: text is merged, an attribute it set keeps
   // its value. Anything that no longer applies here is left to the host's answer.
-  function applyIncoming(entry) {
+  const applyIncoming = (entry) => notByThem(() => takeIncoming(entry));
+  function takeIncoming(entry) {
     const ops = Array.isArray(entry.ops) ? entry.ops : [];
     if (!ops.length) return;
     const local = localPending();
@@ -1491,17 +1582,18 @@
     const was = together.shows ? [] : null;
     const said = { ops, client: entry.client, v: entry.v, by: entry.by, batch: entry.batch, ...(entry.who ? { who: entry.who } : {}), ...(entry.mine ? { mine: true } : {}), ...(entry.change ? { change: entry.change } : {}), ...(entry.back ? { back: entry.back } : {}), ...(entry.draft ? { draft: entry.draft } : {}) };
     document.dispatchEvent(new CustomEvent('marble:landing', { detail: said }));
-    pruneHistory(ops);
+    pruneHistory(ops.filter((op) => op.type !== 'setText' || !byId(op.id) || byId(op.id).querySelector(`[${ID}]`)));
     let failed = false;
     for (const [i, op] of ops.entries()) {
       // A new version of what somebody is in the middle of waits until they ask
       // for it or have moved on.
-      if (waits(op, entry, i)) { was?.push(null); continue; }
+      if (waits(op, entry, i, local)) { was?.push(null); continue; }
       if (was) { let inverse = null; try { inverse = op.type === 'setInner' && op.id && byId(op.id)?.innerHTML.length > 200_000 ? null : invert(op); } catch { /* not here */ } was.push(inverse); }
-      if (op.type === 'setText' && local.texts.has(op.id)) {
+      if (op.type === 'setText' && byId(op.id)) wroteBeside(op.id, confirmed.get(op.id) ?? textOf(byId(op.id)), op.text, op.run);
+      if (op.type === 'setText' && (local.texts.has(op.id) || typing?.id === op.id)) {
         const el = byId(op.id);
         if (el) {
-          mergeInto(el, op.text);
+          mergeInto(el, op, local.texts.has(op.id));
           continue;
         }
       }
@@ -1544,12 +1636,15 @@
   // The host's copy is from before whatever this page has done since and not yet
   // had answered, so that is done again on top: a row added while the answer was
   // on its way is in the file a moment later, and has to be on the page too.
-  function applyFixes(fixes, answered = null) {
+  const applyFixes = (fixes, answered) => notByThem(() => takeFixes(fixes, answered));
+  function takeFixes(fixes, answered = null) {
     if (!fixes.every((fix) => fix && typeof fix.id === 'string' && byId(fix.id))) {
       resetDue = true;
       return;
     }
     const local = localPending();
+    // With what is being typed and is not filed yet.
+    const writing = new Set([...local.texts, ...(typing ? [typing.id] : [])]);
     const mark = caretMark();
     for (const fix of fixes) {
       if (fixWaits(fix)) continue;
@@ -1559,9 +1654,9 @@
         continue;
       }
       const base = confirmed.get(fix.id);
-      const ours = local.texts.has(fix.id) ? textOf(el) : null;
+      const ours = writing.has(fix.id) ? textOf(el) : null;
       const typed = new Map();
-      for (const id of local.texts) {
+      for (const id of writing) {
         const at = id !== fix.id && byId(id);
         if (at && el.contains(at)) typed.set(id, { ours: textOf(at), base: confirmed.get(id) });
       }
@@ -1586,10 +1681,8 @@
       if (now) {
         const theirs = textOf(now);
         confirmed.set(fix.id, theirs);
-        if (ours !== null && base !== undefined && ours !== theirs) {
-          const { text } = mergeText(base, ours, theirs);
-          if (text !== theirs) applyOpToDom({ type: 'setText', id: fix.id, text });
-          retext(fix.id, text);
+        if (ours !== null && base !== undefined && (ours !== theirs || runOf(fix.id))) {
+          settleWords(fix.id, theirs, mergeText(base, ours, theirs, runOf(fix.id)));
         }
       }
       again(roots, typed, answered);
@@ -1639,9 +1732,7 @@
       const theirs = textOf(el);
       confirmed.set(id, theirs);
       if (ours === theirs) continue;
-      const text = base === undefined ? ours : mergeText(base, ours, theirs).text;
-      if (text !== theirs) applyOpToDom({ type: 'setText', id, text });
-      retext(id, text);
+      settleWords(id, theirs, base === undefined ? { text: ours, run: runOf(id) } : mergeText(base, ours, theirs, runOf(id)));
     }
   }
 
@@ -1674,7 +1765,6 @@
       acked: true,
       own,
       sent: own ? batch.ops : null,
-      texts: own ? batch.texts ?? {} : null,
       sides: Array.isArray(data.sides) ? data.sides : [],
       // A batch from an earlier visit is not on screen: the host's own account of
       // what it applied is what this page has to apply.
@@ -1714,22 +1804,9 @@
   function settle(entry) {
     if (entry.own) {
       // What the document now holds for each element we set the text of: what we
-      // sent, or, where the host has a fix for it, what merging ours with what
-      // arrived in between gives. A fix covers this batch and the batches before
-      // it, not typing done since it was sent: applyFixes merges that typing back
-      // on top three ways, with this as the base, and the queued op follows.
-      const fixed = new Set((entry.fixes ?? []).map((fix) => fix?.id));
-      const last = new Map();
-      for (const op of entry.sent ?? []) if (op.type === 'setText') last.set(op.id, op.text);
-      for (const [id, text] of last) {
-        const before = entry.texts?.[id];
-        const now = confirmed.get(id);
-        const expected =
-          fixed.has(id) && before !== undefined && now !== undefined && now !== before
-            ? mergeText(before, text, now).text
-            : text;
-        confirmed.set(id, expected);
-      }
+      // sent, with what arrived before it (mergeInto kept count). Typing done
+      // since is on top of that: applyFixes merges it with this as the base.
+      for (const op of entry.sent ?? []) if (op.type === 'setText') confirmed.set(op.id, (came.get(op) ?? op).text);
       for (const side of entry.sides ?? []) if (side.of === 'words' || side.of === 'inside') stayOnSide(side.id);
       if (entry.fixes?.length) applyFixes(entry.fixes, entry.batch);
       seat(entry);
@@ -1889,6 +1966,11 @@
   // Read the whole document and reconcile the page against it. True when the
   // page now shows it; false when that has to wait (our own edits are not in
   // yet, or it could not be read).
+  // Letters typed a moment ago that whoever wires the field has yet to file.
+  const unfiled = () => {
+    const el = typing && byId(typing.id);
+    return Boolean(el) && performance.now() - lastHand < 1500 && confirmed.has(typing.id) && textOf(el) !== confirmed.get(typing.id);
+  };
   async function patchWhole() {
     patchDue = false;
     // Our own unsaved ops would be reconciled away by a source that predates
@@ -1929,6 +2011,7 @@
     // ops had time to appear. Bailing costs nothing: the ops still queued will
     // flush on their own, and if the file truly moved, another `changed`
     // event — or the flush itself finding a stale base — brings this back.
+    if (from === aim && unfiled()) { setTimeout(() => { resetDue = true; kick(); }, 150); return false; }
     if (pending() || from !== aim) {
       patchDue = true;
       if (!pending()) { patchDue = false; resetDue = true; kick(); }
@@ -1945,7 +2028,7 @@
     const mark = caretMark();
     const next = new DOMParser().parseFromString(html, 'text/html');
     try {
-      steady(() => reconcile(document.documentElement, next.documentElement));
+      notByThem(() => steady(() => reconcile(document.documentElement, next.documentElement)));
     } catch (err) {
       if (err !== BAIL) console.error('[marble] patch failed:', err);
       sessionStorage.setItem(SCROLL_KEY, String(scrollY));
@@ -2035,7 +2118,7 @@
     return JSON.stringify(Object.fromEntries([...waiting].map(([v, { at }]) => [v, at])));
   }
 
-  function waits(op, entry, i) {
+  function waits(op, entry, i, local) {
     if (!together.shows) return false;
     const keep = () => {
       if (!waiting.has(entry.v)) waiting.set(entry.v, { entry, at: [] });
@@ -2049,6 +2132,10 @@
     if (at && [...waitingAt].some((id) => byId(id)?.contains(at))) return keep();
     if (waiting.size && ((op.id && !el && op.type !== 'assignId') || (op.parentId && !into))) return keep();
     if (op.id && asides.has(op.id) && (op.type === 'setText' || op.type === 'setInner')) return keep();
+    // Words of ours for the same thing that have not been answered yet: they were
+    // written without having seen this, and the host is told so.
+    if (el && ((op.type === 'setInner' && (local.inners.has(op.id) || local.texts.has(op.id))) || (op.type === 'setText' && local.inners.has(op.id)))) { waitingAt.add(op.id); return keep(); }
+    if (op.type === 'setText' && el === inHand() && el.childElementCount) { waitingAt.add(op.id); return keep(); }
     if (op.type !== 'setInner' && op.type !== 'remove') return false;
     const hand = inHand();
     if (!hand || !el?.contains(hand) || (op.type === 'setInner' && el === hand && !el.querySelector(`[${ID}]`) && !/data-marble-id/.test(op.html) && op.html === el.innerHTML)) return false;
@@ -2290,7 +2377,7 @@
   // carrier can inline it as it is (runtime/marble.js merges remote words into
   // local unsent typing with the same function the host settles them with).
   //
-  //   mergeText(base, ours, theirs) → { text, clean }
+  //   mergeText(base, ours, theirs, run, theirRun) → { text, clean, run, theirRun }
   //   diffText(a, b) → [[aStart, aEnd, bStart, bEnd], …]
   //
   // `ours` and `theirs` are each diffed against `base`. A diff of characters alone
@@ -2310,11 +2397,19 @@
   //     start overlaps it (which comes first is not knowable); changes that only
   //     touch overlap when they touch inside a word;
   //   - two insertions at the same point both apply, theirs first, then ours
-  //     (once, if they inserted the same text), and that is clean;
+  //     (once, if they inserted the same text and neither is being typed), and
+  //     that is clean;
   //   - the same change made on both sides applies once;
   //   - anything else is an overlap: `clean` is false and `text` takes ours for
   //     the overlapping region (theirs everywhere else), so a caller that cannot
   //     fork still gets a deterministic answer.
+  // `run` is [start, end] in `ours`: the unbroken typing its writer is in the
+  // middle of, which ends at the caret. It says two things a diff cannot see:
+  // where among equal letters something was typed, and that an insertion goes on
+  // with what was typed there before. What goes on comes first, so nobody's word
+  // is parted by somebody else's. `theirRun` is the same for the other side, and
+  // the ones that come back are where each is in the merged text.
+  //
   // The diff is bounded: past a fixed amount of work (counted, not timed, so the
   // answer is the same on every machine) the unmatched middle of a range is one
   // replacement, which can only make a merge less clean, never wrong.
@@ -2436,8 +2531,24 @@
     return starts;
   }
 
+  // Where a[as, ae) is in b[bs, be) with the edge of a word on the same side in
+  // both, counted from bs; or -1. Letters alone are found anywhere.
+  function whole(a, as, ae, b, bs, be) {
+    const was = a.slice(as, ae);
+    const now = b.slice(bs, be);
+    const edge = (s, at) => at <= 0 || at >= s.length || isWord(s.charCodeAt(at - 1)) !== isWord(s.charCodeAt(at));
+    const [starts, ends] = [edge(a, as), edge(a, ae)];
+    for (let at = now.indexOf(was); at >= 0; at = now.indexOf(was, at + 1)) {
+      if ((starts && edge(b, bs + at)) || (ends && edge(b, bs + at + was.length))) return at;
+    }
+    return -1;
+  }
+
   // Hunks turning `a` into `b`: [aStart, aEnd, bStart, bEnd], in order, disjoint.
-  function diffText(a, b) {
+  // `caret`, when known, is where in `b` the last thing typed ends. `kept` is
+  // given the stretches of `a` found again in the middle of a change; without it
+  // (null) a change is not looked into.
+  function diffText(a, b, caret = -1, kept = []) {
     a = String(a);
     b = String(b);
     const ctx = { work: 0 };
@@ -2461,7 +2572,29 @@
     const coarse = [];
     diffSeq(ta, 0, ta.length, tb, 0, tb.length, coarse, ctx);
 
-    const hunks = coarse.map(([ts, te, us, ue]) => [sa[ts], sa[te], sb[us], sb[ue]]);
+    // A word that is still whole inside what replaced it ("Rent" → "to Rents") was
+    // added to on either side, and so was not replaced.
+    const hunks = [];
+    for (const [ts, te, us, ue] of coarse) {
+      let [as, ae, bs, be] = [sa[ts], sa[te], sb[us], sb[ue]];
+      while (as < ae && bs < be && a.charCodeAt(as) === b.charCodeAt(bs)) {
+        as++;
+        bs++;
+      }
+      while (ae > as && be > bs && a.charCodeAt(ae - 1) === b.charCodeAt(be - 1)) {
+        ae--;
+        be--;
+      }
+      const was = a.slice(as, ae);
+      const now = b.slice(bs, be);
+      const at = kept && was.length > 1 && now.length > was.length ? whole(a, as, ae, b, bs, be) : -1;
+      const cut = kept && now.length > 1 && was.length > now.length ? whole(b, bs, be, a, as, ae) : -1;
+      if (at >= 0) kept.push([as, ae]);
+      if (cut >= 0) kept.push([as + cut, as + cut + now.length]);
+      if (at >= 0) hunks.push([as, as, bs, bs + at], [ae, ae, bs + at + was.length, be]);
+      else if (cut >= 0) hunks.push([as, as + cut, bs, bs], [as + cut + now.length, ae, be, be]);
+      else hunks.push([as, ae, bs, be]);
+    }
 
     // Each change trimmed to where it differs, slid to its best place, whole pairs.
     const out = [];
@@ -2478,7 +2611,7 @@
       if (as === ae && bs === be) continue;
       const lo = out.length ? out[out.length - 1][1] : 0;
       const hi = k + 1 < hunks.length ? hunks[k + 1][0] : a.length;
-      if (as === ae || bs === be) [as, ae, bs, be] = slide(a, b, as, ae, bs, be, lo, hi);
+      if (as === ae || bs === be) [as, ae, bs, be] = slide(a, b, as, ae, bs, be, lo, hi, caret);
       while (as > lo && bs > 0 && (isLow(a.charCodeAt(as)) || isLow(b.charCodeAt(bs))) && a.charCodeAt(as - 1) === b.charCodeAt(bs - 1)) {
         as--;
         bs--;
@@ -2508,8 +2641,9 @@
 
   // A pure insertion (as === ae) or deletion (bs === be) can sit anywhere its
   // text repeats around it; put it where its edges score best, leftmost on a tie,
-  // never past the change before it (`lo`) or the one after it (`hi`).
-  function slide(a, b, as, ae, bs, be, lo, hi) {
+  // never past the change before it (`lo`) or the one after it (`hi`). Where the
+  // caret is known, an insertion that can end there was typed there.
+  function slide(a, b, as, ae, bs, be, lo, hi, caret) {
     const ins = as === ae;
     const left = () => (ins ? a.charCodeAt(as - 1) === b.charCodeAt(be - 1) : a.charCodeAt(as - 1) === a.charCodeAt(ae - 1));
     const right = () => (ins ? a.charCodeAt(as) === b.charCodeAt(bs) : a.charCodeAt(as) === a.charCodeAt(ae));
@@ -2528,6 +2662,7 @@
         : ins
           ? edgeScore(a.charCodeAt(as - 1), b.charCodeAt(bs)) + edgeScore(b.charCodeAt(be - 1), a.charCodeAt(as))
           : edgeScore(a.charCodeAt(as - 1), a.charCodeAt(as)) + edgeScore(a.charCodeAt(ae - 1), a.charCodeAt(ae));
+      if (ins && be === caret && !split) return [as, ae, bs, be];
       if (score > bestScore) {
         bestScore = score;
         best = [as, ae, bs, be];
@@ -2543,27 +2678,66 @@
 
   // ------------------------------------------------------------ the merge
 
-  // Changes of `side` against base, as [start, end, text, side].
-  function hunks(base, other, side) {
-    return diffText(base, other).map(([as, ae, bs, be]) => [as, ae, other.slice(bs, be), side]);
+  // Where somebody was typing says exactly what they did: one stretch, ending at
+  // the caret. Null when more than that differs.
+  function stretch(base, other, run) {
+    const caret = run[1];
+    const k = base.length - (other.length - caret);
+    if (k < 0 || caret > other.length || base.slice(k) !== other.slice(caret)) return null;
+    let s = 0;
+    while (s < k && s < caret && base.charCodeAt(s) === other.charCodeAt(s)) s++;
+    if (s < run[0] && s !== k && s !== caret) return null;
+    return s === k && s === caret ? [] : [[s, k, s, caret]];
   }
 
-  function mergeText(base, ours, theirs) {
+  // Changes of `side` against base, as [start, end, text, side, where in `other`].
+  function hunks(base, other, side, run, kept) {
+    return ((run && stretch(base, other, run)) ?? diffText(base, other, run ? run[1] : -1, kept)).map(([as, ae, bs, be]) => [as, ae, other.slice(bs, be), side, bs]);
+  }
+
+  function mergeText(base, ours, theirs, run = null, theirRun = null) {
     base = String(base ?? '');
     ours = String(ours ?? '');
     theirs = String(theirs ?? '');
-    if (ours === theirs) return { text: ours, clean: true };
-    if (base === theirs) return { text: ours, clean: true };
-    if (base === ours) return { text: theirs, clean: true };
+    // Two people who begin with the same letters have each typed them.
+    if (ours === theirs && !run) return { text: ours, clean: true, ...(run && { run }) };
+    if (base === theirs) return { text: ours, clean: true, ...(run && { run }) };
+    if (base === ours && !run) return { text: theirs, clean: true, ...(theirRun && { theirRun }) };
+
+    // What one side added on both sides of stands only while the other left it
+    // whole: a word they changed the inside of was written over after all.
+    const [keptT, keptO] = [[], []];
+    let hisHunks = hunks(base, theirs, 1, theirRun, keptT);
+    let myHunks = hunks(base, ours, 0, run, keptO);
+    const into = (list, kept) => kept.some(([s, e]) => list.some((h) => h[0] < e && h[1] > s));
+    if (into(myHunks, keptT)) hisHunks = hunks(base, theirs, 1, theirRun, null);
+    if (into(hisHunks, keptO)) myHunks = hunks(base, ours, 0, run, null);
 
     // By start; insertions before ranges at the same start; theirs first.
-    const all = [...hunks(base, theirs, 1), ...hunks(base, ours, 0)].sort(
+    const all = [...hisHunks, ...myHunks].sort(
       (x, y) => x[0] - y[0] || (x[1] - x[0]) - (y[1] - y[0]) || y[3] - x[3],
     );
 
     const parts = [];
+    let out = 0;
     let pos = 0;
     let clean = true;
+    // Where each stretch of either side came to: [from, to, where, whether typed].
+    const came = [[], []];
+    const ahead = [0, 0]; // how much longer each is than the base, up to here
+    const put = (s) => {
+      parts.push(s);
+      out += s.length;
+    };
+    const still = (from, to) => {
+      for (const k of [0, 1]) came[k].push([from + ahead[k], to + ahead[k], out, false]);
+      put(base.slice(from, to));
+    };
+    const place = (h) => {
+      came[h[3]].push([h[4], h[4] + h[2].length, out, true]);
+      ahead[h[3]] = h[4] + h[2].length - h[1];
+      put(h[2]);
+    };
     for (let i = 0; i < all.length; ) {
       const start = all[i][0];
       let end = all[i][1];
@@ -2579,46 +2753,79 @@
         j++;
       }
       const group = all.slice(i, j);
-      parts.push(base.slice(pos, start));
+      still(pos, start);
       pos = end;
       i = j;
 
       const mine = group.filter((h) => h[3] === 0);
       const yours = group.filter((h) => h[3] === 1);
       if (!mine.length || !yours.length) {
-        for (const h of group) parts.push(h[2]);
+        for (const h of group) place(h);
         continue;
       }
       if (group.every((h) => h[0] === start && h[1] === start)) {
-        // Insertions at one point: theirs, then ours.
+        // Insertions at one point: theirs, then ours, unless ours goes on with
+        // what is already there.
         const t = yours.map((h) => h[2]).join('');
-        const o = mine.map((h) => h[2]).join('');
-        parts.push(t === o ? t : t + o);
+        const first = run && run[0] < mine[0][4];
+        const once = !run && !theirRun && t === mine.map((h) => h[2]).join('');
+        if (!first && !once) yours.forEach(place);
+        mine.forEach(place);
+        if (first) yours.forEach(place);
         continue;
       }
       const same =
         mine.length === yours.length &&
         mine.every((h, k) => h[0] === yours[k][0] && h[1] === yours[k][1] && h[2] === yours[k][2]);
       if (same) {
-        for (const h of mine) parts.push(h[2]);
+        mine.forEach(place);
+        ahead[1] = ahead[0];
         continue;
       }
       // An overlap: ours for this region.
       clean = false;
       let at = start;
       for (const h of mine) {
-        parts.push(base.slice(at, h[0]), h[2]);
+        still(at, h[0]);
+        place(h);
         at = h[1];
       }
-      parts.push(base.slice(at, end));
+      still(at, end);
+      ahead[1] = yours.at(-1)[4] + yours.at(-1)[2].length - yours.at(-1)[1];
     }
-    parts.push(base.slice(pos));
-    return { text: parts.join(''), clean };
+    still(pos, base.length);
+    const where = (k, r) => [spot(came[k], r[0], 0), spot(came[k], r[1], 1)];
+    return { text: parts.join(''), clean, ...(run && { run: where(0, run) }), ...(theirRun && { theirRun: where(1, theirRun) }) };
+  }
+
+  // Where a place in one side is now. The two ends of a run hold on to what is in
+  // it: what came in beside it stays outside.
+  function spot(came, at, end) {
+    const here = came.filter(([from, to]) => from <= at && at <= to);
+    const c = here.find((x) => x[3] && x[end] === at) ?? (end ? here.find((x) => x[0] < at) : here.findLast((x) => x[1] > at)) ?? here[0];
+    return c ? c[2] + at - c[0] : at;
+  }
+
+  // One side's changes, in order and each on the last, met by several of the
+  // other's: `chain` is [{ before, after, run }] on what `text` was made on, and
+  // comes back as the same changes on `text`, with `text` as all of them leave it.
+  function mergeOver(chain, text, run = null) {
+    const next = [];
+    let clean = true;
+    for (const w of chain) {
+      const m = mergeText(w.before, text, w.after, run, w.run ?? null);
+      clean &&= m.clean;
+      next.push({ before: text, after: m.text, run: m.theirRun ?? null });
+      ({ text, run = null } = m);
+    }
+    return { text, clean, chain: next, ...(run && { run }) };
   }
 
   // Where `offset` in `from` lands in `to`: unchanged before a change, shifted by
   // it after, and at the end of the new text when it was inside a replaced range.
+  // Words put exactly there go after it: whoever is there goes on with their own.
   function mapOffset(from, to, offset) {
+    if (to.startsWith(from.slice(0, offset))) return offset;
     let shift = 0;
     for (const [as, ae, , be] of diffText(from, to)) {
       if (offset <= as) break;
@@ -3293,9 +3500,15 @@
     for (let n = el; n && n !== document.body; n = n.parentElement) if (/^(fixed|absolute)$/.test(getComputedStyle(n).position)) return true;
     return false;
   };
+  // What the page does on its own account, from the host, is in the file.
+  let suspecting = null;
+  function notByThem(work) {
+    if (suspecting) suspecting.read(suspecting.watch.takeRecords());
+    try { return work(); } finally { suspecting?.watch.takeRecords(); }
+  }
   const lookSoon = () => { clearTimeout(lookTimer); lookTimer = setTimeout(lookForUnsaved, TUNE.unsaved ?? 1800); };
   if (typeof MutationObserver !== 'undefined' && document.body) {
-    new MutationObserver((list) => {
+    const read = (list) => {
       if (!byHand()) return;
       let any = false;
       for (const m of list) {
@@ -3309,7 +3522,9 @@
         any = true;
       }
       if (any) lookSoon();
-    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    };
+    suspecting = { read, watch: new MutationObserver(read) };
+    suspecting.watch.observe(document.body, { subtree: true, childList: true, characterData: true });
     addEventListener('input', (e) => {
       const el = e.target;
       if (!e.isTrusted || !el?.matches?.('input, textarea') || el.closest('[role="search"]')) return;

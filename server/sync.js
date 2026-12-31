@@ -135,7 +135,7 @@ import { parseFragment } from 'parse5';
 
 import { ID, escapeAttr, escapeText, parseSource } from './engine.js';
 import { checkIntegrity, checkShapes } from './guard.js';
-import { mergeText } from './merge-text.js';
+import { mergeOver, mergeText } from './merge-text.js';
 
 export { mergeText };
 
@@ -326,6 +326,8 @@ export class Rebase {
     // one, and the text it had put in each element by then.
     this.rename = new Map(Object.entries(own?.names ?? {})); // sender's id → the id it has now
     this.mine = new Map(Object.entries(own?.texts ?? {})); // sender's id → { v, text }
+    this.said = [...(own?.said ?? [])]; // [{ id, v, text, run }], every one of them in order
+    this.told = []; // this batch's
     this.wrote = new Map(); // sender's id → the text this batch puts in it, or null
     this.mineAttrs = new Map(Object.entries(own?.attrs ?? {})); // "id name" → { v, value }, as `mine`
     this.gave = new Map(); // "id name" → the value this batch gives it
@@ -527,7 +529,7 @@ export class Rebase {
       dropped: this.dropped,
       fixIds,
       record: { client: this.client, by: this.by, changes: this.changes },
-      own: { names: Object.fromEntries(this.rename), texts: Object.fromEntries(this.wrote), attrs: Object.fromEntries(this.gave), ...(this.aside?.size ? { aside: Object.fromEntries(this.aside) } : {}) },
+      own: { names: Object.fromEntries(this.rename), texts: Object.fromEntries([...this.wrote].filter(([, text]) => text === null)), attrs: Object.fromEntries(this.gave), ...(this.told.length ? { said: this.told } : {}), ...(this.aside?.size ? { aside: Object.fromEntries(this.aside) } : {}) },
       source: doc.source,
       lww: this.lww,
       ...(this.reload ? { reload: true } : {}),
@@ -544,8 +546,8 @@ export class Rebase {
   }
 
   renamed(raw) {
-    if (!this.rename.size) return { ...raw };
-    const op = { ...raw };
+    const { on, ...op } = raw; // which version it was written on is for this only
+    if (!this.rename.size) return op;
     for (const f of ['id', 'parentId', 'beforeId']) {
       if (op[f] != null && this.rename.has(op[f])) op[f] = this.rename.get(op[f]);
     }
@@ -563,10 +565,18 @@ export class Rebase {
     if (raw.type === 'setText') this.wrote.set(raw.id, String(raw.text ?? ''));
     else if (raw.type === 'setInner') this.wrote.set(raw.id, null);
     else if (raw.type === 'setAttr' && !raw.look && String(raw.value ?? '').length < 2000) this.gave.set(`${raw.id} ${String(raw.name).toLowerCase()}`, raw.value);
-    if (!this.live && !this.ownSides) return this.apply(op, i, raw);
+    if (!this.live && !this.ownSides) {
+      if (raw.type === 'setText') this.told.push({ id: raw.id, text: String(raw.text ?? ''), ...(raw.run ? { run: raw.run } : {}) });
+      return this.apply(op, i, raw);
+    }
     // The sender's copy applied this op, whatever happens to it here.
     this.footprintFixes(raw);
     const result = this.decide(op, i, raw);
+    if (raw.type === 'setText') {
+      const said = { id: raw.id, text: String(raw.text ?? ''), ...(raw.run ? { run: raw.run } : {}) };
+      this.said.push({ ...said, v: Infinity });
+      this.told.push(said);
+    }
     // An op on an element the host knows by another name (re-minted in a fork
     // or a collision): what it changed sits under that name, which the sender
     // does not have, so the nearest element it does know by name goes back.
@@ -662,11 +672,39 @@ export class Rebase {
     return this.apply(op, i, raw);
   }
 
+  // What others changed in an element and the sender had not seen. Words come
+  // with the version they were written on (`on`), which a page can put later than
+  // the batch's: by the time they go out it has merged in all it has heard.
+  unseenBy(raw, pred) {
+    return this.content((w) => pred(w) && !(Number.isInteger(raw?.on) && w.v <= raw.on));
+  }
+
+  // The sender's words with everything the others wrote there, each exactly as it
+  // was done and in the order it landed: the same steps every page takes with
+  // them. What the sender did there since, and before this, goes first.
+  wordsWith(op, raw, texts, theirs) {
+    const id = raw?.id ?? op.id;
+    if (texts.every((w) => w.after !== undefined)) {
+      const own = this.said.filter((s) => s.id === id && !(Number.isInteger(raw?.on) && s.v <= raw.on));
+      let chain = [];
+      const over = (v) => { while (own.length && (v === null || own[0].v < v)) { const s = own.shift(); chain = mergeOver(chain, s.text, s.run ?? null).chain; } };
+      const whole = texts.every((w) => {
+        over(w.v ?? 0);
+        const last = chain.at(-1)?.after;
+        chain.push({ before: w.before ?? '', after: w.after, run: w.run ?? null });
+        return last === undefined || last === (w.before ?? '');
+      });
+      if (whole) { over(null); return mergeOver(chain, op.text, raw?.run ?? null); }
+    }
+    const mine = this.mine.get(id);
+    return mergeText(mine && mine.v > (texts[0].v ?? 0) ? mine.text : texts[0].before ?? '', op.text, theirs, raw?.run);
+  }
+
   setText(op, i, raw) {
     const x = op.id;
     const why = this.missing(x);
     if (why) return this.drop(i, why, op);
-    const structural = this.content((w) => (w.k === 'inner' && w.id === x) || this.inside(w, x));
+    const structural = this.unseenBy(raw, (w) => (w.k === 'inner' && w.id === x) || this.inside(w, x));
     if (structural.length) return this.conflict(op, i, raw, structural[structural.length - 1]);
     // Addressed children the sender's copy did not have (it could not have sent
     // this otherwise): concurrent changes put them there, however indirectly.
@@ -674,16 +712,13 @@ export class Rebase {
       const last = this.content(() => true).pop() ?? this.W[this.W.length - 1];
       return this.conflict(op, i, raw, last);
     }
-    const texts = this.content((w) => w.k === 'text' && w.id === x);
+    const texts = this.unseenBy(raw, (w) => w.k === 'text' && w.id === x);
     if (!texts.length) return this.apply(op, i, raw);
     const theirs = textOf(this.doc, this.node(x));
-    // A batch sent before the last one was answered was typed on top of what
-    // that one said, so that is what its changes are measured from.
-    const mine = this.mine.get(raw?.id);
-    const merged = mergeText(mine && mine.v > (texts[0].v ?? 0) ? mine.text : texts[0].before ?? '', op.text, theirs);
+    const merged = this.wordsWith(op, raw, texts, theirs);
     if (merged.clean) {
       if (merged.text !== op.text) this.fix(x);
-      return this.apply({ ...op, text: merged.text }, i, raw);
+      return this.apply({ ...op, text: merged.text, ...(merged.run ? { run: merged.run } : {}) }, i, raw);
     }
     return this.conflict(op, i, raw, texts[texts.length - 1]);
   }

@@ -240,6 +240,9 @@ const FILES_CLASS = /name\s*:\s*['"`]class['"`]/;
 // still says what it said before, and the next reconcile against the file — an
 // external edit, an agent's write, another tab saving — puts the stale value back
 // on screen underneath you.
+// Marble's own runtime draws other people's marks and previews in a shadow root
+// of the page's, on purpose, with classes that are nowhere in the file.
+const OWN = (script) => /^\s*\/\/ Marble (records runtime|parts tools|easing) /.test(textOf(script).slice(0, 200));
 function derivedClasses(doc) {
   const found = [];
 
@@ -255,7 +258,7 @@ function derivedClasses(doc) {
 
   for (const script of doc.scripts) {
     const body = textOf(script);
-    if (!body.trim()) continue;
+    if (!body.trim() || OWN(script)) continue;
     // A script that files the class as an op is writing it down, not merely
     // showing it, which is the whole requirement.
     const files = FILES_CLASS.test(body);
@@ -360,6 +363,28 @@ function transientTwins(doc) {
   return found;
 }
 
+// Two people's answers to the same thing are kept on the element until somebody
+// chooses. One that cannot be read is one nobody can choose, and what was in it
+// is lost without a word.
+const ANSWERS = 'data-marble-both';
+function openAnswers(doc) {
+  const found = [];
+  for (const el of doc.elements) {
+    const value = attrOf(el, ANSWERS);
+    if (value === undefined) continue;
+    let list = null;
+    try { list = JSON.parse(value); } catch { /* said below */ }
+    const bad = !Array.isArray(list) ? 'is not a JSON list'
+      : !list.length ? 'is an empty list, and should not be there at all'
+        : list.some((x) => !x || typeof x.of !== 'string') ? 'holds an answer that does not say what it is about ("of")'
+          : list.some((x) => x.of !== 'gone' && x.of !== 'place' && !('v' in x)) ? 'holds an answer with nothing in it ("v")'
+            : list.some((x) => x.of === 'place' && !x.to?.parent) ? 'holds a place that does not say where ("to")'
+              : !attrOf(el, ID) ? `is on an element with no ${ID}, so nobody can choose` : null;
+    if (bad) found.push({ level: 'error', line: lineOf(el), message: `<${el.tagName}${attrOf(el, ID) ? ` ${ID}="${attrOf(el, ID)}"` : ''}>: ${ANSWERS} ${bad}. It is written by the merge and taken off when somebody chooses; do not write it by hand.` });
+  }
+  return found;
+}
+
 // A template nothing clones is markup that has stopped being checked by anything —
 // and it drifts, so the next person to reach for it gets an older idea of what the
 // thing it makes looks like.
@@ -456,7 +481,7 @@ function shadowRoots(doc) {
   for (const script of doc.scripts) {
     const body = textOf(script);
     const at = body.indexOf('attachShadow');
-    if (at < 0) continue;
+    if (at < 0 || OWN(script)) continue;
     const base = script.sourceCodeLocation?.startTag?.endLine ?? lineOf(script);
     found.push({
       level: 'warning',
@@ -519,6 +544,7 @@ const CHECKS = [
   unwiredAffordances,
   shadowRoots,
   unfiledScripts,
+  openAnswers,
 ];
 
 // ------------------------------------------------------------------------- cli

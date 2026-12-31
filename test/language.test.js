@@ -254,3 +254,15 @@ test('both spellings live in one file', () => {
   assert.equal(M.records(src).todos.records[0].done, true);
   assert.equal(trip(src).spent, 150.5);
 });
+
+test('plain words typed in a field that takes bold are filed as they read', () => {
+  const html = page('<ul data-marble-id="l"><li data-marble-part="note { words: rich }" data-marble-id="n"><p data-marble-field="words" data-marble-id="w">Milk &amp; eggs</p></li></ul>');
+  for (const typed of ['Bread &amp; butter', 'Milk&nbsp; now', 'a &lt;b&gt; c', 'Bread &amp; <b>butter</b>']) {
+    const out = M.change(html, { do: 'set', record: { id: 'n' }, field: 'words', value: typed, from: 'Milk &amp; eggs', since: 'Milk &amp; eggs', markup: true });
+    assert.equal(out.refused, false, out.says);
+    assert.ok(out.source.replace(/\u00a0/g, '&nbsp;').includes(`data-marble-id="w">${typed}<`), out.source);
+    assert.equal(M.change(out.source, { do: 'set', record: { id: 'n' }, field: 'words', value: 'Milk &amp; eggs', from: typed, markup: true }).source, html);
+  }
+  // Said by a script or an agent, a "&" is a "&".
+  assert.ok(M.change(html, { do: 'set', record: { id: 'n' }, field: 'words', value: 'Bread & butter' }).source.includes('>Bread &amp; butter<'));
+});

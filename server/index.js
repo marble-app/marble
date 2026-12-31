@@ -626,7 +626,7 @@ const server = http.createServer(async (req, res) => {
         const who = { client, by: ask.by, who: ask.who, batch: batch ?? undefined };
         // To a part somebody else is holding: it becomes a version of the
         // sender's own, which is offered to whoever holds it.
-        const missed = async () => (base === null ? { concurrent: [] } : { concurrent: await ledger.missed(name, base, client, ask.unseen), own: await ledger.own(name, base, client) });
+        const missed = async () => (base === null ? { concurrent: [] } : { concurrent: await ledger.missed(name, base, client, ask.unseen), own: await ledger.own(name, base, client, ask.unseen) });
         const to = await drafts.divert(name, ops, { ...ask, by, kind: ask.by }, missed);
         if (to) {
           const answer = { v: at, sha: shaOf(source), applied: to.ops.length, bytes: bytesOf(source), ops: [], forks: [], dropped: to.dropped, fixes: [], reset: true, drafted: { id: to.d.id, key: to.d.key, v: to.entry.v, part: to.area.id, by: to.area.who } };

@@ -3,10 +3,12 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
+import * as engines from 'playwright';
 
 let browser = null;
-export const open = async () => (browser ??= await chromium.launch());
+// MARBLE_TEST_BROWSER=firefox or webkit runs the same tests there.
+export const ENGINE = process.env.MARBLE_TEST_BROWSER || 'chromium';
+export const open = async () => (browser ??= await engines[ENGINE].launch());
 export const close = async () => { await browser?.close(); browser = null; };
 
 export async function person(host, name, { width = 900, height = 700, touch = false } = {}) {
@@ -30,7 +32,8 @@ export async function person(host, name, { width = 900, height = 700, touch = fa
 }
 export const el = (id) => `[data-marble-id="${id}"]`;
 export const words = (page, id) => page.evaluate((i) => { const e = marble.byId(i); return e ? marble.text(e) : null; }, id);
-export const saved = (page) => page.waitForFunction(() => marble.status.pending === 0 && marble.status.sync === 'saved');
+export const saved = (page) => page.waitForFunction(() => marble.status.pending === 0 && marble.status.sync === 'saved')
+  .catch(async (e) => { throw new Error(`not saved: ${JSON.stringify(await page.evaluate(() => ({ ...marble.status, waiting: marble.together?.waiting })))}\n${e.message}`); });
 
 // One of the starters as a document, with ids that are the same every time.
 export async function starter(host, app, which, change = (s) => s) {

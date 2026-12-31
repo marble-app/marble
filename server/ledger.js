@@ -93,7 +93,7 @@ export function createLedger() {
     doc.bytes += line.length;
   }
   async function add(name, doc, { batch = null, client = null, by = null, sha, ops, record = null, own = null, undid = null, note = null, change = null, back = null, who = null, me = null, draft = null, of = null, aside = null, shown = null }) {
-    const said = own && [own.names, own.texts, own.attrs, own.aside, own.sides].some((x) => x && Object.keys(x).length) ? { own } : {};
+    const said = own && [own.names, own.texts, own.attrs, own.said, own.aside, own.sides, own.inners].some((x) => x && Object.keys(x).length) ? { own } : {};
     const entry = { v: doc.v + 1, t: Date.now(), batch, client, by, ...(who ? { who } : {}), ...(me ? { me } : {}), sha, ops, record, ...said, ...(undid ? { undid } : {}), ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back?.length ? { back } : {}), ...(draft ? { draft } : {}), ...(of ? { of } : {}), ...(aside?.length ? { aside } : {}), ...(shown?.length ? { shown } : {}), ...(ops ? {} : { reset: true }) };
     await write(name, doc, entry);
     doc.v = entry.v;
@@ -204,7 +204,7 @@ export function createLedger() {
   // batches since did that it had not heard of when it made this one.
   const others = (client) => (e) => !client || e.client !== client || Boolean(e.of);
   const missed = async (name, base, client, unseen = null) => missedIn(await of(name), base, others(client), unseen);
-  const own = async (name, base, client) => ownIn(await of(name), base, (e) => !others(client)(e));
+  const own = async (name, base, client, unseen = null) => ownIn(await of(name), base, (e) => !others(client)(e), unseen);
 
   // What a page that has seen `since` still has to hear.
   async function since(name, at, me = null) {
@@ -227,6 +227,8 @@ export function createLedger() {
 // of their pages; who `me` is stays with the host.
 export const frameOf = ({ v, from, batch, client, by, who, me: whose, ops, note, change, back, draft }, me = null) => ({ v, ...(from ? { from } : {}), batch, client, by, ...(who ? { who } : {}), ...(whose && whose === me ? { mine: true } : {}), ops, ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back ? { back } : {}), ...(draft ? { draft } : {}) });
 
+export const afterOf = (c, ops) => { const op = c.kind === 'text' ? ops?.[c.op] : null; return op?.type === 'setText' && op.id === c.id ? { ...c, after: op.text, ...(op.run ? { run: op.run } : {}) } : c; };
+
 // The records of everything after `base` that `other` says is somebody else's,
 // oldest first. `unseen` is what the page has heard of and not shown, by
 // version: { v: [the ops of it, by number] }.
@@ -242,19 +244,28 @@ export function missedIn(doc, base, other, unseen = null) {
   const theirs = entries.filter(other);
   const records = theirs.filter((e) => e.record).map((e) => {
     const only = e.v <= base ? unseen[e.v] : null;
-    return { ...e.record, who: e.who ?? null, v: e.v, ...(only ? { changes: e.record.changes.filter((c) => only.includes(c.op)) } : {}) };
+    // Words come with what they were changed to, and where in them their writer was.
+    const changes = (only ? e.record.changes.filter((c) => only.includes(c.op)) : e.record.changes).map((c) => afterOf(c, e.ops));
+    return { ...e.record, who: e.who ?? null, v: e.v, changes };
   });
   return whole && records.length === theirs.length ? records : [UNKNOWN, ...records];
 }
 
-// { names, texts: { id: { v, text } }, attrs, aside, sides }: see sync.js.
-export function ownIn(doc, base, mine) {
-  const out = { names: {}, texts: {}, attrs: {}, aside: {}, sides: [] };
+// { names, texts: { id: { v, text } }, attrs, aside, sides, inners, said }: see sync.js.
+// `inners` is the markup its writer last gave an element, from as far back as
+// the oldest thing it has not shown: the base its next words there are read on.
+export function ownIn(doc, base, mine, unseen = null) {
+  const out = { names: {}, texts: {}, attrs: {}, aside: {}, sides: [], inners: {}, said: [] };
+  const from = Math.min(base, ...Object.keys(unseen ?? {}).map((v) => Number(v) - 1));
   for (const e of doc.entries) {
-    if (e.v <= base || !e.own || !mine(e)) continue;
+    if (e.v <= from || !mine(e)) continue;
+    for (const { id, text } of e.own?.said ?? []) out.inners[id] = { v: e.v, text };
+    for (const [id, html] of Object.entries(e.own?.inners ?? {})) out.inners[id] = { v: e.v, html };
+    if (e.v <= base || !e.own) continue;
     Object.assign(out.names, e.own.names);
     Object.assign(out.aside, e.own.aside);
     out.sides.push(...(e.own.sides ?? []));
+    for (const { id, text, run } of e.own.said ?? []) { out.texts[id] = { v: e.v, text }; out.said.push({ id, v: e.v, text, ...(run ? { run } : {}) }); }
     for (const [id, text] of Object.entries(e.own.texts ?? {})) if (text === null) delete out.texts[id]; else out.texts[id] = { v: e.v, text };
     for (const [key, value] of Object.entries(e.own.attrs ?? {})) out.attrs[key] = { v: e.v, value };
   }

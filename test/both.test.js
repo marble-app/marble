@@ -101,6 +101,25 @@ test('words changed in two places are one sentence; in the same place, both are 
   assert.ok(!same.doc.source.includes('<marble-alt'));
 });
 
+const RICH = PAGE.replace('Bring the tent and the stove.', 'Bring the <b>tent</b> &amp; the stove.');
+const fill = (id, html, more) => ({ type: 'setInner', id, html, ...more });
+test('a sentence with bold in it is brought together as words are', () => {
+  const inner = (r) => { const n = r.doc.node('p'); return r.doc.read(n.te, n.es); };
+  const go = (ben, ana, source = RICH, own) => { const r = meet([ben], [ana], { source, own }); return [inner(r), r.both('p')]; };
+  // Different places, one of them a new bold, one of them in the bold.
+  assert.deepEqual(go(fill('p', 'Bring the <b>big tent</b> &amp; the stove.'), fill('p', 'Bring the <b>tent</b> &amp; the <i>stove</i>, please.')), ['Bring the <b>big tent</b> &amp; the <i>stove</i>, please.', []]);
+  // Words on one side, markup on the other.
+  assert.deepEqual(go(say('p', 'Bring the tent and the stove. Leave at nine.'), fill('p', 'Bring the <b>tent</b> and the stove.'), PAGE), ['Bring the <b>tent</b> and the stove. Leave at nine.', []]);
+  assert.deepEqual(go(fill('p', 'Bring the <b>tent</b> and the stove.'), say('p', 'Bring the tent and the stove. Leave at nine & eat.'), PAGE), ['Bring the <b>tent</b> and the stove. Leave at nine &amp; eat.', []]);
+  // The same words two ways, and marks that would cross: both kept.
+  assert.deepEqual(go(fill('p', 'Bring the <b>tarp</b> &amp; the stove.'), fill('p', 'Bring the <b>boat</b> &amp; the stove.')), ['Bring the <b>tarp</b> &amp; the stove.', [{ of: 'inside', v: 'Bring the <b>boat</b> &amp; the stove.', ...ANA }].map(({ of, v, by, who, client }) => ({ by, who, client, of, v }))]);
+  const [kept, sides] = go(fill('p', 'Bring <b>the tent</b> and the stove.'), fill('p', 'Bring the <i>tent and</i> the stove.'), PAGE);
+  assert.equal(kept, 'Bring <b>the tent</b> and the stove.'); assert.equal(sides.length, 1);
+  // Somebody who goes on writing before having seen it: read on what they had.
+  const on = go(fill('p', 'Do bring the <b>tent</b> &amp; the stove. No'), fill('p', 'Bring the <b>tent</b> &amp; the stove. Now'), RICH, { inners: { p: { v: 2, html: 'Bring the <b>tent</b> &amp; the stove. No' } } });
+  assert.deepEqual(on[1], []); assert.equal(on[0], 'Do bring the <b>tent</b> &amp; the stove. Now');
+});
+
 test('somebody in the middle of a sentence finishes their own side of it', () => {
   const m = meet([say('p', 'Bring the canoe and the stove.')], [say('p', 'Bring the kayak and the stove.')]);
   const go = (ops, own) => rebaseBoth(m.doc, ops, { client: 'x-ana', by: 'person', who: 'Ana', batch: `a-${Math.random()}`, concurrent: [], own });

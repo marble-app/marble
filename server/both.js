@@ -47,6 +47,8 @@
 // `side: true` on an op goes on with the writer's own side of an open choice, so
 // somebody in the middle of a sentence finishes theirs and not the other one.
 
+import { parseFragment, serialize } from 'parse5';
+
 import { openDocument } from './engine.js';
 import { checkShapes, guardOps } from './guard.js';
 import { mergeText } from './merge-text.js';
@@ -84,6 +86,37 @@ function scratch(html, tag = 'div') {
     inner: () => { const n = doc.node(ROOT); return n && n.es >= 0 ? doc.read(n.te, n.es) : null; },
   };
 }
+const escaped = (s) => String(s).replace(/&/g, '&amp;').replace(/\u00a0/g, '&nbsp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+// Words with bold, links and line breaks in them, merged as words are. A tag is
+// one character that belongs to no word, so making a word bold and changing the
+// sentence after it are two different places. Null where both changed the same
+// words, where there is something in it that has an id (that is not words, and
+// is brought together by its ids), or where what comes out does not nest.
+const TAG = /<\/?[a-z](?:"[^"]*"|'[^']*'|[^"'>])*>/gi;
+const FREE = [...Array(31).keys()].map((n) => String.fromCharCode(n + 1)).filter((c) => !/[\t\n\f\r]/.test(c));
+const same = (html) => { try { return serialize(parseFragment(html)); } catch { return null; } };
+export function mergeMarkup(base, ours, theirs, run = null) {
+  const all = [base, ours, theirs].map((h) => same(String(h ?? '')));
+  if (all.some((h) => h === null || h.includes(ID) || h.includes('<!--') || FREE.some((c) => h.includes(c)))) return null;
+  const tags = [];
+  const flat = all.map((h) => {
+    let out = '', at = 0;
+    for (const m of h.matchAll(TAG)) {
+      if (!tags.includes(m[0])) tags.push(m[0]);
+      out += unescaped(h.slice(at, m.index)) + (FREE[tags.indexOf(m[0])] ?? ''); at = m.index + m[0].length;
+    }
+    return out + unescaped(h.slice(at));
+  });
+  if (tags.length > FREE.length) return null;
+  // Where they are typing is said in letters, and tags are none.
+  const at = (n) => { let i = 0; for (let k = 0; i < flat[1].length && (k < n || FREE.includes(flat[1][i])); i += 1) if (!FREE.includes(flat[1][i])) { if (k === n) break; k += 1; } return i; };
+  const m = mergeText(...flat, run && [at(run[0]), at(run[1])]);
+  if (!m.clean) return null;
+  const html = escaped(m.text).replace(/[\x01-\x1f]/g, (c) => tags[FREE.indexOf(c)] ?? c);
+  return same(html) === html ? html : null;
+}
+const unescaped = (s) => s.replace(/&(lt|gt|nbsp|amp);/g, (m, n) => ({ lt: '<', gt: '>', nbsp: '\u00a0', amp: '&' })[n]);
 const inScratch = (op, x, s) => ({ ...op, ...(op.id === x ? { id: ROOT } : {}), ...(op.parentId === x ? { parentId: ROOT } : {}), ...(op.beforeId && !s.has(op.beforeId) ? { beforeId: null } : {}) });
 
 class Both extends Rebase {
@@ -100,9 +133,16 @@ class Both extends Rebase {
     this.quiet = Boolean(options.quiet);
     // Its sender asks again later about what is not here.
     this.waits = Boolean(options.waits);
+    // The markup it last gave an element of words, and what this batch gives.
+    this.mineInner = new Map(Object.entries(options.own?.inners ?? {}));
+    this.gaveInner = new Map();
     // Sides it has and has not been told of: it goes on with them.
     this.mineSides = new Set(options.own?.sides ?? []);
     this.ownSides = true; // sync.js: ask, also when nobody else has done anything
+  }
+  one(raw, i) {
+    if (raw.type === 'setInner' && raw.id && String(raw.html).length < 20_000 && !String(raw.html).includes(ID)) this.gaveInner.set(raw.id, String(raw.html));
+    return super.one(raw, i);
   }
   onMySide(raw, id, of) {
     return Boolean((raw?.side || this.mineSides.has(`${id} ${of}`)) && this.ownSide(id, of));
@@ -245,17 +285,20 @@ class Both extends Rebase {
     if (!this.reach(op, i, raw)) return undefined;
     if (this.onMySide(raw, x, 'words')) return this.keep(x, this.signed({ of: 'words', v: op.text }), i);
     const node = this.node(x), under = idsUnder(this.doc, node).size;
-    const changed = this.content((w) => (w.k === 'inner' && w.id === x) || this.inside(w, x));
-    const texts = this.content((w) => w.k === 'text' && w.id === x);
+    const changed = this.unseenBy(raw, (w) => (w.k === 'inner' && w.id === x) || this.inside(w, x));
+    const texts = this.unseenBy(raw, (w) => w.k === 'text' && w.id === x);
     const theirs = textOf(this.doc, node);
-    if (!under && theirs === op.text) return this.apply(op, i, raw);
+    if (!under && theirs === op.text && !(raw?.run && texts.length)) return this.apply(op, i, raw);
+    // Words that have become words with bold in them since, or the other way:
+    // both are markup, and are brought together as that.
+    if (!under && !RAW.has(node.tag) && changed.length && changed.every((w) => w.k === 'inner' && w.id === x)) return this.setInner({ type: 'setInner', id: x, html: escaped(op.text) }, i, raw);
     if (changed.length || under) return this.keep(x, this.signed({ of: 'words', v: op.text }), i);
     if (!texts.length) return this.apply(op, i, raw);
-    const mine = this.mine.get(raw?.id);
-    const merged = mergeText(mine && mine.v > (texts[0].v ?? 0) ? mine.text : texts[0].before ?? '', op.text, theirs);
+    if (this.mineInner.get(raw?.id)?.html !== undefined) return this.setInner({ type: 'setInner', id: x, html: escaped(op.text) }, i, raw);
+    const merged = this.wordsWith(op, raw, texts, theirs);
     if (!merged.clean) return this.keep(x, this.signed({ of: 'words', v: op.text }), i);
     if (merged.text !== op.text) this.fix(x);
-    return this.apply({ ...op, text: merged.text }, i, raw);
+    return this.apply({ ...op, text: merged.text, ...(merged.run ? { run: merged.run } : {}) }, i, raw);
   }
 
   setInner(op, i, raw) {
@@ -266,11 +309,18 @@ class Both extends Rebase {
     if (this.onMySide(raw, x, 'inside')) return this.beside(x, op.html, i);
     if (!hits.length) return this.refill(op, i, raw);
     const cur = node.es >= 0 ? this.doc.read(node.te, node.es) : '';
-    if (cur === op.html) return this.apply(op, i, raw);
+    if (cur === op.html && !raw?.run) return this.apply(op, i, raw);
     this.fix(x);
     if (RAW.has(node.tag)) {
       const m = hits.every((w) => w.k === 'inner' && w.id === x) ? mergeText(hits[0].before ?? '', op.html, cur) : { clean: false };
       return m.clean ? this.apply({ ...op, html: m.text }, i, raw) : this.beside(x, op.html, i);
+    }
+    if (hits.every((w) => w.id === x)) {
+      const first = hits[0], mine = this.mineInner.get(raw?.id);
+      const was = mine && mine.v > (first.v ?? 0) ? mine.html ?? escaped(mine.text) : first.k === 'text' ? escaped(first.before ?? '') : first.before ?? '';
+      const m = mergeMarkup(was, op.html, cur, raw?.run);
+      if (m !== null) return m === cur ? undefined : this.apply({ ...op, html: m }, i, raw);
+      return this.beside(x, op.html, i);
     }
     const html = this.redone(x, node.tag, op.html, hits);
     if (html === null) return this.beside(x, op.html, i);
@@ -461,7 +511,7 @@ class Both extends Rebase {
   }
 
   finish(result) {
-    return { ...result, sides: this.sides, own: { ...result.own, ...(this.sides.length ? { sides: this.sides.map((s) => `${s.id} ${s.of}`) } : {}) } };
+    return { ...result, sides: this.sides, own: { ...result.own, ...(this.gaveInner.size ? { inners: Object.fromEntries(this.gaveInner) } : {}), ...(this.sides.length ? { sides: this.sides.map((s) => `${s.id} ${s.of}`) } : {}) } };
   }
 }
 

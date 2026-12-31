@@ -4,7 +4,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { diffText, mergeText } from '../server/merge-text.js';
+import { openDocument } from '../server/engine.js';
+import { rebaseBoth } from '../server/both.js';
+import { missedIn, ownIn } from '../server/ledger.js';
+import { textOfElement } from '../server/sync.js';
+import { diffText, mergeOver, mergeText } from '../server/merge-text.js';
 import { rng } from './helpers/engine-docs.js';
 
 const clean = (base, ours, theirs, text) => assert.deepEqual(mergeText(base, ours, theirs), { text, clean: true });
@@ -129,4 +133,73 @@ test('the file stands alone (the page inlines it)', async () => {
   const src = fs.readFileSync(new URL('../server/merge-text.js', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /^\s*import\s/m);
   assert.doesNotMatch(src, /\brequire\(/);
+});
+
+test('where somebody was typing says what a diff has to guess', () => {
+  const m = (base, ours, theirs, run, theirRun) => { const { text, clean, run: at } = mergeText(base, ours, theirs, run, theirRun); assert.equal(clean, true); return [text, at]; };
+  // The first letters of two words begun at one place: theirs, then ours.
+  assert.deepEqual(m('milk', 'smilk', 'smilk', [0, 1], [0, 1]), ['ssmilk', [1, 2]]);
+  // Going on with a word that somebody has put theirs behind.
+  assert.deepEqual(m('oat milk', 'oats milk', 'oat eggs milk', [0, 4]), ['oats eggs milk', [0, 4]]);
+  assert.deepEqual(m('a milk', 'aa milk', 'aab milk', [0, 2], [1, 3]), ['aaab milk', [0, 2]]);
+  // Taken back with the delete key, and written over.
+  assert.deepEqual(m('aaa bbb', 'aa bbb', 'aaa bbb!', [2, 2]), ['aa bbb!', [2, 2]]);
+  assert.deepEqual(m('one two', 'one 2', 'so one two', [4, 5]), ['so one 2', [7, 8]]);
+  // Nothing of ours in it: only the caret moves.
+  assert.deepEqual(m('milk', 'milk', 'oat milk', [4, 4]), ['oat milk', [8, 8]]);
+});
+
+// People typing whole words into one line, a letter at a time, each hearing the
+// others late and in the host's order: the page's half as runtime/marble.js does
+// it, and the host's own. Every word comes out whole and every copy the same.
+test('300 lines written by three or four people at once: every word whole, every copy the same', () => {
+  for (let seed = 1; seed <= 300; seed += 1) {
+    const r = rng(seed), n = 3 + (seed % 2), said = [];
+    const file = openDocument('<!doctype html><html data-marble-id="h"><body data-marble-id="b"><p data-marble-id="p">milk and eggs</p></body></html>');
+    const log = { v: 0, entries: [] }, now = () => textOfElement(file, 'p');
+    // `ops` are not sent yet, one for each run of typing; `out` are, a batch each.
+    const people = Array.from({ length: n }, (_, k) => ({ k, client: `c${k}`, doc: now(), text: now(), run: null, ops: [], out: [], v: 0, word: '', caret: 0 }));
+    const op = (p) => ({ type: 'setText', id: 'p', text: p.text, run: [...p.run] });
+    const keep = (p) => { if (!p.dirty) return; p.dirty = false; const last = p.ops.at(-1); if (last?.run[0] === p.run[0] && p.goesOn) p.ops.pop(); p.ops.push(op(p)); p.goesOn = true; };
+    const send = (p) => { keep(p); if (p.ops.length) p.out.push({ ops: p.ops.splice(0), base: p.v, v: 0 }); p.goesOn = false; };
+    const land = (p) => {
+      const b = p.out[0]; if (!b || b.v) return; // the one before has been answered, and heard
+      for (const o of b.ops) { Object.assign(o, o.came && { text: o.came.text, run: o.came.run }); delete o.came; o.on = p.v; }
+      const mine = (e) => e.client === p.client;
+      const next = rebaseBoth(file, b.ops, { client: p.client, by: 'person', batch: `${p.k}-${log.v}`, concurrent: missedIn(log, b.base, (e) => !mine(e)), own: ownIn(log, b.base, mine) });
+      log.entries.push(JSON.parse(JSON.stringify({ v: log.v += 1, client: p.client, ops: next.ops, record: next.record, own: next.own })));
+      b.v = log.v; assert.equal(next.sides.length, 0, `seed ${seed}: ${JSON.stringify(next.sides)}`);
+    };
+    const hear = (p) => {
+      const e = log.entries[p.v]; if (!e) return;
+      p.v += 1;
+      const w = e.ops.at(-1);
+      if (e.client === p.client) { const b = p.out.shift(), o = b.ops.at(-1); assert.equal((o.came ?? o).text, w.text, `seed ${seed}: the page had worked out what the host would say`); p.doc = w.text; return; }
+      keep(p);
+      for (const x of e.ops) {
+        let chain = [{ before: p.doc, after: x.text, run: x.run }];
+        const over = (t, run) => { const m = mergeOver(chain, t, run); assert.ok(m.clean, `seed ${seed}`); chain = m.chain; return m; };
+        for (const o of p.out.flatMap((b) => b.ops)) o.came = over((o.came ?? o).text, (o.came ?? o).run);
+        for (const o of p.ops) Object.assign(o, (({ text, run }) => ({ text, run }))(over(o.text, o.run)));
+        const m = over(p.text, p.run ?? [p.caret, p.caret]);
+        p.text = m.text; p.caret = m.run[1]; if (p.run) p.run = m.run; p.doc = x.text;
+      }
+    };
+    const type = (p) => {
+      if (!p.word) {
+        if (said.length >= 8) return;
+        keep(p); p.goesOn = false;
+        p.caret = r.pick([0, ...[...p.text.matchAll(/ /g)].map((x) => x.index + 1)]); p.run = null;
+        p.word = `${r.pick(['the', 'tea', 'to'])}${'wxyz'[p.k]}${said.length} `; said.push(p.word.trim());
+      }
+      const c = p.word[0]; p.word = p.word.slice(1);
+      p.text = p.text.slice(0, p.caret) + c + p.text.slice(p.caret);
+      p.run = [p.run ? p.run[0] : p.caret, p.caret + 1]; p.caret += 1; p.dirty = true;
+    };
+    for (let i = 0; i < 300; i += 1) r.pick([type, type, send, land, hear, hear])(people[Math.floor(r.next() * n)]);
+    for (const p of people) { while (p.word) type(p); send(p); }
+    while (people.some((p) => p.out.length)) for (const p of people) { land(p); while (p.v < log.v) hear(p); }
+    for (const p of people) { while (p.v < log.v) hear(p); assert.equal(p.text, now(), `seed ${seed}`); }
+    for (const w of said) assert.ok(now().split(' ').includes(w), `seed ${seed}: "${w}" in "${now()}"`);
+  }
 });
