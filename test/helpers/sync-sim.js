@@ -18,6 +18,7 @@
 
 import { openDocument } from '../../server/engine.js';
 import { guardOps } from '../../server/guard.js';
+import { rebaseBoth } from '../../server/both.js';
 import { fixesFor, rebaseBatch, textOfElement } from '../../server/sync.js';
 import { rng } from './engine-docs.js';
 
@@ -85,11 +86,19 @@ class Copy {
   }
 }
 
+// Still there, with another word typed into the middle of it.
+const split = (text, word) => text.replace(/ ?Q\d+x[0-9a-z]+Z ?/g, (w) => (w.includes(word) ? w : '')).includes(word);
+
 // `keepClean`: a copy does not make an edit that leaves a clean document
 // unclean (nesting the parser rewrites), which every later op on it would then
 // pay a whole parse for. A document that starts unclean stays as it is.
+// `both`: every copy can show two answers, so the host keeps both sides of a
+// clash (server/both.js). Then every word a batch leaves on its sender's copy
+// has to be in the host's document as soon as the batch has landed, whatever
+// anybody else did meanwhile: `unlanded` lists the ones that are not.
+// A word somebody typed another word into the middle of is still all there.
 // `verify`: check the host's live index against a fresh parse at every version.
-export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, log = null, trace = false, keepClean = true, verify = trace }) {
+export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, log = null, trace = false, keepClean = true, verify = trace, both = false }) {
   const r = rng(seed);
   const host = { doc: openDocument(source), v: 0, log: [] };
   const fleet = Array.from({ length: copies }, (_, i) => new Copy(i, source, i === 0 ? 'agent' : 'person'));
@@ -98,7 +107,7 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
     seed, copies, batches: 0, versions: 0, opsSent: 0, opsCanonical: 0, dropped: {}, forks: 0, lww: 0,
     fixes: 0, fixBytes: 0, fixMissing: 0, copySkips: 0, refused: 0, refusals: [], localRefused: 0,
     stale: 0, concurrentRecords: 0, markers: 0, markersLost: 0, markersExplained: 0, unexplained: [],
-    emptyBumps: 0, reloads: 0, indexDrift: null,
+    emptyBumps: 0, reloads: 0, indexDrift: null, sides: 0, unlanded: [],
   };
   const markers = new Map(); // marker → { v, client, el }
   // With `trace`, the host's bytes at every version, and the first place a copy
@@ -223,6 +232,7 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
 
   function makeBatch(c) {
     const ops = [];
+    const first = c.n;
     const want = 1 + r.int(maxOps);
     for (let tries = 0; ops.length < want && tries < want * 3; tries++) {
       const op = randomOp(c);
@@ -253,7 +263,8 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
     if (!ops.length) return;
     const batch = `${c.client}-b${c.seq++}`;
     c.inflight = { batch, base: c.v, ops };
-    net.push({ to: 'host', from: c.index, batch, base: c.v, ops, client: c.client, by: c.by });
+    const words = both ? [...new Set(ops.flatMap((o) => `${o.text ?? ''}${o.html ?? ''}`.match(MARK) ?? []))].filter((w) => w.startsWith(`Q${c.index}x`) && Number(w.slice(-6, -1)) >= first && c.doc.source.includes(w)) : null;
+    net.push({ to: 'host', from: c.index, batch, base: c.v, ops, client: c.client, by: c.by, words });
     stats.opsSent += ops.length;
     sent += 1;
   }
@@ -266,7 +277,7 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
     stats.concurrentRecords += concurrent.length;
     let result;
     try {
-      result = rebaseBatch(host.doc, msg.ops, { client: msg.client, by: msg.by, batch: msg.batch, concurrent });
+      result = (both ? rebaseBoth : rebaseBatch)(host.doc, msg.ops, { client: msg.client, by: msg.by, batch: msg.batch, concurrent });
     } catch (err) {
       stats.refused += 1;
       stats.refusals.push(`${msg.batch}: ${err.message}`);
@@ -277,6 +288,8 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
     for (const d of result.dropped) stats.dropped[d.reason] = (stats.dropped[d.reason] ?? 0) + 1;
     stats.forks += result.forks.length;
     stats.lww += result.lww.length;
+    stats.sides += result.sides?.length ?? 0;
+    for (const w of msg.words ?? []) if (!host.doc.source.includes(w) && !split(host.doc.source, w) && !result.dropped.some((d) => d.reason === 'moved')) stats.unlanded.push(`${w} in ${msg.batch}: ${JSON.stringify(msg.ops.map((o) => [o.type, o.id ?? o.parentId, (o.text ?? o.html ?? '').slice(0, 90)]))} ${JSON.stringify(result.dropped)} ${JSON.stringify(result.ops.map((o) => [o.type, o.id ?? o.parentId, (o.text ?? o.html ?? o.value ?? '').slice(0, 90)]))} ${JSON.stringify(concurrent.flatMap((r) => r.changes).filter((ch) => msg.ops.some((o) => [o.id, o.parentId].includes(ch.id) || ch.ids?.includes(o.id ?? o.parentId))).map((ch) => [ch.kind, ch.id, ch.parent, (ch.before ?? '').slice(0, 80)]))}`);
     const fixes = fixesFor(host.doc, result.fixIds);
     stats.fixes += fixes.length;
     stats.fixBytes += fixes.reduce((n, f) => n + f.html.length, 0);
@@ -313,7 +326,7 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
     const src = host.doc.source;
     const ix = host.doc.index();
     for (const op of result.ops) {
-      const text = op.text ?? op.html ?? '';
+      const text = op.text ?? op.html ?? (both ? op.value : '') ?? '';
       for (const m of text.match(MARK) ?? []) {
         if (markers.has(m)) continue;
         const at = src.indexOf(m);
@@ -360,6 +373,7 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
       const node = doc.node(f.id);
       if (!node?.loc) {
         stats.fixMissing += 1;
+        (stats.missingFixes ??= []).push(`${f.id} for ${c.client} after v${c.v}`);
         continue;
       }
       ranges.push([node.s, node.e, f.html]);
@@ -445,13 +459,13 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
   stats.stuck = fleet.filter((c) => c.v !== host.v).map((c) => `${c.client}@${c.v}/${host.v} inbox ${[...c.inbox.keys()].slice(0, 3)} resp ${c.response ? c.response.v + (c.response.applied ? "a" : "") : "-"}`);
   for (const [m, info] of markers) {
     stats.markers += 1;
-    if (final.includes(m)) continue;
+    if (final.includes(m) || (both && split(final, m))) continue;
     stats.markersLost += 1;
     const explained = host.log.some((e) => {
       if (e.v <= info.v) return false;
       const saw = e.base >= info.v || e.client === info.client;
       const destroys = e.record.changes.some(
-        (ch) => ((ch.kind === 'text' || ch.kind === 'inner' || ch.as === 'text' || ch.as === 'inner') && ch.id === info.el) || ch.ids?.includes(info.el),
+        (ch) => (both && ch.kind === 'attr' && ch.name === 'data-marble-both' && ch.id === info.el && e.client === info.client) || ((ch.kind === 'text' || ch.kind === 'inner' || ch.as === 'text' || ch.as === 'inner') && ch.id === info.el) || ch.ids?.includes(info.el),
       );
       if (!destroys) return false;
       return saw || e.lww.length > 0;
@@ -459,5 +473,5 @@ export function simulate({ seed, source, copies = 4, batches = 200, maxOps = 4, 
     if (explained) stats.markersExplained += 1;
     else stats.unexplained.push({ marker: m, ...info });
   }
-  return { stats, diverged, final, copies: fleet.map((c) => c.doc.source), firstSplit, at };
+  return { stats, diverged, final, copies: fleet.map((c) => c.doc.source), firstSplit, at, log: host.log };
 }

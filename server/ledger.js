@@ -10,7 +10,7 @@
 //
 // One line per batch is appended to `.marble/<name>.batches.jsonl`:
 //
-//   { v, t, batch, client, by, sha, ops, record, own?, undid?, reset?, note?, change?, back? }
+//   { v, t, batch, client, by, who?, sha, ops, record, own?, undid?, reset?, note?, change?, back?, draft?, from? }
 //
 //   ops     what was applied, as the other pages apply it; null for a change
 //           that could not be said as ops, which a page answers by reading the
@@ -26,6 +26,10 @@
 //   note    what the sender said it was doing, in words
 //   change  a name the sender gave several batches that are one change
 //   back    the versions this batch takes back (server/changes.js)
+//   who     whose it is, when they have a name (or a browser that keeps one)
+//   draft   it was kept back, and landed when that draft did (server/drafts.js)
+//   from    the first of the versions this line stands for: typing that went out
+//           a few letters at a time is one line once it is old
 //   undid   the version just before, whose line was written and whose document
 //           was not
 //
@@ -83,9 +87,9 @@ export function createLedger() {
     }
     doc.bytes += line.length;
   }
-  async function add(name, doc, { batch = null, client = null, by = null, sha, ops, record = null, own = null, undid = null, note = null, change = null, back = null }) {
-    const said = own && (Object.keys(own.names).length || Object.keys(own.texts).length) ? { own } : {};
-    const entry = { v: doc.v + 1, t: Date.now(), batch, client, by, sha, ops, record, ...said, ...(undid ? { undid } : {}), ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back?.length ? { back } : {}), ...(ops ? {} : { reset: true }) };
+  async function add(name, doc, { batch = null, client = null, by = null, sha, ops, record = null, own = null, undid = null, note = null, change = null, back = null, who = null, draft = null }) {
+    const said = own && [own.names, own.texts, own.attrs, own.aside, own.sides].some((x) => x && Object.keys(x).length) ? { own } : {};
+    const entry = { v: doc.v + 1, t: Date.now(), batch, client, by, ...(who ? { who } : {}), sha, ops, record, ...said, ...(undid ? { undid } : {}), ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back?.length ? { back } : {}), ...(draft ? { draft } : {}), ...(ops ? {} : { reset: true }) };
     await write(name, doc, entry);
     doc.v = entry.v;
     doc.sha = entry.sha;
@@ -95,6 +99,7 @@ export function createLedger() {
 
   async function trim(name, doc) {
     if (doc.entries.length <= KEEP * 1.5 && doc.bytes <= KEEP_BYTES) return;
+    doc.entries = squash(doc.entries, Date.now() - SETTLED);
     let bytes = 0, from = doc.entries.length;
     while (from > 0 && doc.entries.length - from < KEEP) {
       bytes += JSON.stringify(doc.entries[from - 1]).length + 1;
@@ -184,31 +189,42 @@ export function createLedger() {
   }
 
   // What a batch made on version `base` has not seen: the records of everything
-  // after it by anybody else, oldest first.
-  async function missed(name, base, client) {
+  // after it by anybody else, oldest first. `unseen` is what the page has heard
+  // of and not shown, by version: { v: [the ops of it, by number] }.
+  async function missed(name, base, client, unseen = null) {
     const doc = await of(name);
-    if (base >= doc.v) {
+    if (base >= doc.v && !unseen) {
       // The page is ahead of the host, whose own count was lost: go on from the
       // page's number, so no number is ever given out twice.
       if (base > doc.v && base - doc.v < 10_000) doc.v = base;
       return [];
     }
     const after = doc.entries.filter((e) => e.v > base);
-    if (after.length !== doc.v - base) return [UNKNOWN];
-    const others = after.filter((e) => e.client !== client || !client);
-    const records = others.filter((e) => e.record).map((e) => ({ ...e.record, v: e.v }));
+    const old = unseen === '*' ? [] : doc.entries.filter((e) => e.v <= base && unseen?.[e.v]);
+    if (spanOf(after) !== doc.v - base || old.length < Object.keys(unseen ?? {}).length) return [UNKNOWN, ...recordsOf([...old, ...after], client, unseen)];
+    return recordsOf([...old, ...after], client, unseen);
+  }
+  function recordsOf(entries, client, unseen) {
+    const others = entries.filter((e) => e.client !== client || !client);
+    const records = others.filter((e) => e.record).map((e) => {
+      const only = unseen?.[e.v];
+      return { ...e.record, who: e.who ?? null, v: e.v, ...(only ? { changes: e.record.changes.filter((c) => only.includes(c.op)) } : {}) };
+    });
     return records.length < others.length ? [UNKNOWN, ...records] : records;
   }
 
   // What the sender's own batches since `base` did that it had not heard of when
   // it made this one: { names, texts: { id: { v, text } } }.
   async function own(name, base, client) {
-    const out = { names: {}, texts: {} };
+    const out = { names: {}, texts: {}, attrs: {}, aside: {}, sides: [] };
     if (!client) return out;
     for (const e of (await of(name)).entries) {
       if (e.v <= base || e.client !== client || !e.own) continue;
       Object.assign(out.names, e.own.names);
+      Object.assign(out.aside, e.own.aside);
+      out.sides.push(...(e.own.sides ?? []));
       for (const [id, text] of Object.entries(e.own.texts)) if (text === null) delete out.texts[id]; else out.texts[id] = { v: e.v, text };
+      for (const [key, value] of Object.entries(e.own.attrs ?? {})) out.attrs[key] = { v: e.v, value };
     }
     return out;
   }
@@ -217,7 +233,7 @@ export function createLedger() {
   async function since(name, at) {
     const doc = await of(name);
     const after = doc.entries.filter((e) => e.v > at);
-    if (!Number.isInteger(at) || at < 0 || at > doc.v || after.length !== doc.v - at || after.some((e) => !e.ops)) return { v: doc.v, reset: true };
+    if (!Number.isInteger(at) || at < 0 || at > doc.v || spanOf(after) !== doc.v - at || after.some((e) => !e.ops)) return { v: doc.v, reset: true };
     return { v: doc.v, batches: after.map(frameOf) };
   }
 
@@ -227,7 +243,26 @@ export function createLedger() {
   return { of, all, landed, begin, lastText, seen, answered, missed, own, since };
 }
 
-export const frameOf = ({ v, batch, client, by, ops, note }) => ({ v, batch, client, by, ops, ...(note ? { note } : {}) });
+export const frameOf = ({ v, from, batch, client, by, who, ops, note, change, back, draft }) => ({ v, ...(from ? { from } : {}), batch, client, by, ...(who ? { who } : {}), ops, ...(note ? { note } : {}), ...(change ? { change } : {}), ...(back ? { back } : {}), ...(draft ? { draft } : {}) });
+
+// How many versions these lines stand for.
+const spanOf = (entries) => entries.reduce((n, e) => n + e.v - (e.from ?? e.v) + 1, 0);
+
+// Typing goes out several times a second. Once nobody can still be behind it, a
+// run of it in one element by one writer is one line: what was there before the
+// run, and what was there after.
+const SETTLED = 120_000;
+export function squash(entries, before = Infinity) {
+  const typed = (e) => e.t < before && e.batch && !e.back && !e.undid && e.ops?.length === 1 && e.ops[0].type === 'setText' && e.record?.changes.length === 1 && e.record.changes[0].kind === 'text';
+  const out = [];
+  for (const e of entries) {
+    const p = out.at(-1);
+    const goesOn = p && typed(p) && typed(e) && p.client === e.client && p.by === e.by && p.who === e.who && p.change === e.change && p.note === e.note && p.draft === e.draft && p.ops[0].id === e.ops[0].id && e.t - p.t < 30_000;
+    if (goesOn) out[out.length - 1] = { ...e, from: p.from ?? p.v, record: { ...e.record, changes: [{ ...e.record.changes[0], before: p.record.changes[0].before }] } };
+    else out.push(e);
+  }
+  return out;
+}
 
 // The elements a sender has to put right after its batch met others', as they
 // are now: [{ id, html }], outermost only. A forked element is answered under
