@@ -187,8 +187,8 @@ and sends them on like anyone else's.
 
 ## Working with other people
 
-Open the page on two computers, or send it to somebody on your network, and both of you can
-use it at once. What they change appears as they change it, with their letter on it for a
+Open the page from another computer or a phone on your network, at your computer's address
+and the same port, and both of you can use it at once. What they change appears as they change it, with their letter on it for a
 moment. Reading is never shown, and your own line and caret stay where they are.
 
 <picture>
