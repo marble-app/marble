@@ -66,7 +66,7 @@ const PHOTOS = {
     await a.locator('[data-marble-panel] li', { hasText: '120' }).hover(); await sleep(450);
   },
 };
-const SIZE = { history: { width: 900, height: 420 } };
+const SIZE = { history: { width: 1160, height: 420 } };
 
 const browser = await open(), host = await startHost();
 const flat = await browser.newPage();

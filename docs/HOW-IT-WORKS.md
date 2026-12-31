@@ -178,6 +178,12 @@ moves the page the same way a click does.
 All of it is expressible in attributes the HTML parser already handles, so a `.mrbl`
 file hand-edits like any other HTML, and a copy named `.html` opens in any browser.
 
+### Working together
+
+Every edit names one element, so two people's edits seldom meet, and where they do the
+host knows what they are about. [Working together](COLLABORATION.md) follows a change from
+one screen to another and shows what is merged, what is asked and what is drawn.
+
 ### Parts
 
 An element can also say what it is: its kind, its values and their types, what must
@@ -197,6 +203,10 @@ runtime/marble.js            the carrier: addressing, ops, reconciliation. Draws
 skills/build-in-marble/      how to build in Marble — the system prompt and the agent skill
 server/patcher.js          source-mapped splicing (the core)
 server/engine.js           the patcher's index, kept warm between ops and batches
+server/sync.js             what a late batch comes to, on what landed before it
+server/both.js             keeping two answers on the element they are about
+server/merge-text.js       two people's typing in one line
+server/drafts.js           versions of your own, and parts somebody holds
 server/intent.js           source slices, prompts, repair, validation, one re-ask
 server/providers/          swappable models behind one interface
 server/index.js            the host: serve, list, inject, apply, watch

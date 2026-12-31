@@ -209,6 +209,17 @@ with `collection` and `values`, `remove`, `move` with `before`), read them with
 `marbleRecords.table()`, and redraw in `marbleRecords.on(fn)`. Put what you draw
 in an element marked `data-marble-transient`.
 
+## Other people
+
+Nothing to write. What others change is drawn where it lands, two answers to one thing are
+both kept on the element in `data-marble-both` and offered there, and ⌥P has the rest: whose
+changes are shown, keeping yours to yourself, and working on a part. Leave a
+`data-marble-both` you find in a file for the people to settle, unless they ask you to: then
+set the value they want and take that entry out. To put the controls on the page, use
+`data-marble-do="show people"`, `"keep mine"`, `"share"`, `"use everyone's"` or
+`"pick an area"`. Your own changes are signed with the name you give (`--as claude`). A tool that
+says a change was offered has not failed: somebody is working on that part and will decide.
+
 ## Adding a feature
 
 Build it out of what a person using the page could change afterwards. A tip on

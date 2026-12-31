@@ -1,4 +1,4 @@
-# Marble 0.4: the language
+# Marble 0.5: the language
 
 In Marble, everything an element is lives on that element. Its values and
 their types, the rules they must keep and the things that can be done to it are
@@ -42,7 +42,7 @@ This is what each one asks of the page, and what keeps it:
 | 1. State | `data-marble-part`, `data-marble-field` | one change is one op on the element that holds the value | `language-browser` 1 |
 | 2. Local first | nothing | the file carries its data, its rules and its runtime; edits made with no host wait in the browser | `language-browser` 2 |
 | 3. Versions | nothing | the host keeps the document before each change, with who made it | `ledger` |
-| 4. Together | nothing | every batch of edits has a number and is merged with what its sender had not seen | `language-browser` 4, `ledger` |
+| 4. Together | nothing | every batch of edits has a number and is merged with what its sender had not seen; two answers to one question are both kept on the element | `language-browser` 4, `ledger`, `both`, and the `people-` tests |
 | 5. Each element | nothing | an element's versions are the moments its own part of the file changed; going back is an edit to that element alone | `language-browser` 5 |
 | 6. Responsive | `data-marble-hold`, `data-marble-fit` | the page measures each part where it sits and takes room from what matters least; `"each"` eases everything else that does not fit | `language-browser` 6, `each-fits` |
 | 7. Words make room | nothing | a part dragged through words has the lines beside it wrap at every frame, and the drop is an edit | `language-browser` 7 |
@@ -449,13 +449,33 @@ seen, and merges the two:
 | At the same time | The result |
 |---|---|
 | different values of one item | both |
-| the same value | the one that reached the host last |
-| words in different places of one paragraph | both, merged letter by letter |
-| the same words | both kept side by side in a `<marble-alt>`, for a person to choose; in a table's cell, where that cannot stand, the one that reached the host last |
+| the same value | the one that reached the host first stays in effect, and the other is kept beside it, for a person to choose |
+| a number each added to (`sum: true` on the op, which a stepping act sets) | the sum |
+| a class list, a style, a declaration | brought together piece by piece; both kept where the same piece changed |
+| words in different places of one paragraph, or new words typed at one place | both, merged letter by letter, with bold and links |
+| the same words | both kept, for a person to choose |
 | items added to one list | both |
-| an item moved twice | the last move |
-| an item changed, and then removed by someone who had not seen the change | both kept, for a person to choose; where two cannot stand side by side, as with a table's row, the item is kept |
-| an item removed, and then changed by someone who had not seen it go | it stays removed, and the page tells the second person; its versions still hold it |
+| an item moved twice | it stands where it was put first, and the other place is offered |
+| an item removed by one and changed by the other, in either order | it stays, and says who removed it |
+| a part given new contents while somebody worked in it | their work is done again on the new contents; where some of it has no place there, both kept |
+
+What is kept is in the file, in one attribute on the element it is about:
+
+```html
+<li data-marble-id="water" data-amount="52"
+    data-marble-both='[{ "of": "data-amount", "v": "45", "by": "person", "who": "Ada" }]'>
+```
+
+`of` is an attribute's name, or `words`, `inside`, `place`, `gone` or `left`. Choosing is an
+ordinary edit: the value, and the attribute without that entry. The page offers it, and
+shows what each answer comes to before it is pressed. A page that does not say `both=1` when
+it sends gets the older rules: the last value wins, and two versions of the same words stand
+side by side in a `<marble-alt>`.
+
+A person can also keep their changes to themselves until they share them, or say that they are
+working on a part, in which case what others change there is offered to them. Both are a second
+document that the host keeps in step with the first. [Working together](COLLABORATION.md)
+explains all of it, with pictures.
 
 An edit made with no connection waits in the browser and is sent when the host is
 back, with the number it was made at. A batch has an id of its own and lands once,
@@ -478,6 +498,9 @@ The page needs very little, so it is useful to say what is lost with less.
   anything.
 - **A host that answers `GET /element`**: versions of each element.
 - **A host that answers `GET /changes`**: the list of changes, and taking one back.
+- **A host that answers `/together`** and says `data-marble-together` on
+  `<meta name="marble-version">`: versions of your own, and parts somebody holds. With
+  `data-marble-live="70"` on it, typing is sent every 70 ms; without it, every 400.
 
 Marble's own host does all of these. The routes are:
 
@@ -485,10 +508,12 @@ Marble's own host does all of these. The routes are:
 |---|---|
 | `GET /a/<name>` | the page, with its number in `X-Marble-Version` and `<meta name="marble-version">` |
 | `GET /source?app=` | the file's own bytes, with the number |
-| `POST /ops?app=&client=&batch=&base=&by=&note=&change=&back=` | ops → `{ v, ops, forks, over, dropped, fixes, … }`; `fixes` are the elements the sender must replace because the merge differed from what it shows |
+| `POST /ops?app=&client=&batch=&base=&by=&note=&change=&back=&who=&me=&both=&unseen=&typing=` | ops → `{ v, ops, forks, over, dropped, fixes, … }`; `fixes` are the elements the sender must replace because the merge differed from what it shows. `who` is a name to sign with, `me` a private id of this browser that no other page is told, `both=1` that this page can show two answers, `unseen` changes it is holding back from what the person is typing in, `typing=1` that the person is still at it |
 | `GET /ops?app=&since=` | the batches after a number, or `{ reset: true }` when the page has to read the document again |
 | `GET /events?app=&client=&since=` | each batch as it lands: `event: batch`, `id: <number>` |
 | `GET /element?app=&id=` | one element's versions; with `&sha=` its markup then; with `&plan` the ops that make it that again |
+| `GET /together?app=` | who holds which part, and whose versions there are: `{ areas, drafts }`; with `&draft=` one version's ops, to look at it |
+| `POST /together?app=&client=&me=&who=` | `{ do }`: `keep mine`, `share`, `drop`, `offer`, `withdraw`, `hold` with `ids`, `let go`, `take` and `leave` with `draft` and perhaps `pieces` |
 | `GET /changes?app=&id=&limit=` | the list of changes, or those that touched one element; with `&take=v,v` the ops that take those back, for the asker to file with `back=` |
 
 A host may leave `by` to the page only where everyone who can reach it is
@@ -517,6 +542,8 @@ in.
   read, edited and used, and what is selected there is the system's text.
 - A copy is a new element. There is no live view of an element that belongs to
   another file.
+- What a page's own script draws outside the parts language is not run in a preview: it stays
+  as it was until the choice is made.
 - A script that keeps its state off the elements gets none of this. The checker
   warns about the usual ways of doing it.
 

@@ -1,5 +1,47 @@
 # Changes
 
+## 0.5.0
+
+Several people and agents work in one page, live, without getting in each other's way.
+[Working together](docs/COLLABORATION.md) explains how, with pictures. A document carries its
+own copy of the parts runtime, so one made earlier gets this from
+`marble parts runtime <file>`. Until then it works as it did.
+
+What people see:
+
+- What somebody types is on the other screens within a third of a second, where it took up
+  to two. The line you are on stays at its height and your caret is never moved.
+- Reading is no longer drawn. A change is marked only on what changed, in its own form, with
+  a letter, three at most, and it goes within three and a half seconds. ⌥P, or
+  `data-marble-do="show people"`, folds anybody away.
+- Two answers to one thing are both kept, on the element, and offered there. Resting on an
+  answer shows the whole page as it would be, and pressing gives exactly that.
+- A new version of what you are typing in waits until you ask for it or leave.
+- "Keep my changes to myself" gives you a version of your own that still gets everybody
+  else's changes. Numbers that come out differently say what everyone sees.
+- "Pick a part only you change" holds a part still while others go on. What they change there
+  is offered to you.
+- Pointing at a line in the list of changes draws that change on the page: words, values,
+  places, sizes, what was rebuilt. Taking it back can be for everyone or only for you.
+
+What changed underneath:
+
+- `data-marble-both` on an element holds the answers nobody has chosen between. For a page that
+  sends `both=1` this replaces last-value-wins, last-move-wins, dropping an edit to
+  something removed, and the `<marble-alt>` around two versions of a sentence. Other pages and
+  hosts keep the old rules.
+- An op that carries typing says which letters its writer is in the middle of (`run`), and
+  the text merge goes by that instead of comparing texts. Two people typing at one place keep
+  every letter. Formatted sentences merge the same way.
+- `sum: true` on an op that adds to a number: two at once are both counted. A stepping act
+  sets it.
+- `/together` on the host, `marble.together` in the page, and the events `marble:together`,
+  `marble:waiting`, `marble:landing` and `marble:shifted`. A private version is a document
+  named `name~id` beside the first, with its own history.
+- `<meta name="marble-version">` says what the host can do (`data-marble-live`,
+  `data-marble-together`). A host that says neither is treated as before.
+- The parts runtime in a document is 113 KB larger (33 KB when compressed).
+
 ## 0.4.4
 
 Every element answers for itself: it fits the room it is in, it can be held at every
