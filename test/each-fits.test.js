@@ -102,6 +102,32 @@ test('a copy leaves its place behind and keeps its look', async () => {
   assert.deepEqual(await depth.evaluate(() => { const i = document.querySelector('#room input'); return [i.type, i.value, i.offsetWidth]; }), ['range', '12', 140]);
 });
 
+test('a copy is the size its words were, however the page around them said it', async () => {
+  const size = (page) => page.evaluate(() => { const e = document.querySelector('#room [data-w]') || document.querySelector('#room').firstElementChild, c = getComputedStyle(e); return [c.fontSize, c.fontWeight, c.color]; });
+  const from = async (css, body) => { const page = await open(body, { css, scripts: [TOOLS] }); const was = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('[data-w]')); return [c.fontSize, c.fontWeight, c.color]; }); const got = await size(await alone(await take(page, '[data-w]'))); assert.deepEqual(page.errors, []); return { was, got }; };
+  const LIST = '<ul class="beds"><li data-w class="bed">Long bed <b>twelve feet</b></li></ul>';
+  for (const [what, css, body = LIST] of [
+    ['a reset on what holds it', 'body{font:400 13px/1.5 Arial;font-variant-numeric:tabular-nums;color:#123456}ul,li,p{margin:0;font-size:inherit;font-weight:inherit;color:inherit}'],
+    ['a shorthand reset', 'body{font:500 13px/1.5 Arial;color:#123456}ul{font:inherit}'],
+    ['a reset on itself that outranks what is written for it', 'body{font:500 13px/1.5 Arial;color:#123456}.beds .bed{font:inherit;color:inherit}'],
+    ['a share of the size around it', 'body{font-size:20px;color:#123456}.beds{font-size:.8em}'],
+    ['a share in a shorthand', 'body{font-size:20px;color:#123456}.beds{font:600 80%/1.4 Arial}'],
+    ['a share in a token', ':root{--small:.8em}body{font-size:20px;color:#123456}.beds{font-size:var(--small)}'],
+    ['the stronger rule, not the later one', '.beds.beds{font-size:13px;color:#123456}ul{font-size:19px;color:#ff0000}'],
+    ['one marked important', '.beds{font-size:13px !important;color:#123456}.beds.beds{font-size:19px}'],
+    ['a button', 'body{font:500 13px/1.5 Arial;color:#123456}button{font:inherit;color:inherit}', '<p><button data-w>Water the pots</button></p>'],
+  ]) { const { was, got } = await from(css, body); assert.deepEqual(got, was, what); }
+  // Line height said as a number is a number: a headline in it has taller lines.
+  for (const [say, tall] of [['1.5', '39px'], ['150%', '19.5px']]) {
+    const lines = await open('<ul class="beds"><li data-w>Long bed <h3>Twelve feet</h3></li></ul>', { css: `:root{--ui:Arial}body{font:13px/${say} var(--ui);font-variant-numeric:tabular-nums}h3{margin:0;font-size:26px}ul{line-height:inherit}`, scripts: [TOOLS] });
+    const got = await alone(await take(lines, '[data-w]'));
+    assert.equal(await got.evaluate(() => getComputedStyle(document.querySelector('#room h3')).lineHeight), tall, say);
+  }
+  // A colour kept in a token is still the token, so the copy goes with the page it lands on.
+  const page = await open(LIST, { css: ':root{--ink:#123456}body{color:var(--ink)}ul{color:inherit}.beds .bed{color:inherit}', scripts: [TOOLS] });
+  assert.match(await take(page, '[data-w]'), /:scope[^{]* \{ color: var\(--ink, #123456\) \}/);
+});
+
 const HARVEST = `<main id="m" data-marble-part="harvest {}"><p id="say">A dry summer, and the beans did best of all.</p>
   <h2 id="h">What came in</h2>
   <div id="bars" style="display:grid;grid-template-columns:max-content 1fr max-content;gap:6px">

@@ -7,6 +7,8 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 
 - A copy brings what it reads. A sum brings the values it is made of, a choice from a list left
   behind keeps its names, and scripts, buttons and rules bring what they need.
+- A copy keeps the size, weight, colour and line height its words had, when a rule around them only
+  said `inherit`, gave a share (`.8em`), or lost to a stronger rule. It used to write down that rule.
 - `data-marble-link="with Home bills#rent"` keeps a copy the same thing as the original, both ways,
   or `from` one way. One value can say otherwise in its declaration: `spent: money, from
   Home#home.spent`. Changes made apart are put together, and two answers to one value are both kept.
