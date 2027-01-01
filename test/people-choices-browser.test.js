@@ -136,6 +136,19 @@ test('something taken out while the page was away, that somebody has written in 
   await end(a, b);
 });
 
+test('what was done here just before somebody else’s change was heard of is not taken for an answer to it', async () => {
+  const app = `groceries${n += 1}`;
+  await starter(host, app, 'groceries');
+  const a = await ada.tab(app), it = await a.evaluate(() => { const r = document.querySelector('li.row'); return { row: r.dataset.marbleId, words: r.querySelector('.t').dataset.marbleId }; });
+  const w = writer(host, app, 'cara', { who: 'Cara' }); await w.read();
+  await a.evaluate(() => document.activeElement?.blur());
+  // Taken out in the moment between theirs landing in the file and being heard of here.
+  await a.evaluate(({ row }) => { window.__row = row; }, it);
+  await Promise.all([w.post({ type: 'setText', id: it.words, text: 'Oat milk, two' }), a.evaluate(async () => { const v = marble.status.v; for (let i = 0; i < 2000 && marble.status.v === v && !window.__did; i += 1) { await new Promise((r) => setTimeout(r, 1)); if (i === 2) { window.__did = true; const op = { type: 'remove', id: window.__row }; marble.apply(op); marble.op(op); } } })]);
+  await a.waitForFunction((id) => marble.byId(id)?.textContent.trim() === 'Oat milk, two', it.words, { timeout: 15000 });
+  await end(a);
+});
+
 test('keyboard: moving to an answer shows it, Enter takes it, and the caret is not taken by any of it', async () => {
   const { a, app } = await clash('an amount');
   await layer(a).locator('.tag button').focus();

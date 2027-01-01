@@ -2074,6 +2074,10 @@
         holdTimer = null;
       }
       inbox.delete(entry.v);
+      // What was done here before this was heard of goes out saying so: sent as
+      // if it had been seen, a removal would take their new words with it, and a
+      // value would be set over theirs with neither of them told.
+      if (together.shows && !entry.own && !mine.has(entry.batch) && queue.some((op) => op.type !== 'setText' && op.type !== 'setInner')) flush();
       steady(() => settle(entry));
       version = entry.v;
       caughtUp = false;
