@@ -42,3 +42,16 @@ test('which one is open is where somebody looks: the last one is', () => {
   assert.equal(src.match(/ data-open=""/g).length, 1);
   assert.equal(at(src, 'a3', 'data-open'), '');
 });
+
+test('a place in the list that goes with a refused answer is kept beside with it', () => {
+  const party = (id, more) => `<li data-marble-id="${id}" data-marble-key="${id}" data-marble-part="party { state: waiting | seated; at: words }" ${more}></li>`;
+  const src = `<!doctype html><html><head></head><body data-marble-id="b"><main data-marble-id="m" data-marble-part="room { parties: list of party; must: count(parties where state = seated) <= 1 'Somebody is already sitting there' }"><ul data-marble-id="w" data-marble-field="parties where state = waiting">${party('p1', 'data-state="waiting"')}${party('p2', 'data-state="waiting"')}${party('p3', 'data-state="waiting"')}</ul><ul data-marble-id="s" data-marble-field="parties where state = seated"></ul></main></body></html>`;
+  const doc = openDocument(src), seat = (id) => [set(id, 'data-at', 't12'), set(id, 'data-state', 'seated'), { type: 'move', id, parentId: 's', beforeId: null }];
+  const a = rebaseBoth(doc, seat('p1'), { client: 'a', by: 'person', who: 'Ada', batch: 'a1' });
+  const b = rebaseBoth(doc, seat('p2'), { client: 'b', by: 'person', who: 'Ben', batch: 'b1', concurrent: [a.record] });
+  const inside = (id) => [...parseHTML(doc.source).querySelector(`[data-marble-id="${id}"]`).children].map((e) => e.getAttribute('data-marble-id'));
+  assert.deepEqual([inside('s'), inside('w')], [['p1'], ['p2', 'p3']]);
+  assert.equal(at(doc.source, 'p2', 'data-state'), 'waiting');
+  assert.deepEqual(bothOn(doc.source, 'p2').map((e) => [e.of, e.says]), ['data-at', 'data-state', 'place'].map((of) => [of, 'Somebody is already sitting there']));
+  assert.ok(b.fixIds.includes('s') && b.fixIds.includes('w'), 'the sender puts it back where it was');
+});

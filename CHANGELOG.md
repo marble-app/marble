@@ -11,6 +11,9 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
   bring only what held when it was copied, and nothing that asked for `data-marble-is`.
 - Icons and pieces drawn once and used by name (`<use href="#knight">`, `fill="url(#sky)"`) come with a copy
   that uses them. A bar taken off a timeline is as wide as where it is put.
+- One press that sets several things and breaks a rule with somebody else's press is one answer, taken or left
+  whole. An item whose change was held back stays in its own list. It used to say “waiting” and sit with the
+  seated ones, where a list shows one state.
 - An item that moves with a drop-down inside it is no longer said to be “Not saved”. The choices drawn in
   the drop-down were read as words missing from the file.
 - `days: any of mon | tue | wed` is several out of a few. A copy uses it to keep who liked something, where

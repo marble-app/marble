@@ -205,3 +205,28 @@ test('a preview keeps up with the page under it, and goes when its choice is gon
   await a.waitForFunction(() => !document.querySelector('[data-marble-preview]') && !document.querySelector('[data-marble-people]')?.shadowRoot.querySelector('.lab:not(.bar)'));
   await end(a);
 });
+
+test('one press that set three things and broke a rule with another is one answer, and its item is where it says it is', async () => {
+  const RT = await (await import('node:fs/promises')).readFile(new URL('../lib/records/marble-records.js', import.meta.url), 'utf8');
+  const party = (id, name) => `<li data-marble-id="${id}" data-marble-key="${id}" data-marble-part="party { name: words; state: waiting | seated; at: string; turn: number; do seat: at = 'corner', turn = 90, state = seated }" data-state="waiting"><b data-marble-id="${id}n" data-marble-field="name">${name}</b> <button data-marble-id="${id}b" data-marble-do="seat">Seat</button></li>`;
+  const app = `seats${n += 1}`, rule = 'Somebody is already sitting there';
+  await host.make(app, `<!doctype html><html data-marble-id="h"><head data-marble-id="hd"><title data-marble-id="t">Seats</title></head><body data-marble-id="b"><main data-marble-id="m" data-marble-part="room { parties: list of party; must: count(parties where state = seated) <= 1 '${rule}' }" style="padding:40px 200px"><h2 data-marble-id="h1">Waiting</h2><ul data-marble-id="w" data-marble-field="parties where state = waiting">${party('p1', 'Okafor')}${party('p2', 'Lindqvist')}${party('p3', 'Imai')}</ul><h2 data-marble-id="h2">Seated</h2><ul data-marble-id="s" data-marble-field="parties where state = seated"></ul></main><script data-marble-id="rt">${RT}</script></body></html>`);
+  const a = await ada.tab(app), b = await ben.tab(app), inside = (p, id) => p.evaluate((i) => [...marble.byId(i).children].map((e) => e.dataset.marbleId).filter(Boolean), id);
+  await ada.ctx.setOffline(true); await ben.ctx.setOffline(true);
+  await a.click('[data-marble-id="p1b"]'); await b.click('[data-marble-id="p2b"]');
+  await ada.ctx.setOffline(false); await saved(a);
+  await ben.ctx.setOffline(false); await saved(b);
+  for (const p of [a, b]) await until(async () => (await inside(p, 's')).join() === 'p1' && (await inside(p, 'w')).join() === 'p2,p3', { says: 'both pages to have one at the table' });
+  await until(async () => (await shown(b)).labels.some((l) => l.key.startsWith('both p2') && l.seen), { says: 'the answer to be there' });
+  await opened(b);
+  const said = await layer(b).locator('.lab:not(.bar)').innerText();
+  assert.match(said, new RegExp(rule)); assert.match(said, /corner, 90, Seated/); assert.equal(await layer(b).locator('.lab:not(.bar) button').count(), 2, said);
+  // The table is free again: the whole press is taken, with its place.
+  await a.evaluate(() => { const ops = [{ type: 'remove', id: 'p1' }]; ops.forEach((o) => marble.apply(o)); marble.op(ops[0]); }); await saved(a);
+  await until(async () => (await inside(b, 's')).length === 0, { says: 'the table to be free' });
+  await labelButton(b, 'corner').first().click(); await saved(b);
+  for (const p of [a, b]) await until(async () => (await inside(p, 's')).join() === 'p2', { says: 'the second to be seated' });
+  assert.equal(await both(app), false);
+  assert.match(await host.read(app), /data-marble-id="p2"[^>]*data-state="seated"|data-state="seated"[^>]*data-marble-id="p2"/);
+  await end(a, b);
+});

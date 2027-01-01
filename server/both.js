@@ -458,7 +458,12 @@ class Both extends Rebase {
 
   move(op, i, raw) {
     if (!this.reach(op, i, raw)) return undefined;
-    const node = this.node(op.id);
+    const node = this.node(op.id), says = this.apart?.get(i);
+    // What puts it in that list is kept beside, so its place there is too.
+    if (says) {
+      this.fix(addressedAbove(node)); this.fix(op.parentId);
+      return this.keep(op.id, this.signed({ of: 'place', to: { parent: op.parentId, before: op.beforeId ?? null }, says }), i);
+    }
     const theirs = this.content((w) => w.k === 'move' && w.id === op.id);
     if (theirs.length) {
       const at = this.has(op.beforeId) ? this.parentOf(op.beforeId) : op.parentId;
@@ -622,6 +627,8 @@ function together(doc, ops, options) {
       const mine = ops.filter((o) => VALUE(o) && o.value !== null && o.name === `data-${broke.one.name}`).at(-1);
       return mine ? { ops: [...ops, ...broke.on.filter((r) => r.id && r.id !== mine.id).map((r) => ({ type: 'setAttr', id: r.id, name: mine.name, value: null, look: true }))] } : null;
     }
-    return { apart: new Map(ops.flatMap((o, i) => (VALUE(o) && !o.look && !(broke.one && o.value === null) ? [[i, broke.says]] : []))) };
+    const kept = new Map(ops.flatMap((o, i) => (VALUE(o) && !o.look && !(broke.one && o.value === null) ? [[i, broke.says]] : []))), held = new Set([...kept.keys()].map((i) => ops[i].id));
+    ops.forEach((o, i) => { if (o.type === 'move' && held.has(o.id)) kept.set(i, broke.says); });
+    return { apart: kept };
   } catch { return null; } // a page that cannot be read has no rule to keep
 }
