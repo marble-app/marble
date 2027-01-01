@@ -104,7 +104,8 @@ kind, `add blocks checklist` adds one of them, and `kind` is which one an item i
 Settings follow a comma: `min 0`, `max 10`, `1 to 4`, `step 5`, `currency USD`,
 `default 1` (also `default today`, `default me`), `required`, `locked` (only an
 act may change it; `words, locked` are not typed into), `locked when paid`, `only one` (at most one item has this yes/no on),
-`look` (where somebody is looking: a tab, a search, what is open), `short` (`12.4K`),
+`look` (where somebody is looking: a tab, a search, what is open, a draft being written), `latest` (where a
+song is, which slide is up: when two people change it at once the last is right, and nobody is asked), `short` (`12.4K`),
 `places 1` (always one decimal), and a label in quotes. A limit may be another value:
 `qty: number, min 0, max stock`. A time has one too: `start: time, 08:30 to 17:30, step 5`.
 `began: datetime, to the second` is for a stopwatch. A choice starts at its first option, or empty with `or none`.

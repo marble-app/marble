@@ -120,6 +120,22 @@ test('your own answer that came second is offered in full, and somebody else’s
   await end(a, b);
 });
 
+test('something taken out while the page was away, that somebody has written in since, comes back, and the page goes on hearing', async () => {
+  const app = `groceries${n += 1}`;
+  await starter(host, app, 'groceries');
+  const a = await ada.tab(app), b = await ben.tab(app), it = await a.evaluate(() => { const r = document.querySelector('li.row'); return { row: r.dataset.marbleId, words: r.querySelector('.t').dataset.marbleId }; });
+  const w = writer(host, app, 'cara', { who: 'Cara' }); await w.read();
+  await b.evaluate(() => document.activeElement?.blur());
+  await ben.ctx.setOffline(true);
+  await b.evaluate(({ row }) => { const op = { type: 'remove', id: row }; marble.apply(op); marble.op(op); }, it);
+  await w.post({ type: 'setText', id: it.words, text: 'Oat milk, two' });
+  await ben.ctx.setOffline(false);
+  await b.waitForFunction((id) => marble.byId(id)?.textContent.trim() === 'Oat milk, two', it.words, { timeout: 15000 });
+  await w.read(); await w.post({ type: 'setText', id: it.words, text: 'Oat milk, three' });
+  await b.waitForFunction((id) => marble.byId(id)?.textContent.trim() === 'Oat milk, three', it.words, { timeout: 15000 });
+  await end(a, b);
+});
+
 test('keyboard: moving to an answer shows it, Enter takes it, and the caret is not taken by any of it', async () => {
   const { a, app } = await clash('an amount');
   await layer(a).locator('.tag button').focus();

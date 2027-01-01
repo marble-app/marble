@@ -2277,7 +2277,7 @@
     // Words of ours for the same thing that have not been answered yet: they were
     // written without having seen this, and the host is told so.
     if (el && ((op.type === 'setInner' && (local.inners.has(op.id) || local.texts.has(op.id))) || (op.type === 'setText' && local.inners.has(op.id)))) { waitingAt.add(op.id); return keep(); }
-    if (op.type === 'setText' && el === inHand() && el.childElementCount) { waitingAt.add(op.id); return keep(); }
+    if (op.type === 'setText' && el && el === inHand() && el.childElementCount) { waitingAt.add(op.id); return keep(); }
     if (op.type !== 'setInner' && op.type !== 'remove') return false;
     const hand = inHand();
     if (!hand || !el?.contains(hand) || (op.type === 'setInner' && el === hand && !el.querySelector(`[${ID}]`) && !/data-marble-id/.test(op.html) && op.html === el.innerHTML)) return false;

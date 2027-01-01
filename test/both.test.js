@@ -70,6 +70,19 @@ test('no disagreement: the same value, another value, or putting it back', () =>
   assert.equal(back.attr('milk', 'data-price'), '5');
 });
 
+test('using what somebody has just taken out brings it back, and says who took it out', () => {
+  const m = meet([{ type: 'remove', id: 'ty2' }], [set('plan', 'data-type', 'swim')]);
+  assert.ok(m.doc.has('ty2'));
+  assert.equal(m.attr('plan', 'data-type'), 'swim');
+  assert.deepEqual(m.both('ty2').map((e) => e.of), ['gone']);
+});
+
+test('what only the latest counts for: the last to say so is right, and nobody is asked', () => {
+  const m = meet([set('milk', 'data-price', '69', { last: true })], [set('milk', 'data-price', '37', { last: true })]);
+  assert.equal(m.attr('milk', 'data-price'), '37');
+  assert.deepEqual(m.both('milk'), []);
+});
+
 test('two people adding to one number: both are counted', () => {
   const m = meet([set('milk', 'data-votes', '3', { sum: true })], [set('milk', 'data-votes', '4', { sum: true })]);
   assert.equal(m.attr('milk', 'data-votes'), '5');

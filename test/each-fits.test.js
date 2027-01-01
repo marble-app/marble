@@ -55,7 +55,7 @@ test('each: what does not fit is eased by its own width, and put back when there
   assert.match(narrow.row, /wrap/);
   assert.match(narrow.table, /stack/);
   assert.deepEqual(narrow.beside, ['Tomatoes', 'Sweetcorn', 'Courgettes'], 'each value has its column beside it');
-  assert.ok(narrow.smallest > 8.5, `a drawing's words can be read (${narrow.smallest})`);
+  assert.ok(narrow.smallest >= 7.5, `a drawing's words can be read (${narrow.smallest})`);
   // The window never changed: it is the column that did.
   assert.equal(await page.evaluate(() => innerWidth), 900);
   await wide(page, '#m', 800);

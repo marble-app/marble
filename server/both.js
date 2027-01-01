@@ -311,6 +311,7 @@ class Both extends Rebase {
     const lower = String(op.name).toLowerCase();
     if (!this.reach(op, i, raw)) return undefined;
     if (lower === ID) return this.apply(op, i, raw);
+    if (!raw.look && op.value != null && lower.startsWith('data-') && !lower.startsWith('data-marble-')) this.bringNamed(String(op.value), i);
     if (lower === BOTH) {
       const w = this.W.find((c) => c.k === 'attr' && !c.look && c.id === op.id && String(c.name ?? '').toLowerCase() === BOTH);
       if (!w) return this.apply(op, i, raw);
@@ -322,7 +323,8 @@ class Both extends Rebase {
     const says = this.apart?.get(i);
     if (says && (attrOf(this.doc, this.node(op.id), lower) ?? null) !== (op.value ?? null)) return this.keep(op.id, this.signed({ of: lower, v: op.value, says }), i);
     const base = this.attrBase(op.id, lower);
-    if (!base) return this.apply(op, i, raw);
+    // Where a song is, which slide is up: the last to say so is right, and nobody is asked.
+    if (!base || raw.last) return this.apply(op, i, raw);
     const cur = attrOf(this.doc, this.node(op.id), lower), want = op.value ?? null, was = base.value;
     if (cur === was) return this.apply(op, i, raw);
     // Two that each added one make two, though both of them wrote the same number.
@@ -490,8 +492,19 @@ class Both extends Rebase {
     return null;
   }
 
+  // The other way round: what this points at was taken out before it was heard of.
+  // It comes back, and says who took it out.
+  bringNamed(said, i) {
+    const names = said.split(/[\s,]+/).filter((x) => /^[\w.-]{1,80}$/.test(x));
+    for (const key of names) {
+      const w = this.W.findLast((c) => c.k === 'remove' && !c.look && c.before && c.before.includes(`data-marble-key="${key}"`));
+      if (w && !this.has(w.id)) this.bring(w.id, i);
+    }
+  }
+
   insert(op, i, raw) {
     if (!this.reach(op, i, raw, 'parentId')) return undefined;
+    for (const m of String(op.html ?? '').matchAll(/\sdata-(?!marble-)[\w-]+="([^"]{1,300})"/g)) this.bringNamed(m[1], i);
     return super.insert(op, i, raw);
   }
 
