@@ -7,6 +7,11 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 
 - A copy brings what it reads. A sum brings the values it is made of, a choice from a list left
   behind keeps its names, and scripts, buttons and rules bring what they need.
+- What is picked comes along when a figure read through it (`open.monthly`) is worked out from
+  something that can be changed in the copy. A view through a path brings every list on the path,
+  and a list in an order the page chooses brings the order.
+- A promise, an act or a button that reads through something left behind stays behind too, so a copy
+  no longer says a promise is broken when it cannot tell.
 - A copy keeps the size, weight, colour and line height its words had, when a rule around them only
   said `inherit`, gave a share (`.8em`), or lost to a stronger rule. It used to write down that rule.
 - `data-marble-link="with Home bills#rent"` keeps a copy the same thing as the original, both ways,

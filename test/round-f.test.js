@@ -8,6 +8,7 @@ import { readModel, plan, allRecords, calc, validate, display, formatWorked, poi
 import { given } from '../lib/records/drawing.js';
 import { parseDecl, formatDecl, parseDo } from '../lib/records/decl.js';
 import { evaluate } from '../lib/records/expr.js';
+import { copyOut } from '../lib/records/parts.js';
 
 const page = (body) => `<!doctype html><html data-marble-id="h"><head data-marble-id="hd"><title data-marble-id="t">T</title></head><body data-marble-id="b">${body}</body></html>`;
 const read = (html, me) => readModel(parseHTML(html), { me });
@@ -136,4 +137,33 @@ test('sums and words: roots, powers, letters, plurals, weekdays, signs and hours
   assert.equal(display({ type: 'number', signed: true }, '0'), '0');
   assert.equal(display({ type: 'duration', short: true }, '4:29:00'), '4 h 29 min');
   assert.match(kinds('a { n: number, signed; l: duration, short }'), /n: number, signed; l: duration, short/);
+});
+
+const RATES = page(`<main data-marble-id="m" data-marble-part="hunt { homes: list of home; open: ref home; deposit: number; rate: number; factor: calc(rate / 100) }" data-open="a" data-deposit="20" data-rate="10"><section data-marble-id="sum"><output data-marble-field="open.month"></output><output data-marble-field="open.price"></output><input data-marble-field="deposit"></section><p data-marble-id="only"><output data-marble-field="open.price"></output></p><ul data-marble-id="l" data-marble-field="homes"><li data-marble-id="ha" data-marble-key="a" data-marble-part="home { name: words; price: number; month: calc((price - deposit) * factor) }" data-price="120"><b data-marble-id="hab" data-marble-field="name">Ann’s</b></li><li data-marble-id="hb" data-marble-key="b" data-marble-part="home { name: words; price: number; month: calc((price - deposit) * factor) }" data-price="220"><b data-marble-id="hbb" data-marble-field="name">Mill</b></li></ul></main>`);
+
+test('a copied calculator goes on working out what it shows about the thing that is picked', () => {
+  const m = read(RATES), { html } = copyOut(m, m.doc.querySelector('[data-marble-id=sum]'));
+  assert.match(html, /factor: [^;]*calc\(rate \/ 100\)/);
+  assert.match(html, /data-marble-field="open.month"/);
+  assert.match(html, /data-marble-key="a"/);
+  assert.ok(!/data-marble-key="b"/.test(html));
+  // With nothing here to change it, the words are enough.
+  assert.match(copyOut(m, m.doc.querySelector('[data-marble-id=only]')).html, /data-marble-settled="open.price">120/);
+});
+
+test('a copied guide brings every channel, and a list in an order the page chooses brings the order', () => {
+  const m = read(page(`<main data-marble-id="m" data-marble-part="g { channels: list of channel; sort: n | name; guests: list of guest }" data-sort="name"><ul data-marble-id="c" data-marble-field="channels"><li data-marble-id="c1" data-marble-key="one" data-marble-part="channel { name: words; shows: list of show }"><b data-marble-id="c1n" data-marble-field="name">One</b><ul data-marble-id="s1" data-marble-field="shows"><li data-marble-id="s11" data-marble-part="show { t: words; on: yes/no }" data-on><i data-marble-id="s11t" data-marble-field="t">News</i></li></ul></li><li data-marble-id="c2" data-marble-key="two" data-marble-part="channel { name: words; shows: list of show }"><b data-marble-id="c2n" data-marble-field="name">Two</b><ul data-marble-id="s2" data-marble-field="shows"></ul></li></ul><div data-marble-id="v" data-marble-field="channels.shows where on"><template data-marble-id="vt"><p><i data-marble-field="t"></i></p></template></div><ul data-marble-id="gl" data-marble-field="guests by sort"><li data-marble-id="g1" data-marble-part="guest { n: number; name: words }" data-n="1"><b data-marble-id="g1n" data-marble-field="name">Ada</b></li></ul></main>`));
+  const v = copyOut(m, m.doc.querySelector('[data-marble-id=v]')).html;
+  assert.match(v, /data-marble-key="one"/); assert.match(v, /data-marble-key="two"/);
+  assert.match(copyOut(m, m.doc.querySelector('[data-marble-id=gl]')).html, /data-sort="name"/);
+});
+
+test('a copy leaves behind a promise and a button that read through what stayed behind', () => {
+  const D = "dose { med: ref med; state: due | taken; must: med.most = none or count(doses where med = parent.med and state = taken) <= med.most 'That is the most'; do give: state = taken when med.most > 0 }";
+  const m = read(page(`<main data-marble-id="m" data-marble-part="home { doses: list of dose; meds: list of med }"><section data-marble-id="s"><p data-marble-id="v" data-marble-field="doses where state = due"><template data-marble-id="vt"><span><output data-marble-field="med"></output><button data-marble-do="give">Give</button></span></template></p></section><ul data-marble-id="l" data-marble-field="doses"><li data-marble-id="d1" data-marble-key="d1" data-marble-part="${D}" data-med="x" data-state="due"><button data-marble-id="g" data-marble-do="give">Give</button></li></ul><ul data-marble-id="ml" data-marble-field="meds"><li data-marble-id="mx" data-marble-key="x" data-marble-part="med { name: words; most: number }" data-most="4"><b data-marble-id="mxb" data-marble-field="name">Iron</b></li></ul></main>`));
+  for (const id of ['l', 's']) {
+    const { html } = copyOut(m, m.doc.querySelector(`[data-marble-id=${id}]`)), c = read(page(html.replace(/<(?!\/|!)(\w+)/g, (() => { let n = 0; return (x) => `${x} data-marble-id="z${(n += 1)}"`; })())));
+    assert.ok(!/That is the most|do give|data-marble-do="give"/.test(html), html);
+    assert.deepEqual(said(c), []);
+  }
 });
