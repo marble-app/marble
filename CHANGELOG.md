@@ -26,6 +26,31 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
   A list whose `where` reads the page around it hides the items that do not match.
 - The checker points out two words with nothing between them, which used to be read as "and".
 - A list can have its rows in a CSV, TSV or JSON file: `list of ride, from 'rides.csv' where …`.
+- A list or a `ref` can be shown again somewhere else with a `<template>` that is not a part: an open
+  message, a queue, a basket. Its rows are drawn and never written, and work on the item itself.
+  Views go through lists in lists by their path (`rows.seats where mine`).
+- Lists hold several kinds (`list of para | checklist | table`), are kept in order (`by points down,
+  by name`), and are cut (`keep 5`). `before` and `after` read the items above and below one.
+- A press can do several things, add an item and open it (`add notes; set open=added`), or change a
+  whole list (`remove tasks where done`). An act can add, and can set what is around it.
+- `me` is a person in a list, so `calc(author = me)` and `toggle liked-by=me` work. On a page served by
+  Marble’s own host `me` used to be empty unless the page named somebody itself.
+- `duration`, `latest`, `locked when`, `or none`, `short`, `places`, limits that are other values, and
+  times with a range. `now` goes on by itself while the page is open.
+- `data-marble-drag` and `data-marble-points` place things and draw lines without a script.
+- A `must` holds wherever the change is made, not only on the item that says it, and for a new item that
+  is given what it asks about.
+- `ref player where side = batting`, days with a range that can be dragged, choices that are worked out,
+  `signed`, `end=(at + 30)` on a button, `room.state = dirty` in an act, and `sqrt`, `pow`, `letters`, `plural`
+  and `weekday`.
+- A new item starts with what its template’s own lists are written with.
+- Layout: a button made tall for a finger no longer counts as two lines, which sent whole lists to their
+  smallest form. Words cut on purpose on a timeline, and what its edge hides, are left as they are.
+- Two people who each add one to a number add two, also when both arrive at the same answer.
+- Something removed that somebody else has since pointed at comes back, and says who removed it.
+- A page that was away while somebody wrote in what it had removed no longer stops hearing others.
+- A change made just before somebody else’s was heard of is no longer sent as if it had seen it: a
+  removal took their new words with it, and a value was set over theirs without asking.
 - For hosts: `marble.page(name)` and `marble.file(path)`. Marble's own host does not answer them yet,
   so links work within one page, and a file is fetched by its path.
 

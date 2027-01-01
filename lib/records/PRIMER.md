@@ -83,8 +83,8 @@ A line is one of these:
 |---|---|
 | `title: words` | a value and its type |
 | `left: calc(budget - spent)` | a value worked out from others, never saved |
-| `must: spent <= budget 'That is more than you set aside this month'` | what must stay true, and what a person is told when a change is refused. It also holds when two people change things at once; a button's `when` is only asked as it is pressed, so say what matters here (`must: not merged or checks = passed`) |
-| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done`, `do buy: rows.seats.status = sold where mine`. It may add an item: `do bid: add bids by=me amount=next at=now when live` |
+| `must: spent <= budget 'That is more than you set aside this month'` | what must stay true, and what a person is told when a change is refused. It also holds when two people change things at once; a button's `when` is only asked as it is pressed, so say what matters here (`must: not merged or checks = passed`). It holds wherever the change is made: `must: taken <= chairs` on a table stops a guest being given a seat there |
+| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done`, `do buy: rows.seats.status = sold where mine`. It may add an item: `do bid: add bids by=me amount=next at=now when live`; and it may set what a `ref` of its own points at: `do leave: out = yes, room.state = dirty` |
 | `should: load <= 20 'A lot for one week'` | the same without refusing: the change is made, and the part is marked `data-marble-broken` with the words (show them with `content: attr(data-marble-broken)`) |
 | `lock: sent 'It has been sent'` | while this holds nothing in the part changes, and what a person is told. Its own acts still work |
 
@@ -94,7 +94,8 @@ seconds), `datetime`, `month`, `dates`,
 `yes/no`, `tags`, `person`, `email`, `url`, `color`, `place`, `string`, `image`,
 `file`, a choice written as its options (`to-do | doing | done`, quoted when an
 option has a space: `'In review'`), `ref person` or `refs person` (points at
-items of that kind), and `list of bill`.
+items of that kind), and `list of bill`. `batter: ref player where side = batting` offers only some of
+them: a name there is the player's, or else this item's.
 
 A list may hold several kinds, and each item says which it is:
 `blocks: list of para | checklist | table`. Its `<template>` holds one empty item of each
@@ -106,11 +107,12 @@ Settings follow a comma: `min 0`, `max 10`, `1 to 4`, `step 5`, `currency USD`,
 act may change it; `words, locked` are not typed into), `locked when paid`, `only one` (at most one item has this yes/no on),
 `look` (where somebody is looking: a tab, a search, what is open, a draft being written), `latest` (where a
 song is, which slide is up: when two people change it at once the last is right, and nobody is asked), `short` (`12.4K`),
-`places 1` (always one decimal), and a label in quotes. A limit may be another value:
-`qty: number, min 0, max stock`. A time has one too: `start: time, 08:30 to 17:30, step 5`.
+`places 1` (always one decimal), `signed` (`+3`), and a label in quotes. A `duration, short` reads `4 h 29 min`. A limit may be another value:
+`qty: number, min 0, max stock`. A time has one too: `start: time, 08:30 to 17:30, step 5`
+(minutes), and so has a day: `start: date, opens to closes`, where the ends are two other values.
 `began: datetime, to the second` is for a stopwatch. A choice starts at its first option, or empty with `or none`.
 What a calc comes to is worked out from what it reads; say it where that is not enough:
-`share: percent, calc(votes / parent.votes * 100)`. It may come to an item:
+`share: percent, calc(votes / parent.votes * 100)`. It may be a choice (`side: white | black, calc(piece.side)`), or come to an item:
 `winner: ref player, calc(if(home-score > away-score, home, away))`, and then `winner.name` reads on through it.
 
 When an item is removed, a `ref` to it is emptied. Where it has to point at something, write
@@ -134,11 +136,12 @@ When an item is removed, a `ref` to it is emptied. Where it has to point at some
 
 - an `input`, `select` or `textarea` shows the value and changes it. A `select`
   left empty fills itself with the options, or with the items a `ref` can point
-  at. Use `type="checkbox"` for yes/no, and `type="range"`, `date`, `number`.
+  at. An `img` shows an `image`, in a view too. Use `type="checkbox"` for yes/no, and `type="range"`, `date`, `number`.
 - a heading, `span`, `p` or `b` with a `words` field holds the words, and
   people type into it.
 - a `ul`, `div`, `tbody` or `g` with a `list of` field holds the items. Give it a
-  `<template>` with one empty item. A list shown in several places filters:
+  `<template>` with one empty item; what you write in the template's own lists is what a new one starts with
+  (a pattern with its sixteen steps). A list shown in several places filters:
   `data-marble-field="tasks where status = doing"`; an item moves between them
   as its value changes, and dragging it between them sets the value. A filter that
   reads the page around it hides what does not match, so a search box is
@@ -158,6 +161,8 @@ When an item is removed, a `ref` to it is emptied. Where it has to point at some
       <button data-marble-do="toggle starred">Star</button></article></template>
   </section>
   ```
+
+  In a view's `where`, a plain name is the item's, then that of the part the view is in; `parent.name` is the latter.
 - in a drawing, `data-marble-points` runs a line through the items of a list, in their order:
   `<polyline data-marble-points="days by on: count(before) * 20, 100 - left">` (also `<path>`, `<polygon>`). After the
   colon is how far across and how far down each item goes; a third number is the floor an area stands on.
@@ -180,7 +185,7 @@ not, and `~="tab=notes"` one whose choice is that.
 `show changes`, `show fields`, or an act by its name (`settle`). Steps in one press are kept apart by `;` and undone
 together: `add messages text=draft; set draft=none`. In `add` and `set`, a value may name one from here:
 `add lines item=key`, `set selected=key`, `at=now`, `from=me`, `none` empties it, and after an `add` in the same press `added` is the
-new item: `add notes; set open=added`. `toggle liked-by=me` puts one thing into `refs` or `tags`, or takes it out. End it with `when` and it can be pressed only then: `add messages text=draft; set draft=none when draft`.
+new item: `add notes; set open=added`. In brackets it is worked out: `add shifts start=at end=(at + 30)`. `toggle liked-by=me` puts one thing into `refs` or `tags`, or takes it out. End it with `when` and it can be pressed only then: `add messages text=draft; set draft=none when draft`.
 A whole list changes with `remove tasks where done` or `set tasks.done=yes where due = today`. A button that sets what is set
 already is marked pressed by the page (`[aria-pressed="true"]`, or `[aria-selected="true"]` on a `role="tab"`). The values belong
 to the nearest part that has them, so a button in an item can set what the app shows.
@@ -188,10 +193,12 @@ to the nearest part that has them, so a button in an item can set what the app s
 Place can set values too. `data-marble-drag="x=across y=down"` on an item, or on a handle in it, lets people drag it
 (`start=down` alone on a calendar; the arrow keys work when it has focus), and a press can say where it was:
 `add shots x=across y=down` on a court, `set at=across` on a seek bar. A value with a range (`percent`, or `0 to 50`) goes from one
-side of what it is in to the other; one without counts pixels, or the drawing's units. Place the item with CSS from the same values.
+side of what it is in to the other; a day needs one (`start: date, opens to closes`),
+and any other without counts pixels, or the drawing's units. A handle at the end of a bar sets its `end`. Place the item with CSS from the same values.
 
 Expressions: `+ - * /`, `=`, `!=`, `<`, `<=`, `and`, `or`, `not`, `if(c, a, b)`,
-`round(x, 1)`, `min(a, b)`, `max(a, b)`, `days(due)`, `today`, `has(tags, "x")`,
+`%` (what is left over), `round(x, 1)`, `floor`, `ceil`, `abs`, `sqrt`, `pow(x, 2)`, `min(a, b)`, `max(a, b)`, `days(due)`, `month(due)`, `weekday(due)` (`Fri`),
+`letters(text)` (`len` counts its words), `plural(n, 'guest')` (`2 guests`; a third word for `children`), `today`, `has(tags, "x")`,
 `title contains find`, `count(bills)`, `sum(bills.amount where settled)`,
 `avg`, `min`, `max`, `first`, `last` of a list, through lists in lists too (`sum(orders.lines.amount)`), where a `where` asks
 the last list named: `count(groups.parts where state = down)`. `song != none` asks whether there is one.
@@ -241,7 +248,9 @@ A part may be put anywhere at any width, so say what matters instead of
 breakpoints. `data-marble-hold="yield"` gives way first, `"firm"` last, `"fixed"`
 never. `data-marble-fit="full compact line"` lists the forms a part or an item can
 take. In compact form the pieces that yield are gone; on one line only what holds
-firm stays. Style a form with `[data-marble-form="compact"]`. Never write
+firm stays. The next form is taken only when something in this one is cut off, overlaps or is broken over lines that
+should be one, and the items of a list take the same one. Style a form with `[data-marble-form="compact"]` (a grid needs
+its columns said again there, since a piece has gone). Never write
 `data-marble-form` in the file.
 
 What nobody said anything about has to fit too. Write layouts that fold by
@@ -254,7 +263,9 @@ that is a net, and it needs nothing written: whatever in a part is too wide or t
 tight for its place is eased. A row wraps, a grid has fewer columns, a table's rows
 become blocks with its `<th>`s beside the values, a week or a drawing keeps its
 shape and scrolls. A row with `overflow-x: auto` is left to scroll, and anything with
-`data-marble-hold="fixed"` is left alone. `marbleRecords.fit.eased()` says what was changed and which words did not fit. Never write `data-marble-eased` in the file.
+`data-marble-hold="fixed"` is left alone: put it on the rows of a
+chart or a timeline. Words cut with `text-overflow: ellipsis` in something placed `absolute`, and what runs past an edge with `overflow: hidden`, are
+taken as meant. `marbleRecords.fit.eased()` says what was changed and which words did not fit. Never write `data-marble-eased` in the file.
 
 A part alone in a tile or a pane fits its height too. Mark what must stay `data-marble-hold="firm"`
 and what may go `"yield"`. For words, `data-marble-fit="tight"` suits a chat bubble and `"fill"` a
