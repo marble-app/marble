@@ -90,7 +90,7 @@ test('a clock runs while it is on, and keeps where it was', () => {
     assert.equal(off.ops.find((o) => o.name === 'data-at-since').value, null);
   });
   at('2027-01-01T10:09:00', () => assert.equal(rec(read(withOpsText(m)), 'p').values.at, '3:00', 'and stops where it ends'));
-  assert.match(said(page(`<p data-marble-id="p" data-marble-part="a { b: list of c; at: duration, runs while count(b) > 0 }"></p>`)).join(), /not kept on this part/);
+  assert.deepEqual(said(page(`<p data-marble-id="p" data-marble-part="a { b: list of c; at: duration, runs while count(b) > 0 }"></p>`)), [], 'a clock may turn on what is in its lists');
 });
 const withOpsText = (m) => `<!doctype html>${m.root.outerHTML}`;
 

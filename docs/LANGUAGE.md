@@ -208,6 +208,25 @@ A kind is declared on one element, and the others of its kind may only name it
 every copy write the declaration out on each of them, so that in a finished file any element still says by
 itself what it is and what can be done to it.
 
+The same goes for what is inside an item. What one looks like is written once, in the list's `<template>`, and an
+item may say only what it is worth: its values as attributes and its words as its text.
+
+```html
+<main data-marble-part="home { bills: list of bill }">
+  <ul data-marble-field="bills">
+    <li data-marble-part="bill" data-amount="1850">Rent</li>
+    <li data-marble-part="bill" data-amount="64.20" data-settled>Electricity</li>
+    <template><li class="bill" data-marble-part="bill { title: words; amount: money; settled: yes/no }">
+      <b data-marble-field="title"></b> <input type="number" data-marble-field="amount">
+      <button data-marble-do="toggle settled">Settled</button></li></template>
+  </ul>
+</main>
+```
+
+`marble parts runtime` writes each one out, and so does a page that is opened with a short one in it, into the
+file. After that the item holds everything it is, as it always has, and the template is only what makes the next
+one. An item that has an inside of its own is left as it is.
+
 Some of a list can have a name: `late: tasks where not done and due < today by due`. It is shown with
 `data-marble-field="late"`, counted with `count(late)`, and read by other lines. `seats: rooms.seats` is every
 seat of every room.
@@ -241,7 +260,24 @@ draws, so a button in it, a copy of it and a drop on it all know which day it is
 and it is empty again when that stops. A `ref` or a `string` stamped is who did it. A clock is
 `at: duration, runs while playing, max length`, or `left: duration, runs down while cooking`. The file holds
 where it was and when it started (`data-at`, `data-at-since`), so everybody who has the page open reads the
-same time, and nothing is written as it goes.
+same time, and nothing is written as it goes. Either may wait on other parts (`runs while count(cells where wrong) > 0`).
+
+### What happens by itself
+
+`on left = 0: finish` does the act `finish` when `left = 0` comes to be so.
+
+```html
+<main data-marble-part="timer { running: yes/no; left: duration, runs down while running; rounds: number; on left = 0: finish; do finish: rounds = rounds + 1, running = no, left = 25:00 }" data-left="25:00" data-rounds="0">
+  <output data-marble-field="left"></output>
+  <button data-marble-do="toggle running">Start</button>
+</main>
+```
+
+Where somebody's change makes it so (the last box is ticked), the act is part of that change and is taken back with
+it. Where time does, every page that is open works out the same act and the same result, so it counts once however
+many are watching. If no page was open, the next one to open does it, and `now` in the act is the moment it was due.
+An act whose test is still so afterwards is noted on the element (`data-marble-did`), and waits until the test has
+stopped being so before it is done again. What was so already in the file as written is left alone.
 
 ### Whole apps
 

@@ -38,22 +38,16 @@ fits every element without any code of yours. The look is entirely up to you.
      <input type="number" data-marble-field="budget" aria-label="Budget"></p>
 
   <ul data-marble-field="people">
-    <li data-marble-part="person { name: words, required; paid: calc(sum(bills.amount where paid-by = parent.key)) }" data-marble-key="maya">
-      <b data-marble-field="name">Maya</b> paid <output data-marble-field="paid"></output></li>
-    <template><li data-marble-part="person">
+    <li data-marble-part="person" data-marble-key="maya">Maya</li>
+    <li data-marble-part="person" data-marble-key="theo">Theo</li>
+    <template><li data-marble-part="person { name: words, required; paid: calc(sum(bills.amount where paid-by = parent.key)) }">
       <b data-marble-field="name"></b> paid <output data-marble-field="paid"></output></li></template>
   </ul>
 
   <ul data-marble-field="bills">
-    <li class="bill" data-marble-part="bill { title: words, required; amount: money, currency USD, min 0; paid-by: ref person; kind: rent | utilities | food; settled: yes/no; do settle: settled = yes when amount > 0 }"
-        data-amount="1850" data-paid-by="maya" data-kind="rent" data-marble-fit="full compact line">
-      <span class="title" data-marble-field="title" data-marble-hold="firm">Rent</span>
-      <select data-marble-field="kind" data-marble-hold="yield"></select>
-      <input type="number" data-marble-field="amount">
-      <button data-marble-do="settle">Settle</button>
-      <button data-marble-do="remove" data-marble-hold="yield">Remove</button>
-    </li>
-    <template><li class="bill" data-marble-part="bill" data-marble-fit="full compact line">
+    <li data-marble-part="bill" data-amount="1850" data-paid-by="maya" data-kind="rent">Rent</li>
+    <li data-marble-part="bill" data-amount="64.20" data-paid-by="theo" data-kind="utilities" data-settled>Electricity</li>
+    <template><li class="bill" data-marble-fit="full compact line" data-marble-part="bill { title: words, required; amount: money, currency USD, min 0; paid-by: ref person; kind: rent | utilities | food; settled: yes/no; do settle: settled = yes when amount > 0 'Say how much it was first' }">
       <span class="title" data-marble-field="title" data-marble-hold="firm"></span>
       <select data-marble-field="kind" data-marble-hold="yield"></select>
       <input type="number" data-marble-field="amount">
@@ -70,10 +64,29 @@ fits every element without any code of yours. The look is entirely up to you.
 Write no script for any of this. `marble parts runtime <file>` puts the page's
 runtime in the file, where nobody has done it for you.
 
+## Writing the items
+
+Say what one looks like once, in the list's `<template>`, and write each item as its values: the attributes it
+has, and its words as its text. Where an item has several words fields, its text is the first of them and the others are
+attributes: `<li data-marble-part="song" data-artist="Bill Evans" data-length="5:37">Peace Piece</li>`. A table row cannot hold
+loose words, so there they are all attributes: `<tr data-marble-part="player" data-name="Dag Moreno" data-shirt="5"></tr>`. Items in an item go
+inside it, and go to the list that takes their kind:
+
+```html
+<section data-marble-part="column" data-name="To do">
+  <article data-marble-part="card" data-points="3">Fix the seat map</article>
+  <article data-marble-part="card" data-points="1">Ring the venue</article>
+</section>
+```
+
+(An `<li>` in an `<li>` needs its `<ol>` or `<ul>` round it, as ever in HTML, and what is in a `<tr>` its `<td>`.) Marble fills them in from the template, in the file, so each one carries everything it is and works wherever it is copied. An
+item that should look unlike the others is written out by hand, and is left as you wrote it. One `<template>` of a kind
+anywhere is enough for all the lists that hold it.
+
 ## Saying what an element is
 
 `data-marble-part="kind { line; line; … }"`. A kind is a lowercase word. Say what a kind is
-once, on the first one in the page, and only name it on the others and on the template
+once, on the template or the first one in the page, and only name it on the others
 (`data-marble-part="bill"`). Marble writes it out in full on each of them when it saves the
 page's runtime and whenever one is copied, so any one of them still works in another app.
 
@@ -85,7 +98,8 @@ A line is one of these:
 | `left: calc(budget - spent)` | a value worked out from others, never saved |
 | `late: tasks where not done and due < today by due, keep 5` | some of a list, by a name: show it, count it (`count(late)`), or use it in another line. `seats: rows.seats` is the seats of every row |
 | `must: spent <= budget 'That is more than you set aside this month'` | what must stay true, and what a person is told when a change is refused. It holds wherever the change is made: `must: taken <= chairs` on a table stops a guest being given a seat there |
-| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done`. It may add an item: `do bid: add bids by=me amount=next at=now when live`; and it may set what a `ref` of its own points at: `do leave: out = yes, room.state = dirty`. `do tap: state = paused when state = playing else state = playing` does the first it can. Two people who each press one are counted twice; where both mean the one thing they saw, `do ball once: balls = balls + 1` counts it once |
+| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done`. It may add an item: `do bid: add bids by=me amount=next at=now when live`; and it may set what a `ref` of its own points at: `do leave: out = yes, room.state = dirty`. `do tap: state = paused when state = playing else state = playing` does the first it can. Two people who each press one are counted twice; where both mean the one thing they saw, `do ball once: balls = balls + 1` counts it once. Words after the `when` say why not: `when owner = none 'Somebody has this already'` |
+| `on left = 0: finish` | an act done by itself when a test comes to be so: a timer that runs out, the last box ticked, a day gone by (`on today > day: new-day`). It is done once each time, at the moment it was so, also when nobody had the page open |
 | `should: load <= 20 'A lot for one week'` | the same without refusing: the change is made, and the part is marked `data-marble-broken` with the words (show them with `content: attr(data-marble-broken)`) |
 | `lock: sent 'It has been sent'` | while this holds nothing in the part changes, and what a person is told. Its own acts still work |
 
@@ -94,11 +108,11 @@ first stands, and the other is told why theirs was not done. So say what has to 
 (`do merge: state = merged when checks = passed`), not only on its button.
 
 Types: `words`, `rich` (words that may hold `b i a code`), `code`, `number`,
-`money`, `percent`, `rating`, `date`, `time`, `duration` (`3:42`, `1:02:03`; counts in
+`money`, `percent`, `rating`, `date`, `time`, `duration` (`3:42`, `1:02:03`, or plain seconds; counts in
 seconds), `datetime`, `month`, `dates`,
 `yes/no`, `tags`, `person`, `email`, `url`, `color`, `place`, `string`, `image`,
 `file`, a choice written as its options (`to-do | doing | done`, quoted when an
-option has a space: `'In review'`), `any of mon | tue | wed` (several of them: `toggle days=tue`, `days contains tue`), `ref person` or `refs person` (points at
+option has a space: `'In review'`; `km 'Nearest' | price 'Cheapest'` says what each is called), `any of mon | tue | wed` (several of them: `toggle days=tue`, `days contains tue`), `ref person` or `refs person` (points at
 items of that kind), and `list of bill`. `batter: ref player where side = batting` offers only some of
 them: a name there is the player's, or else this item's.
 
@@ -118,9 +132,9 @@ and a label in quotes. A limit may be another value:
 A choice starts at its first option, or empty with `or none` (`or none 'All rooms'` is what the empty one is called, for a `ref` too).
 
 Some values are written by themselves. `finished: datetime, stamped when done` is the time `done` came to be so, and empty again
-when it is not; a `ref person` or a `string` stamped is who did it. A clock is `at: duration, runs while playing, max length`, or
-`left: duration, runs down while cooking`: press whatever sets `playing`, set `at` to jump, and ask `at = length` for the end. Write no
-start time of your own.
+when it is not; a `ref person` or a `string` stamped is who did it, and `stamped when letter changes` is the last who did. A clock is `at: duration, runs while playing, max length`, or
+`left: duration, runs down while cooking`: press whatever sets `playing`, set `at` to jump, and say what comes at the end: `on at = length: next`.
+Both may wait on other parts (`runs while count(cells where wrong) > 0`). Write no start time of your own.
 
 What a calc comes to is worked out from what it reads; say it where that is not enough:
 `share: percent, calc(votes / parent.votes * 100)`. It may be a choice (`side: white | black, calc(piece.side)`), or come to an item:
@@ -137,11 +151,12 @@ Write one as it should look, after `as`, in the declaration or where it is shown
 | | |
 |---|---|
 | days and times | `'Fri 2 Nov'`, `'Nov 2, 2026'`, `'Fri'`, `'2'`, `'31/12/2026'`, `'14:05'`, `'2:05 pm'`, `'November 2026'`, `'Today 14:05 or 2 Nov'`, `'3 h ago'`, `'3 min ago or 2 Nov'`, `'in 3 days'` |
-| numbers | `'1,234'`, `'$1,234.50'`, `'.500'`, `'12.3K'`, `'+1.0%'`, `'2nd'`, `'12 km'`, `'007'`, `'●●○'` (so many of three) |
+| numbers | `'1,234'`, `'$1,234.50'`, `'+£1,234.50'`, `'.500'`, `'12.3K'`, `'+1.0%'`, `'2nd'`, `'12 km'`, `'007'`, `'●●○'` (so many of three) |
 | lengths of time | `'1 h 5 min'`, `'90 min'`, `'0:42'`, `'1:05:09'`, `'0:39.4'` |
 | yes/no | `'Open | Closed'` |
 
-Without one, money is `$120`, a day is `May 2` and a length of time `3:42`.
+Without one, money is `$120`, a day is `May 2` and a length of time `3:42`. `or 'words'` alone says what stands where there is nothing:
+`data-marble-field="now-on.next.title or 'That was the last'"`.
 
 ## Where a value is kept
 
@@ -165,7 +180,7 @@ Without one, money is `$120`, a day is `May 2` and a length of time `3:42`.
 - a heading, `span`, `p` or `b` with a `words` field holds the words, and
   people type into it.
 - a `ul`, `div`, `tbody` or `g` with a `list of` field holds the items. Give it a
-  `<template>` with one empty item; what you write in the template's own lists is what a new one starts with
+  `<template>` with one empty item (a list nobody adds to needs none); what you write in the template's own lists is what a new one starts with
   (a pattern with its sixteen steps). A list shown in several places filters:
   `data-marble-field="tasks where status = doing"`; an item moves between them
   as its value changes. A filter that
@@ -189,7 +204,8 @@ Without one, money is `$120`, a day is `May 2` and a length of time `3:42`.
   </section>
   ```
 
-  In a view's `where`, a plain name is the item's, then that of the part the view is in; `parent.name` is the latter.
+  A `ref` that is worked out may be shown like this too (`up-next: ref song, calc(first(queue))`), and it finds its item in whichever
+  list holds it. In a view's `where`, a plain name is the item's, then that of the part the view is in; `parent.name` is the latter.
 - **one for each**: a place that says `each` draws its `<template>` once for every day, kind, hour or number there is.
   `each day in events`, `each kind in spends by sum(spends.amount) down` (every option of a choice, also one with nothing in it),
   `each tag in posts` (by what is in their `tags`), `each day in first to last` (`first to last step 7`), `each at in 09:00 to 17:00 step 30`,
@@ -205,7 +221,9 @@ Without one, money is `$120`, a day is `May 2` and a length of time `3:42`.
   </div>
   ```
 
-  A month is `each day in first to last` with `events where day = parent.day` in each square. To put a heading into one list as it goes from
+  `key` in a row is that of the part the row is in: under a person, `add shifts on=day who=key`. What a row works out for itself goes on its
+  element: `data-marble-let="n: count(events); full: n > 3"`, and is then read by name, in CSS too. A month is `each day in week-start(month-start(on)) to month-end(on)` in a grid of
+  seven, with `events where day = parent.day` in each square. To put a heading into one list as it goes from
   day to day, give the list a second template: `<template data-marble-each="day"><h3 data-marble-field="day"></h3></template>`.
   Use `each` instead of writing out the same box for every day, seat or hour.
 - in a drawing, `data-marble-points` runs a line through the items of a list, in their order:
@@ -218,7 +236,7 @@ Without one, money is `$120`, a day is `May 2` and a length of time `3:42`.
   its content empty in the file. A `<meter>` or `<progress>` stands at its value.
 
 A value can set how something looks. In CSS, `var(--marble-share)` on a part, and on what is in it, is its number
-(a time in minutes, a duration in seconds, a colour as it is), so a bar is `width: calc(var(--marble-share) * 1%)` and an
+(a time in minutes, a duration in seconds, a colour as it is, a choice as its place among its options, from 1), so a bar is `width: calc(var(--marble-share) * 1%)` and an
 event is `top: calc(var(--marble-start) * 1px)`. `[data-marble-is~="late"]` matches a part whose yes/no `late` is on, worked out or
 not, and `~="tab=notes"` one whose choice is that.
 
@@ -232,7 +250,7 @@ together: `add messages text=draft; set draft=none`. In `add` and `set`, a value
 `add lines item=key`, `set selected=key`, `at=now`, `from=me`, `none` empties it, and after an `add` in the same press `added` is the
 new item: `add notes; set open=added`. In brackets it is worked out: `add shifts start=at end=(at + 30)`. `toggle liked-by=me` puts one thing into `refs` or `tags`, or takes it out. End it with `when` and it can be pressed only then: `add messages text=draft; set draft=none when draft`.
 A whole list changes with `remove tasks where done` or `set tasks.done=yes where due = today`. A button that sets what is set
-already is marked pressed by the page (`[aria-pressed="true"]`, or `[aria-selected="true"]` on a `role="tab"`). The values belong
+already, or that does first, is marked pressed by the page (`[aria-pressed="true"]`, or `[aria-selected="true"]` on a `role="tab"`). The values belong
 to the nearest part that has them, so a button in an item can set what the app shows.
 
 `data-marble-drag` with nothing after it, on a list or a view, lets people pick up what is in it and put it down in any other
@@ -248,15 +266,17 @@ and any other without counts pixels, or the drawing's units. On the edge of a ba
 `data-marble-drag="length=wider"` (or `taller`) sets how long it is: the bar is as wide as its value says. Place the item with CSS from the same values.
 
 Expressions: `+ - * /`, `=`, `!=`, `<`, `<=`, `and`, `or`, `not`, `if(c, a, b)`,
-`%` (what is left over), `round(x, 1)`, `floor`, `ceil`, `abs`, `sqrt`, `pow(x, 2)`, `min(a, b)`, `max(a, b)`, `days(due)`, `month(due)`, `weekday(due)` (`Fri`),
+`%` (what is left over, never below zero), `round(x, 1)`, `floor`, `ceil`, `abs`, `sqrt`, `pow(x, 2)`, `min(a, b)`, `max(a, b)`, `days(due)`, `month(due)`, `weekday(due)` (`Fri`),
+`week-start(on)` (its Monday), `month-start(on)`, `month-end(on)`, `add-months(on, 1)`, `due + 7`, `day(on)` (`31`), `initial(name)` (`A`), `upper`, `lower`,
 `letters(text)` (`len` counts its words), `plural(n, 'guest')` (`2 guests`; a third word for `children`), `today`, `has(tags, "x")`,
 `title contains find`, `different(home, away)`, `start >= 18:00`, `count(bills)`, `sum(bills.amount where settled)`,
 `any(tasks where late)`, `all(tasks where done)` (no for an empty list), `join(people.name)` (`Ann, Ben and Cal`),
-`avg`, `min`, `max`, `first`, `last` of a list, through lists in lists too (`sum(orders.lines.amount)`), where a `where` asks
+`avg`, `min`, `max`, `first`, `last` of a list, through lists in lists too (`sum(orders.lines.amount)`) and through `refs` (`sum(extras.price)`), where a `where` asks
 the last list named: `count(groups.parts where state = down)`. `song != none` asks whether there is one.
 In an item, `before` and `after` are the items above and below it: a running total is
 `sum(before.amount) + amount`, its place is `count(before) + 1`, and the one above is `last(before.time)`.
-`start + 90` is a time 90 minutes on, `end - start` is minutes, and a `duration` can be added to a time. One `date` or
+`start + 90` is a time 90 minutes on, `end - start` is minutes, and a `duration` can be added to a time or to `now`. A length is written
+as one: `left < 5:00`, `left = 25:00`. What is empty adds nothing to a sum, and `nickname or 'No name'` is the one where there is one. One `date` or
 `datetime` less another is days; declared a length of time, `open-for: duration, calc(now - opened)`, it is that, and it counts while the page is
 open: `now` and `today` go on by themselves. Declared a `time`, `calc(now)` is the time of day. The `min` or `max` of dates or times is
 the first or the last of them. `me` is whoever is here; beside a `ref person` it is their item in that list

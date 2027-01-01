@@ -6,6 +6,16 @@ Less to write, and less to say twice. [The language](docs/LANGUAGE.md#saying-it-
 
 - A kind is declared once, and the other items only name it: `data-marble-part="task"`. `marble parts runtime` and
   every copy write it out in full.
+- An item is written as its values: `<li data-marble-part="bill" data-amount="1850">Rent</li>`. What one looks like is
+  said once, in the `<template>`, and Marble writes each item out from it, in the file.
+- `on left = 0: finish` does an act by itself when a test comes to be so: a timer that runs out, the last box ticked. It is
+  done once however many people have the page open, and at the right moment if nobody had.
+- Lengths of time are written as such in an expression: `left < 5:00`, `now + left`. Plain seconds in the file are one too.
+- `data-marble-let="n: count(events)"` on a row says what it works out for itself.
+- A list may be declared around the parts that show it, so a column of a board shows `cards where stage = parent.key`. A `ref`
+  finds its item in whichever list holds it, and `sum(extras.price)` goes through `refs`.
+- `week-start`, `month-start`, `month-end`, `add-months`, `day`, `initial`; `or 'words'` after any value; `'+£1,234.50'`; an act's
+  `when` may end with the words that say why not.
 - Some of a list has a name of its own: `late: tasks where not done and due < today`.
 - `each day in events`, `each kind in spends`, `each day in first to last`, `each n in 1 to seats` draw one for each,
   and `<template data-marble-each="day">` puts a heading into a list.
