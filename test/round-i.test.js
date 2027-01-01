@@ -353,3 +353,9 @@ test('the last of them by a time is never one that has no time', () => {
   const m = read(full('<main data-marble-id="m" data-marble-part="t { turns: list of turn }"><ul data-marble-field="turns"><li data-marble-key="a" data-marble-part="turn { at: time; who: words }" data-at="09:00"><b data-marble-field="who">A</b></li><li data-marble-key="b" data-marble-part="turn" data-at="11:00"><b data-marble-field="who">B</b></li><li data-marble-key="c" data-marble-part="turn"><b data-marble-field="who">C</b></li></ul></main>'));
   assert.equal(worth(m, 'm', 'last(turns by at).who'), 'B'); assert.equal(worth(m, 'm', 'first(turns by at).who'), 'A'); assert.equal(worth(m, 'm', 'last(turns by at down).who'), 'A'); assert.equal(worth(m, 'm', 'first(turns by at down).who'), 'B');
 });
+
+test('a value around the part, and one of what a ref points at, is added to by each who presses', () => {
+  const m = read(full('<main data-marble-id="m" data-marble-part="t { total: number; people: list of person; jobs: list of job }" data-total="4"><ul data-marble-field="people"><li data-marble-id="p" data-marble-key="ann" data-marble-part="person { done: number }" data-done="2">Ann</li></ul><ul data-marble-field="jobs"><li data-marble-id="j" data-marble-part="job { who: ref person; do tick: total = total + 1, who.done = who.done + 1; do over: total = 9; do first once: total = total + 1 }" data-who="ann">x</li></ul></main>'));
+  assert.deepEqual(act(m, 'j', 'tick').ops.map((o) => [o.id, o.value, Boolean(o.sum)]), [['m', '5', true], ['p', '3', true]]);
+  assert.deepEqual(act(m, 'j', 'over').ops.map((o) => Boolean(o.sum)), [false]); assert.deepEqual(act(m, 'j', 'first').ops.map((o) => Boolean(o.sum)), [false]);
+});
