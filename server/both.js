@@ -328,6 +328,8 @@ class Both extends Rebase {
     this.fix(op.id);
     if (want === was) return undefined; // the sender put it back to what it was: theirs stands
     if (raw.sum) { const n = Number(cur ?? 0) + Number(want ?? 0) - Number(was ?? 0); if (Number.isFinite(n)) return this.apply({ ...op, value: String(Number(n.toFixed(10))) }, i, raw); }
+    // A set each side put something in or took something out of.
+    if (raw.set) { const w = (s) => String(s ?? '').split(/\s+/).filter(Boolean), A = w(was), M = w(want), T = w(cur); return this.apply({ ...op, value: [...T.filter((x) => M.includes(x) || !A.includes(x)), ...M.filter((x) => !A.includes(x) && !T.includes(x))].join(' ') || null }, i, raw); }
     const m = mergeAttr(lower, was, want, cur);
     if (m !== undefined) return m === cur ? undefined : this.apply({ ...op, value: m }, i, raw);
     return this.keep(op.id, this.signed({ of: lower, v: want }), i);

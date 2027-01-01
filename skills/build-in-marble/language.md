@@ -84,7 +84,7 @@ A line is one of these:
 | `title: words` | a value and its type |
 | `left: calc(budget - spent)` | a value worked out from others, never saved |
 | `must: spent <= budget 'That is more than you set aside this month'` | what must stay true, and what a person is told when a change is refused |
-| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done` |
+| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done`, `do buy: rows.seats.status = sold where mine`. It may add an item: `do bid: add bids by=me amount=next at=now when live` |
 | `should: load <= 20 'A lot for one week'` | the same without refusing: the change is made, and the part is marked `data-marble-broken` with the words (show them with `content: attr(data-marble-broken)`) |
 | `lock: sent 'It has been sent'` | while this holds nothing in the part changes, and what a person is told. Its own acts still work |
 
@@ -103,10 +103,11 @@ kind, `add blocks checklist` adds one of them, and `kind` is which one an item i
 
 Settings follow a comma: `min 0`, `max 10`, `1 to 4`, `step 5`, `currency USD`,
 `default 1` (also `default today`, `default me`), `required`, `locked` (only an
-act may change it), `locked when paid`, `only one` (at most one item has this yes/no on),
+act may change it; `words, locked` are not typed into), `locked when paid`, `only one` (at most one item has this yes/no on),
 `look` (where somebody is looking: a tab, a search, what is open), `short` (`12.4K`),
 `places 1` (always one decimal), and a label in quotes. A limit may be another value:
-`qty: number, min 0, max stock`. A choice starts at its first option, or empty with `or none`.
+`qty: number, min 0, max stock`. A time has one too: `start: time, 08:30 to 17:30, step 5`.
+`began: datetime, to the second` is for a stopwatch. A choice starts at its first option, or empty with `or none`.
 What a calc comes to is worked out from what it reads; say it where that is not enough:
 `share: percent, calc(votes / parent.votes * 100)`. It may come to an item:
 `winner: ref player, calc(if(home-score > away-score, home, away))`, and then `winner.name` reads on through it.
@@ -143,10 +144,12 @@ When an item is removed, a `ref` to it is emptied. Where it has to point at some
   `find: string, look`, an `input` for it, and `data-marble-field="papers where title contains find"`.
 - lists are kept in an order with `by` and cut with `keep`, in the declaration or in one place:
   `teams: list of team, by points down, by name`, or `data-marble-field="stories where not read by time down, keep 5"`.
-  `by` may name a value of the page that holds the order (`sort: name | price, look`, then `by sort`).
+  `by` may name a value of the page that holds the order (`sort: name | price, look`, then `by sort`), and another
+  may turn it round: `by sort down when newest-first`. Yes is more than no: `by pinned down` puts what is pinned first.
 - an item is kept in one list. To show it somewhere else too (a detail beside the list, a queue, a cart, a
   summary), write a **view**: a place for a list or a `ref` whose `<template>` is **not** a part.
-  The page draws one row for each item, and a control or a button in it works on the item itself:
+  The page draws one row for each item, and a control or a button in it works on the item itself.
+  Lists in lists are shown as one by their path: `data-marble-field="rows.seats where mine by price"`:
 
   ```html
   <section data-marble-field="selected">        <!-- selected: ref mail, look -->
@@ -157,6 +160,8 @@ When an item is removed, a `ref` to it is emptied. Where it has to point at some
 - in a drawing, `data-marble-points` runs a line through the items of a list, in their order:
   `<polyline data-marble-points="days by on: count(before) * 20, 100 - left">` (also `<path>`, `<polygon>`). After the
   colon is how far across and how far down each item goes; a third number is the floor an area stands on.
+- a list in an item of its own kind (a reply's `replies: list of reply`) needs no template there: one
+  `<template>` of that kind anywhere on the page is enough, however deep it goes.
 - an `output` (or any other element) is drawn: `$120`, `May 2`, a ref's name. It
   may be an expression: `data-marble-field="count(tasks where not done)"`. Leave
   its content empty in the file. A `<meter>` or `<progress>` stands at its value.
@@ -174,7 +179,7 @@ not, and `~="tab=notes"` one whose choice is that.
 `show changes`, `show fields`, or an act by its name (`settle`). Steps in one press are kept apart by `;` and undone
 together: `add messages text=draft; set draft=none`. In `add` and `set`, a value may name one from here:
 `add lines item=key`, `set selected=key`, `at=now`, `from=me`, `none` empties it, and after an `add` in the same press `added` is the
-new item: `add notes; set open=added`. End it with `when` and it can be pressed only then: `add messages text=draft; set draft=none when draft`.
+new item: `add notes; set open=added`. `toggle liked-by=me` puts one thing into `refs` or `tags`, or takes it out. End it with `when` and it can be pressed only then: `add messages text=draft; set draft=none when draft`.
 A whole list changes with `remove tasks where done` or `set tasks.done=yes where due = today`. A button that sets what is set
 already is marked pressed by the page (`[aria-pressed="true"]`, or `[aria-selected="true"]` on a `role="tab"`). The values belong
 to the nearest part that has them, so a button in an item can set what the app shows.
@@ -192,7 +197,10 @@ the last list named: `count(groups.parts where state = down)`. `song != none` as
 In an item, `before` and `after` are the items above and below it: a running total is
 `sum(before.amount) + amount`, its place is `count(before) + 1`, and the one above is `last(before.time)`.
 `start + 90` is a time 90 minutes on, `end - start` is minutes, and a `duration` can be added to a time. One `date` or
-`datetime` less another is days; declared a length of time, `open-for: duration, calc(now - opened)`, it is that. A name is looked for on the part, then on the
+`datetime` less another is days; declared a length of time, `open-for: duration, calc(now - opened)`, it is that, and it counts while the page is
+open: `now` and `today` go on by themselves. Declared a `time`, `calc(now)` is the time of day. The `min` or `max` of dates or times is
+the first or the last of them. `me` is whoever is here; beside a `ref person` it is their item in that list
+(`mine: calc(author = me)`, `liked: calc(has(liked-by, me))`). A name is looked for on the part, then on the
 parts around it. A word
 that is an option of the choice it is compared with is that option (`due = today`). Spaces only separate words: put `and`, `=` or `contains` between two
 names. Inside a list's `where`, a name is the item's own and
@@ -257,7 +265,7 @@ Copy with `marbleRecords.copy` or `marble parts copy`, never by hand: it brings 
 reads. A copy stands alone. To keep it the same thing as the original, copy with a link, which writes
 `data-marble-link="with Home bills#rent"` on the part. `with` goes both ways, `from` only follows, `was`
 lets go. A value that differs says so in the declaration: `spent: money, from Home bills#home.spent`, or
-`note: words, own`. Never write `data-marble-seen` or `data-marble-both`.
+`note: words, own`, and `people: list of person, some` holds only those its views show. Never write `data-marble-seen` or `data-marble-both`.
 
 ## Rows in a file
 
