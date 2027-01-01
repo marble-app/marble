@@ -90,6 +90,9 @@ tenth of a second or a day offline.
 | The same value, set two ways | Both kept |
 | Classes, styles, or what a part declares | Brought together piece by piece, and both kept only for the same piece |
 | The place of one item, moved two ways | It stands where it was put first, and the other place is offered |
+| One moved it to another list, the other moved it within the old one | It is in the other list |
+| Moved to two different lists | It is in the first, and the second is offered, state and place together |
+| One press each, that break a rule of the page between them | The first stands. The second is offered whole, with the rule's words |
 | One removed it, the other changed it | It stays, and says who removed it |
 | One removed it, the other started using it | It stays, and says what uses it |
 | One rebuilt a part, the other worked inside it | The work is done again in the new part, and where it has no place there, both kept |

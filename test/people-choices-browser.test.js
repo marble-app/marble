@@ -230,3 +230,21 @@ test('one press that set three things and broke a rule with another is one answe
   assert.match(await host.read(app), /data-marble-id="p2"[^>]*data-state="seated"|data-state="seated"[^>]*data-marble-id="p2"/);
   await end(a, b);
 });
+
+test('two lists for one thing: one choice, and the state and the list it is in go together', async () => {
+  const RT = await (await import('node:fs/promises')).readFile(new URL('../lib/records/marble-records.js', import.meta.url), 'utf8');
+  const list = (id, state, inside = '') => `<h2 data-marble-id="${id}h">${state}</h2><ul data-marble-id="${id}" data-marble-field="books where state = ${state}">${inside}</ul>`, app = `shelf${n += 1}`;
+  await host.make(app, `<!doctype html><html data-marble-id="h"><head data-marble-id="hd"><title data-marble-id="t">Shelf</title></head><body data-marble-id="b"><main data-marble-id="m" data-marble-part="shelf { books: list of book }" style="padding:40px 200px">${list('n', 'next', `<li data-marble-id="b1" data-marble-key="b1" data-marble-part="book { name: words; state: next | reading | done; do start: state = reading; do finish: state = done }" data-state="next"><b data-marble-id="b1n" data-marble-field="name">Bread Before Dawn</b> <button data-marble-id="st" data-marble-do="start">Start</button> <button data-marble-id="fi" data-marble-do="finish">Finish</button></li>`)}${list('r', 'reading')}${list('d', 'done')}</main><script data-marble-id="rt">${RT}</script></body></html>`);
+  const a = await ada.tab(app), b = await ben.tab(app), where = (p) => p.evaluate(() => marble.byId('b1').parentElement.dataset.marbleId);
+  await ada.ctx.setOffline(true); await ben.ctx.setOffline(true);
+  await a.click('[data-marble-id="st"]'); await b.click('[data-marble-id="fi"]');
+  await ada.ctx.setOffline(false); await saved(a); await ben.ctx.setOffline(false); await saved(b);
+  for (const p of [a, b]) await until(async () => (await where(p)) === 'r', { says: 'the first to stand' });
+  await until(async () => (await shown(b)).labels.some((l) => l.key.startsWith('both b1') && l.seen), { says: 'the choice' });
+  await opened(b);
+  assert.equal(await layer(b).locator('.lab:not(.bar) button').count(), 2, await layer(b).locator('.lab:not(.bar)').innerText());
+  await labelButton(b, 'Done').first().click(); await saved(b);
+  for (const p of [a, b]) await until(async () => (await where(p)) === 'd', { says: 'it to be with the finished ones' });
+  assert.equal(await both(app), false); assert.match(await host.read(app), /data-state="done"/);
+  await end(a, b);
+});

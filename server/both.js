@@ -468,6 +468,12 @@ class Both extends Rebase {
     if (theirs.length) {
       const at = this.has(op.beforeId) ? this.parentOf(op.beforeId) : op.parentId;
       const here = addressedAbove(node), next = this.nextIn(op.id, () => true);
+      // Which list it is in counts for more than where in the list: started by
+      // one and put first by the other, it is with the ones that are started.
+      const from = theirs[0].from;
+      if (theirs.at(-1).parent != null && here !== theirs.at(-1).parent) return super.move(op, i, raw); // the sender has moved it since
+      if (from != null && here === from && at !== from) return super.move(op, i, raw);
+      if (from != null && here !== from && at === from) { this.fix(from); this.fix(here); return undefined; }
       if (here === at && next === (op.beforeId ?? null)) return undefined;
       if (this.has(at) && !this.anc(op.id, at)) return this.keep(op.id, this.signed({ of: 'place', to: { parent: at, before: this.has(op.beforeId) ? op.beforeId : null } }), i);
     }

@@ -14,6 +14,9 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 - One press that sets several things and breaks a rule with somebody else's press is one answer, taken or left
   whole. An item whose change was held back stays in its own list. It used to say “waiting” and sit with the
   seated ones, where a list shows one state.
+- Which list something is in counts for more than where in the list. Started by one person while another
+  puts it first, it is with the started ones. Two lists for one thing are one choice, which takes the state and
+  the place together.
 - An item that moves with a drop-down inside it is no longer said to be “Not saved”. The choices drawn in
   the drop-down were read as words missing from the file.
 - `days: any of mon | tue | wed` is several out of a few. A copy uses it to keep who liked something, where

@@ -55,3 +55,26 @@ test('a place in the list that goes with a refused answer is kept beside with it
   assert.deepEqual(bothOn(doc.source, 'p2').map((e) => [e.of, e.says]), ['data-at', 'data-state', 'place'].map((of) => [of, 'Somebody is already sitting there']));
   assert.ok(b.fixIds.includes('s') && b.fixIds.includes('w'), 'the sender puts it back where it was');
 });
+
+const books = () => {
+  const book = (id) => `<li data-marble-id="${id}" data-marble-key="${id}" data-marble-part="book { state: next | reading | done }" data-state="next"></li>`, list = (id, state, inside = '') => `<ul data-marble-id="${id}" data-marble-field="books where state = ${state}">${inside}</ul>`;
+  const doc = openDocument(`<!doctype html><html><head></head><body data-marble-id="b"><main data-marble-id="m" data-marble-part="shelf { books: list of book }">${list('n', 'next', ['b1', 'b2', 'b3'].map(book).join(''))}${list('r', 'reading')}${list('d', 'done')}</main></body></html>`);
+  const inside = (id) => [...parseHTML(doc.source).querySelector(`[data-marble-id="${id}"]`).children].map((e) => e.getAttribute('data-marble-id')).join(' ');
+  const meet = (ada, ben) => { const a = rebaseBoth(doc, ada, { client: 'a', by: 'person', who: 'Ada', batch: 'a1' }), b = rebaseBoth(doc, ben, { client: 'b', by: 'person', who: 'Ben', batch: 'b1', concurrent: [a.record] }); return { a, b, n: inside('n'), r: inside('r'), d: inside('d'), src: doc.source }; };
+  return meet;
+};
+const go = (id, state, list) => [set(id, 'data-state', state), { type: 'move', id, parentId: list, beforeId: null }], first = (id) => [{ type: 'move', id, parentId: 'n', beforeId: 'b1' }];
+test('which list it is in counts for more than where in the list, whoever is first', () => {
+  for (const [ada, ben] of [[first('b3'), go('b3', 'reading', 'r')], [go('b3', 'reading', 'r'), first('b3')]]) {
+    const m = books()(ada, ben);
+    assert.deepEqual([m.n, m.r, at(m.src, 'b3', 'data-state'), m.b.sides.length], ['b1 b2', 'b3', 'reading', 0]);
+  }
+  // There and back is back.
+  const back = books()(first('b3'), [...go('b3', 'reading', 'r'), set('b3', 'data-state', 'next'), { type: 'move', id: 'b3', parentId: 'n', beforeId: null }]);
+  assert.deepEqual([back.r, at(back.src, 'b3', 'data-state')], ['', 'next']);
+});
+test('two lists for one thing: the second is kept beside, the state and the place', () => {
+  const m = books()(go('b3', 'reading', 'r'), go('b3', 'done', 'd'));
+  assert.deepEqual([m.n, m.r, m.d, at(m.src, 'b3', 'data-state')], ['b1 b2', 'b3', '', 'reading']);
+  assert.deepEqual(bothOn(m.src, 'b3').map((e) => [e.of, e.v ?? e.to.parent]), [['data-state', 'done'], ['place', 'd']]);
+});
