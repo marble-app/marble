@@ -7,6 +7,29 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 
 - A copy brings what it reads. A sum brings the values it is made of, a choice from a list left
   behind keeps its names, and scripts, buttons and rules bring what they need.
+- A copy brings how a thing looks in every way it may be: late, pressed, saved, out of order. It used to
+  bring only what held when it was copied, and nothing that asked for `data-marble-is`.
+- Icons and pieces drawn once and used by name (`<use href="#knight">`, `fill="url(#sky)"`) come with a copy
+  that uses them. A bar taken off a timeline is as wide as where it is put.
+- One press that sets several things and breaks a rule with somebody else's press is one answer, taken or left
+  whole. An item whose change was held back stays in its own list. It used to say “waiting” and sit with the
+  seated ones, where a list shows one state.
+- Which list something is in counts for more than where in the list. Started by one person while another
+  puts it first, it is with the started ones. Two lists for one thing are one choice, which takes the state and
+  the place together.
+- The check tells you when a second list of the same items stays empty because its template is a part, and what
+  to leave out to show them there too.
+- An item that moves with a drop-down inside it is no longer said to be “Not saved”. The choices drawn in
+  the drop-down were read as words missing from the file.
+- `days: any of mon | tue | wed` is several out of a few. A copy uses it to keep who liked something, where
+  `refs person` became words and its button stopped.
+- A card whose button adds to a list around it brings a place to add to when it stays the same as the
+  original, and something placed by its middle no longer stands outside its own copy.
+- What is picked comes along when a figure read through it (`open.monthly`) is worked out from
+  something that can be changed in the copy. A view through a path brings every list on the path,
+  and a list in an order the page chooses brings the order.
+- A promise, an act or a button that reads through something left behind stays behind too, so a copy
+  no longer says a promise is broken when it cannot tell.
 - A copy keeps the size, weight, colour and line height its words had, when a rule around them only
   said `inherit`, gave a share (`.8em`), or lost to a stronger rule. It used to write down that rule.
 - `data-marble-link="with Home bills#rent"` keeps a copy the same thing as the original, both ways,
@@ -24,8 +47,36 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 - `data-marble-when="view = notes"` shows an element while something holds, so tabs and empty states
   need no script. `title contains find` asks for one text in another, so neither does a search box.
   A list whose `where` reads the page around it hides the items that do not match.
+- Two people who see one thing happen and each enter it have entered it once, where the page says so:
+  `do ball once: balls = balls + 1` for an act, and `stops: list of stop, one per place` for a list,
+  which also refuses a second one. Without either, two presses are still two.
 - The checker points out two words with nothing between them, which used to be read as "and".
 - A list can have its rows in a CSV, TSV or JSON file: `list of ride, from 'rides.csv' where …`.
+- A list or a `ref` can be shown again somewhere else with a `<template>` that is not a part: an open
+  message, a queue, a basket. Its rows are drawn and never written, and work on the item itself.
+  Views go through lists in lists by their path (`rows.seats where mine`).
+- Lists hold several kinds (`list of para | checklist | table`), are kept in order (`by points down,
+  by name`), and are cut (`keep 5`). `before` and `after` read the items above and below one.
+- A press can do several things, add an item and open it (`add notes; set open=added`), or change a
+  whole list (`remove tasks where done`). An act can add, and can set what is around it.
+- `me` is a person in a list, so `calc(author = me)` and `toggle liked-by=me` work. On a page served by
+  Marble’s own host `me` used to be empty unless the page named somebody itself.
+- `duration`, `latest`, `locked when`, `or none`, `short`, `places`, limits that are other values, and
+  times with a range. `now` goes on by itself while the page is open.
+- `data-marble-drag` and `data-marble-points` place things and draw lines without a script.
+- A `must` holds wherever the change is made, not only on the item that says it, and for a new item that
+  is given what it asks about.
+- `ref player where side = batting`, days with a range that can be dragged, choices that are worked out,
+  `signed`, `end=(at + 30)` on a button, `room.state = dirty` in an act, and `sqrt`, `pow`, `letters`, `plural`
+  and `weekday`.
+- A new item starts with what its template’s own lists are written with.
+- Layout: a button made tall for a finger no longer counts as two lines, which sent whole lists to their
+  smallest form. Words cut on purpose on a timeline, and what its edge hides, are left as they are.
+- Two people who each add one to a number add two, also when both arrive at the same answer.
+- Something removed that somebody else has since pointed at comes back, and says who removed it.
+- A page that was away while somebody wrote in what it had removed no longer stops hearing others.
+- A change made just before somebody else’s was heard of is no longer sent as if it had seen it: a
+  removal took their new words with it, and a value was set over theirs without asking.
 - For hosts: `marble.page(name)` and `marble.file(path)`. Marble's own host does not answer them yet,
   so links work within one page, and a file is fetched by its path.
 

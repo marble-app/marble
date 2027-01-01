@@ -72,6 +72,15 @@ test('the same list, filed, says saved', async () => {
   await page.close();
 });
 
+test('an item that moves with choices drawn inside it is not said to be unsaved', async () => {
+  const page = await open('<ul data-marble-id="next"><li data-marble-id="m"><b data-marble-id="w">Final</b> <select data-marble-id="s"></select><i data-marble-transient>starts soon</i></li></ul><ul data-marble-id="done"></ul><button id="go">Full time</button>',
+    "const s = document.querySelector('select'); for (const t of ['Ashcombe Athletic', 'Brayford Town']) { const o = document.createElement('option'); o.textContent = t; o.setAttribute('data-marble-transient', ''); s.append(o); } go.onclick = () => { const op = { type: 'move', id: 'm', parentId: 'done', beforeId: null }; marble.apply(op); marble.op(op); };");
+  await page.click('#go');
+  const s = await page.settled();
+  assert.deepEqual([s.said, s.sync], [[], 'saved']);
+  await page.close();
+});
+
 test('what is only for show is left alone: a menu, a search, a drawing, a passing message', async () => {
   const page = await open('<button id="m">More</button><input type="search" id="q"><ul id="hits"></ul><div id="chart" data-marble-transient></div><p id="total">Total 3</p>',
     "const add = (html) => document.body.insertAdjacentHTML('beforeend', html); hits.innerHTML = '<li>drawn at the start</li>'; m.onclick = () => { add('<div style=\"position:absolute;top:80px;left:10px\">Rename Delete</div>'); add('<div role=\"status\">Copied</div>'); chart.textContent = 'a drawing'; m.textContent = 'Less'; }; q.oninput = () => { hits.innerHTML = '<li>result for ' + q.value + '</li>'; };");

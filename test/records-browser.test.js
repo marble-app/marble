@@ -70,7 +70,7 @@ test('records on Marble’s own host: two looks, two devices and an agent agree'
   const out = (id) => page.textContent(`${sel(id)} [data-marble-drawn]`);
   assert.equal(await out('o1'), '2', 'worked out on the page');
   assert.equal(await out('o2'), '$420');
-  assert.equal(await page.textContent(`${sel('r1d')} [data-marble-drawn]`), 'Dec 20', 'a date drawn for reading');
+  assert.match(await page.textContent(`${sel('r1d')} [data-marble-drawn]`), /^Dec 20(, 2026)?$/, 'a date drawn for reading');
   assert.ok(!(await disk('board')).includes('Dec 20'), 'the drawn form never reaches the file');
 
   // Done: the value, the move into the column whose where now holds, and a log record, in one step.

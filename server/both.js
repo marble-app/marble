@@ -49,6 +49,7 @@
 
 import { parseFragment, serialize } from 'parse5';
 
+import { breaksBetween, modelOf } from '../lib/records/node.js';
 import { openDocument } from './engine.js';
 import { checkShapes, guardOps } from './guard.js';
 import { mergeText } from './merge-text.js';
@@ -174,6 +175,8 @@ class Both extends Rebase {
     // The document's changes on their way into somebody's own version: what they
     // took out of it stays out, whatever is done to it elsewhere.
     this.quiet = Boolean(options.quiet);
+    // Changes that would break one of the page's own rules beside what others did.
+    this.apart = options.apart ?? null;
     // Its sender asks again later about what is not here.
     this.waits = Boolean(options.waits);
     // The markup it gave elements of words, in order, and what this batch gives.
@@ -308,6 +311,7 @@ class Both extends Rebase {
     const lower = String(op.name).toLowerCase();
     if (!this.reach(op, i, raw)) return undefined;
     if (lower === ID) return this.apply(op, i, raw);
+    if (!raw.look && op.value != null && lower.startsWith('data-') && !lower.startsWith('data-marble-')) this.bringNamed(String(op.value), i);
     if (lower === BOTH) {
       const w = this.W.find((c) => c.k === 'attr' && !c.look && c.id === op.id && String(c.name ?? '').toLowerCase() === BOTH);
       if (!w) return this.apply(op, i, raw);
@@ -316,13 +320,20 @@ class Both extends Rebase {
       return to === cur ? undefined : this.apply({ ...op, value: to }, i, raw);
     }
     if (this.onMySide(raw, op.id, lower)) return this.keep(op.id, this.signed({ of: lower, v: op.value }), i);
+    const says = this.apart?.get(i);
+    if (says && (attrOf(this.doc, this.node(op.id), lower) ?? null) !== (op.value ?? null)) return this.keep(op.id, this.signed({ of: lower, v: op.value, says }), i);
     const base = this.attrBase(op.id, lower);
-    if (!base) return this.apply(op, i, raw);
+    // Where a song is, which slide is up: the last to say so is right, and nobody is asked.
+    if (!base || raw.last) return this.apply(op, i, raw);
     const cur = attrOf(this.doc, this.node(op.id), lower), want = op.value ?? null, was = base.value;
-    if (cur === want || cur === was) return this.apply(op, i, raw);
+    if (cur === was) return this.apply(op, i, raw);
+    // Two that each added one make two, though both of them wrote the same number.
+    if (cur === want && !(raw.sum && want !== was)) return this.apply(op, i, raw);
     this.fix(op.id);
     if (want === was) return undefined; // the sender put it back to what it was: theirs stands
     if (raw.sum) { const n = Number(cur ?? 0) + Number(want ?? 0) - Number(was ?? 0); if (Number.isFinite(n)) return this.apply({ ...op, value: String(Number(n.toFixed(10))) }, i, raw); }
+    // A set each side put something in or took something out of.
+    if (raw.set) { const w = (s) => String(s ?? '').split(/\s+/).filter(Boolean), A = w(was), M = w(want), T = w(cur); return this.apply({ ...op, value: [...T.filter((x) => M.includes(x) || !A.includes(x)), ...M.filter((x) => !A.includes(x) && !T.includes(x))].join(' ') || null }, i, raw); }
     const m = mergeAttr(lower, was, want, cur);
     if (m !== undefined) return m === cur ? undefined : this.apply({ ...op, value: m }, i, raw);
     return this.keep(op.id, this.signed({ of: lower, v: want }), i);
@@ -447,11 +458,22 @@ class Both extends Rebase {
 
   move(op, i, raw) {
     if (!this.reach(op, i, raw)) return undefined;
-    const node = this.node(op.id);
+    const node = this.node(op.id), says = this.apart?.get(i);
+    // What puts it in that list is kept beside, so its place there is too.
+    if (says) {
+      this.fix(addressedAbove(node)); this.fix(op.parentId);
+      return this.keep(op.id, this.signed({ of: 'place', to: { parent: op.parentId, before: op.beforeId ?? null }, says }), i);
+    }
     const theirs = this.content((w) => w.k === 'move' && w.id === op.id);
     if (theirs.length) {
       const at = this.has(op.beforeId) ? this.parentOf(op.beforeId) : op.parentId;
       const here = addressedAbove(node), next = this.nextIn(op.id, () => true);
+      // Which list it is in counts for more than where in the list: started by
+      // one and put first by the other, it is with the ones that are started.
+      const from = theirs[0].from;
+      if (theirs.at(-1).parent != null && here !== theirs.at(-1).parent) return super.move(op, i, raw); // the sender has moved it since
+      if (from != null && here === from && at !== from) return super.move(op, i, raw);
+      if (from != null && here !== from && at === from) { this.fix(from); this.fix(here); return undefined; }
       if (here === at && next === (op.beforeId ?? null)) return undefined;
       if (this.has(at) && !this.anc(op.id, at)) return this.keep(op.id, this.signed({ of: 'place', to: { parent: at, before: this.has(op.beforeId) ? op.beforeId : null } }), i);
     }
@@ -481,8 +503,21 @@ class Both extends Rebase {
     return null;
   }
 
+  // The other way round: what this points at was taken out before it was heard of.
+  // It comes back, and says who took it out.
+  bringNamed(said, i) {
+    const names = said.split(/[\s,]+/).filter((x) => /^[\w.-]{1,80}$/.test(x));
+    for (const key of names) {
+      const w = this.W.findLast((c) => c.k === 'remove' && !c.look && c.before && c.before.includes(`data-marble-key="${key}"`));
+      if (w && !this.has(w.id)) this.bring(w.id, i);
+    }
+  }
+
   insert(op, i, raw) {
+    // The same thing added by two who had not heard of each other is there once.
+    if (raw?.once && this.has(idsInHtml(op.html)[0])) { this.fix(op.parentId); return undefined; }
     if (!this.reach(op, i, raw, 'parentId')) return undefined;
+    for (const m of String(op.html ?? '').matchAll(/\sdata-(?!marble-)[\w-]+="([^"]{1,300})"/g)) this.bringNamed(m[1], i);
     return super.insert(op, i, raw);
   }
 
@@ -573,6 +608,33 @@ class Both extends Rebase {
 export function rebaseBoth(doc, ops, options = {}) {
   if (!Array.isArray(ops)) throw new TypeError('expected an array of ops');
   checkShapes(ops);
-  const b = new Both(doc, options);
-  return b.finish(b.run(ops));
+  const broke = together(doc, ops, options);
+  const b = new Both(doc, broke?.apart ? { ...options, apart: broke.apart } : options);
+  return b.finish(b.run(broke?.ops ?? ops));
+}
+
+//  7. Two changes that each keep a rule of the page ("must", "only one") and
+//     break it between them: the first stays in effect, and the second is kept
+//     beside it with the rule's own words. Which of several is open is only where
+//     people are looking, so there the last one is.
+//
+// Asked only where somebody else has changed a value too, and the page has a rule.
+const VALUE = (o) => o.type === 'setAttr' && /^data-(?!marble-)/.test(String(o.name));
+const RULED = /must:|only one|data-marble-schema/, LARGE = 4_000_000;
+function together(doc, ops, options) {
+  if (options.quiet || !options.concurrent?.length || !ops.some(VALUE) || doc.source.length > LARGE || !RULED.test(doc.source)) return null;
+  try {
+    const was = doc.source, trial = openDocument(was);
+    new Both(trial, options).run(ops);
+    if (trial.source === was) return null;
+    const broke = breaksBetween(modelOf(was), modelOf(trial.source));
+    if (!broke) return null;
+    if (broke.one?.look) {
+      const mine = ops.filter((o) => VALUE(o) && o.value !== null && o.name === `data-${broke.one.name}`).at(-1);
+      return mine ? { ops: [...ops, ...broke.on.filter((r) => r.id && r.id !== mine.id).map((r) => ({ type: 'setAttr', id: r.id, name: mine.name, value: null, look: true }))] } : null;
+    }
+    const kept = new Map(ops.flatMap((o, i) => (VALUE(o) && !o.look && !(broke.one && o.value === null) ? [[i, broke.says]] : []))), held = new Set([...kept.keys()].map((i) => ops[i].id));
+    ops.forEach((o, i) => { if (o.type === 'move' && held.has(o.id)) kept.set(i, broke.says); });
+    return { apart: kept };
+  } catch { return null; } // a page that cannot be read has no rule to keep
 }

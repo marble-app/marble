@@ -120,6 +120,35 @@ test('your own answer that came second is offered in full, and somebody else’s
   await end(a, b);
 });
 
+test('something taken out while the page was away, that somebody has written in since, comes back, and the page goes on hearing', async () => {
+  const app = `groceries${n += 1}`;
+  await starter(host, app, 'groceries');
+  const a = await ada.tab(app), b = await ben.tab(app), it = await a.evaluate(() => { const r = document.querySelector('li.row'); return { row: r.dataset.marbleId, words: r.querySelector('.t').dataset.marbleId }; });
+  const w = writer(host, app, 'cara', { who: 'Cara' }); await w.read();
+  await b.evaluate(() => document.activeElement?.blur());
+  await ben.ctx.setOffline(true);
+  await b.evaluate(({ row }) => { const op = { type: 'remove', id: row }; marble.apply(op); marble.op(op); }, it);
+  await w.post({ type: 'setText', id: it.words, text: 'Oat milk, two' });
+  await ben.ctx.setOffline(false);
+  await b.waitForFunction((id) => marble.byId(id)?.textContent.trim() === 'Oat milk, two', it.words, { timeout: 15000 });
+  await w.read(); await w.post({ type: 'setText', id: it.words, text: 'Oat milk, three' });
+  await b.waitForFunction((id) => marble.byId(id)?.textContent.trim() === 'Oat milk, three', it.words, { timeout: 15000 });
+  await end(a, b);
+});
+
+test('what was done here just before somebody else’s change was heard of is not taken for an answer to it', async () => {
+  const app = `groceries${n += 1}`;
+  await starter(host, app, 'groceries');
+  const a = await ada.tab(app), it = await a.evaluate(() => { const r = document.querySelector('li.row'); return { row: r.dataset.marbleId, words: r.querySelector('.t').dataset.marbleId }; });
+  const w = writer(host, app, 'cara', { who: 'Cara' }); await w.read();
+  await a.evaluate(() => document.activeElement?.blur());
+  // Taken out in the moment between theirs landing in the file and being heard of here.
+  await a.evaluate(({ row }) => { window.__row = row; }, it);
+  await Promise.all([w.post({ type: 'setText', id: it.words, text: 'Oat milk, two' }), a.evaluate(async () => { const v = marble.status.v; for (let i = 0; i < 2000 && marble.status.v === v && !window.__did; i += 1) { await new Promise((r) => setTimeout(r, 1)); if (i === 2) { window.__did = true; const op = { type: 'remove', id: window.__row }; marble.apply(op); marble.op(op); } } })]);
+  await a.waitForFunction((id) => marble.byId(id)?.textContent.trim() === 'Oat milk, two', it.words, { timeout: 15000 });
+  await end(a);
+});
+
 test('keyboard: moving to an answer shows it, Enter takes it, and the caret is not taken by any of it', async () => {
   const { a, app } = await clash('an amount');
   await layer(a).locator('.tag button').focus();
@@ -175,4 +204,47 @@ test('a preview keeps up with the page under it, and goes when its choice is gon
   await w.post({ type: 'setAttr', id: id.it, name: 'data-marble-both', value: null });
   await a.waitForFunction(() => !document.querySelector('[data-marble-preview]') && !document.querySelector('[data-marble-people]')?.shadowRoot.querySelector('.lab:not(.bar)'));
   await end(a);
+});
+
+test('one press that set three things and broke a rule with another is one answer, and its item is where it says it is', async () => {
+  const RT = await (await import('node:fs/promises')).readFile(new URL('../lib/records/marble-records.js', import.meta.url), 'utf8');
+  const party = (id, name) => `<li data-marble-id="${id}" data-marble-key="${id}" data-marble-part="party { name: words; state: waiting | seated; at: string; turn: number; do seat: at = 'corner', turn = 90, state = seated }" data-state="waiting"><b data-marble-id="${id}n" data-marble-field="name">${name}</b> <button data-marble-id="${id}b" data-marble-do="seat">Seat</button></li>`;
+  const app = `seats${n += 1}`, rule = 'Somebody is already sitting there';
+  await host.make(app, `<!doctype html><html data-marble-id="h"><head data-marble-id="hd"><title data-marble-id="t">Seats</title></head><body data-marble-id="b"><main data-marble-id="m" data-marble-part="room { parties: list of party; must: count(parties where state = seated) <= 1 '${rule}' }" style="padding:40px 200px"><h2 data-marble-id="h1">Waiting</h2><ul data-marble-id="w" data-marble-field="parties where state = waiting">${party('p1', 'Okafor')}${party('p2', 'Lindqvist')}${party('p3', 'Imai')}</ul><h2 data-marble-id="h2">Seated</h2><ul data-marble-id="s" data-marble-field="parties where state = seated"></ul></main><script data-marble-id="rt">${RT}</script></body></html>`);
+  const a = await ada.tab(app), b = await ben.tab(app), inside = (p, id) => p.evaluate((i) => [...marble.byId(i).children].map((e) => e.dataset.marbleId).filter(Boolean), id);
+  await ada.ctx.setOffline(true); await ben.ctx.setOffline(true);
+  await a.click('[data-marble-id="p1b"]'); await b.click('[data-marble-id="p2b"]');
+  await ada.ctx.setOffline(false); await saved(a);
+  await ben.ctx.setOffline(false); await saved(b);
+  for (const p of [a, b]) await until(async () => (await inside(p, 's')).join() === 'p1' && (await inside(p, 'w')).join() === 'p2,p3', { says: 'both pages to have one at the table' });
+  await until(async () => (await shown(b)).labels.some((l) => l.key.startsWith('both p2') && l.seen), { says: 'the answer to be there' });
+  await opened(b);
+  const said = await layer(b).locator('.lab:not(.bar)').innerText();
+  assert.match(said, new RegExp(rule)); assert.match(said, /corner, 90, Seated/); assert.equal(await layer(b).locator('.lab:not(.bar) button').count(), 2, said);
+  // The table is free again: the whole press is taken, with its place.
+  await a.evaluate(() => { const ops = [{ type: 'remove', id: 'p1' }]; ops.forEach((o) => marble.apply(o)); marble.op(ops[0]); }); await saved(a);
+  await until(async () => (await inside(b, 's')).length === 0, { says: 'the table to be free' });
+  await labelButton(b, 'corner').first().click(); await saved(b);
+  for (const p of [a, b]) await until(async () => (await inside(p, 's')).join() === 'p2', { says: 'the second to be seated' });
+  assert.equal(await both(app), false);
+  assert.match(await host.read(app), /data-marble-id="p2"[^>]*data-state="seated"|data-state="seated"[^>]*data-marble-id="p2"/);
+  await end(a, b);
+});
+
+test('two lists for one thing: one choice, and the state and the list it is in go together', async () => {
+  const RT = await (await import('node:fs/promises')).readFile(new URL('../lib/records/marble-records.js', import.meta.url), 'utf8');
+  const list = (id, state, inside = '') => `<h2 data-marble-id="${id}h">${state}</h2><ul data-marble-id="${id}" data-marble-field="books where state = ${state}">${inside}</ul>`, app = `shelf${n += 1}`;
+  await host.make(app, `<!doctype html><html data-marble-id="h"><head data-marble-id="hd"><title data-marble-id="t">Shelf</title></head><body data-marble-id="b"><main data-marble-id="m" data-marble-part="shelf { books: list of book }" style="padding:40px 200px">${list('n', 'next', `<li data-marble-id="b1" data-marble-key="b1" data-marble-part="book { name: words; state: next | reading | done; do start: state = reading; do finish: state = done }" data-state="next"><b data-marble-id="b1n" data-marble-field="name">Bread Before Dawn</b> <button data-marble-id="st" data-marble-do="start">Start</button> <button data-marble-id="fi" data-marble-do="finish">Finish</button></li>`)}${list('r', 'reading')}${list('d', 'done')}</main><script data-marble-id="rt">${RT}</script></body></html>`);
+  const a = await ada.tab(app), b = await ben.tab(app), where = (p) => p.evaluate(() => marble.byId('b1').parentElement.dataset.marbleId);
+  await ada.ctx.setOffline(true); await ben.ctx.setOffline(true);
+  await a.click('[data-marble-id="st"]'); await b.click('[data-marble-id="fi"]');
+  await ada.ctx.setOffline(false); await saved(a); await ben.ctx.setOffline(false); await saved(b);
+  for (const p of [a, b]) await until(async () => (await where(p)) === 'r', { says: 'the first to stand' });
+  await until(async () => (await shown(b)).labels.some((l) => l.key.startsWith('both b1') && l.seen), { says: 'the choice' });
+  await opened(b);
+  assert.equal(await layer(b).locator('.lab:not(.bar) button').count(), 2, await layer(b).locator('.lab:not(.bar)').innerText());
+  await labelButton(b, 'Done').first().click(); await saved(b);
+  for (const p of [a, b]) await until(async () => (await where(p)) === 'd', { says: 'it to be with the finished ones' });
+  assert.equal(await both(app), false); assert.match(await host.read(app), /data-state="done"/);
+  await end(a, b);
 });

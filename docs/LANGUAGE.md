@@ -121,19 +121,25 @@ it, so two copies of one checklist on a page stay two checklists.
 | `words`, `rich`, `code` | the text of an element in the part that has that `data-marble-field`; `rich` may hold `b i a code` |
 | `number`, `money`, `percent`, `rating` | `data-amount="1234.5"`; 45% is `45` |
 | `date`, `time`, `datetime`, `month` | `2026-05-02`, `09:30`, `2026-05-02T09:30`, `2026-05` |
+| `duration` | a length of time as it is read: `data-length="3:42"` |
 | `yes/no` | the attribute present and empty for yes, absent for no |
 | `to-do \| doing \| 'In review'` | one option; a quoted one is kept as `in-review` |
-| `ref person`, `refs person` | the `data-marble-key` of the item pointed at |
+| `ref person`, `refs person` | the `data-marble-key` of the item pointed at; `ref player where side = batting` offers only those |
 | `tags`, `dates` | values separated by spaces |
+| `any of mon \| tue \| wed` | the ones that hold, separated by spaces; `toggle days=tue` puts one in or takes it out |
 | `person`, `email`, `url`, `string`, `color`, `place` | the words, `#3a6ea5`, `32.88,-117.23` |
 | `image`, `file` | the `src` or `href` of the element with that field |
-| `list of bill` | the element with that field, holding the items |
+| `list of bill` | the element with that field, holding the items; `list of para \| table` holds several kinds, and `kind` is which one an item is |
 | `calc(…)` | nothing: it is worked out each time it is drawn |
 
 Settings follow the type, separated by commas: `min 0`, `max 10`, `1 to 4`,
 `step 5`, `currency USD`, `default 1`, `required`, `locked` (only an act may
 change it), `only one` (at most one item in the list has it on), `look` (where a
-person is looking: it is kept, and undo passes over it), and a label in quotes. A choice
+person is looking: it is kept, and undo passes over it), `latest` (where a song is, which slide is
+up: of two changes made at once the last is right), `locked when paid`, `or none` (a choice that may
+be empty), `short` (`12.4K`, and `4 h 29 min` for a length of time), `places 1`, `signed` (`+3`), and a label in quotes. A limit may be another value
+(`qty: number, min 0, max stock`), two times (`start: time, 08:30 to 17:30, step 5`), or two days
+(`start: date, opens to closes`, where the ends are other values). A choice
 starts at its first option unless it says otherwise.
 
 A value has one home and one written form. The file never holds `$1,850` or
@@ -185,6 +191,52 @@ given is held to it. A rule can also ask for a value. With
 application cannot be moved on until it has a date. Several changes made as one step are held to the rules together. A part that arrives already breaking a rule stays
 editable and is marked with `data-marble-broken`, because refusing every edit to
 it would leave no way to mend it.
+
+A `must` holds wherever the change is made. `must: taken <= chairs` on a table stops a guest
+being sat there, though it is the guest that would change. A new item is let in empty, to be
+filled in, and is refused when it is given everything a rule asks about and breaks it.
+
+### Whole apps
+
+An item lives in one list. What shows it again somewhere else, such as the open message beside
+an inbox or the songs up next, is a **view**: a place for a list or a `ref` whose
+`<template>` is not a part. The page draws a row for each item, and a button or a box in the row
+works on the item itself. Nothing about a view is written in the file.
+
+```html
+<main data-marble-part="inbox { selected: ref mail, look; draft: string, look; mails: list of mail }">
+  <div data-marble-field="mails">
+    <template><p data-marble-part="mail { subject: words, required; starred: yes/no }"><b data-marble-field="subject"></b></p></template>
+  </div>
+  <section data-marble-field="selected">
+    <template><article><h2 data-marble-field="subject"></h2>
+      <button data-marble-do="toggle starred">Star</button></article></template>
+  </section>
+</main>
+```
+
+A view goes through lists in lists by their path: `data-marble-field="rows.seats where mine by price"`.
+A list, or a place for one, is kept in order with `by` and cut with `keep`:
+`teams: list of team, by points down, by name`. `by sort` reads the order from a choice on the page.
+A list that holds one of each says so: `stops: list of stop, one per place`, or `one per day and hour`.
+A second one is refused, and two people who add the same one at once have added one.
+
+A press can do several things, which are undone together: `add messages text=draft; set draft=none when draft`.
+In it a value may be one from around the button (`at=now`, `from=me`, `item=key`), and `added` is the
+item the press has just made. An act can do the same, and can add:
+`do bid: add bids by=me amount=next at=now when live`. A whole list changes at once with
+`set tasks.done=yes where due = today` or `remove tasks where done`. What is in brackets is worked out
+(`add shifts start=at end=(at + 30)`), and an act can set what a `ref` points at (`room.state = dirty`).
+Two people who press it at the same moment have both pressed it, which is right for votes. Where they
+mean one thing both of them saw, the act says so: `do ball once: balls = balls + 1`.
+
+`me` is whoever is here. Beside a `ref person` it is their item in that list, so
+`mine: calc(author = me)` and `liked: calc(has(liked-by, me))` need nothing else. A copy keeps whose it was.
+
+Places and lines need no script either. `data-marble-drag="x=across y=down"` lets an item be
+dragged, with the arrow keys as well (a day along its range, `start=across`), and `data-marble-points="days by on: count(before) * 20, 100 - left"`
+on a `<polyline>` runs a line through the items of a list. In CSS `var(--marble-share)` is a part’s
+number, and `[data-marble-is~="late"]` matches a part whose yes/no is on.
 
 ### Expressions
 
@@ -538,8 +590,14 @@ seen, and merges the two:
 | words in different places of one paragraph, or new words typed at one place | both, merged letter by letter, with bold and links |
 | the same words | both kept, for a person to choose |
 | items added to one list | both |
+| the same item added to a list that is `one per` something, or by an act that is done `once` | one, with what the first was given |
 | an item moved twice | it stands where it was put first, and the other place is offered |
 | an item removed by one and changed by the other, in either order | it stays, and says who removed it |
+| an item removed by one and named by the other (a `ref` to it) | it comes back, and says who removed it |
+| both add one to the same number, and get the same answer | two are added |
+| both press an act that is done `once`: `do ball once: balls = balls + 1` | one is added |
+| a value that is `latest` | the last one, and nobody is asked |
+| a press of an act that locks its own part | the act’s own changes are all made |
 | a part given new contents while somebody worked in it | their work is done again on the new contents; where some of it has no place there, both kept |
 
 What is kept is in the file, in one attribute on the element it is about:

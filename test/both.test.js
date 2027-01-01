@@ -70,10 +70,26 @@ test('no disagreement: the same value, another value, or putting it back', () =>
   assert.equal(back.attr('milk', 'data-price'), '5');
 });
 
+test('using what somebody has just taken out brings it back, and says who took it out', () => {
+  const m = meet([{ type: 'remove', id: 'ty2' }], [set('plan', 'data-type', 'swim')]);
+  assert.ok(m.doc.has('ty2'));
+  assert.equal(m.attr('plan', 'data-type'), 'swim');
+  assert.deepEqual(m.both('ty2').map((e) => e.of), ['gone']);
+});
+
+test('what only the latest counts for: the last to say so is right, and nobody is asked', () => {
+  const m = meet([set('milk', 'data-price', '69', { last: true })], [set('milk', 'data-price', '37', { last: true })]);
+  assert.equal(m.attr('milk', 'data-price'), '37');
+  assert.deepEqual(m.both('milk'), []);
+});
+
 test('two people adding to one number: both are counted', () => {
   const m = meet([set('milk', 'data-votes', '3', { sum: true })], [set('milk', 'data-votes', '4', { sum: true })]);
   assert.equal(m.attr('milk', 'data-votes'), '5');
   assert.deepEqual(m.both('milk'), []);
+  // One each, from the same number: both write 3, and it is 4.
+  const one = meet([set('milk', 'data-votes', '3', { sum: true })], [set('milk', 'data-votes', '3', { sum: true })]);
+  assert.equal(one.attr('milk', 'data-votes'), '4');
   const c = meet([set('milk', 'data-price', '4.1', { sum: true })], [set('milk', 'data-price', '4.2', { sum: true })]);
   assert.equal(c.attr('milk', 'data-price'), '4.3', 'and not 4.3000000000000007');
 });
@@ -290,4 +306,13 @@ test('a line with parts that have ids is joined as one without, as long as they 
   // Both moved it, to different places: it cannot be in two.
   const moved = mergeMarkup(`${b} one two three`, `one ${b} two three`, `one two three ${b}`);
   assert.ok(moved === null || moved.split('data-marble-id="b1"').length === 2, String(moved));
+});
+
+test('what is added once by two who had not heard of each other is there once', () => {
+  const add = (html, more) => ({ type: 'insert', parentId: 'list', beforeId: null, html, ...more });
+  const tea = (n) => `<li data-marble-id="otea-1" data-price="${n}">Tea</li>`;
+  const { doc, attr } = meet([add(tea(3), { once: true })], [add(tea(4), { once: true })]);
+  assert.equal(doc.source.match(/>Tea</g).length, 1);
+  assert.equal(attr('otea-1', 'data-price'), '3');
+  assert.equal(meet([add(tea(3))], [add(tea(4))]).doc.source.match(/>Tea</g).length, 2);
 });

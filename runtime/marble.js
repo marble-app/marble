@@ -2074,6 +2074,10 @@
         holdTimer = null;
       }
       inbox.delete(entry.v);
+      // What was done here before this was heard of goes out saying so: sent as
+      // if it had been seen, a removal would take their new words with it, and a
+      // value would be set over theirs with neither of them told.
+      if (together.shows && !entry.own && !mine.has(entry.batch) && queue.some((op) => op.type !== 'setText' && op.type !== 'setInner')) flush();
       steady(() => settle(entry));
       version = entry.v;
       caughtUp = false;
@@ -2277,7 +2281,7 @@
     // Words of ours for the same thing that have not been answered yet: they were
     // written without having seen this, and the host is told so.
     if (el && ((op.type === 'setInner' && (local.inners.has(op.id) || local.texts.has(op.id))) || (op.type === 'setText' && local.inners.has(op.id)))) { waitingAt.add(op.id); return keep(); }
-    if (op.type === 'setText' && el === inHand() && el.childElementCount) { waitingAt.add(op.id); return keep(); }
+    if (op.type === 'setText' && el && el === inHand() && el.childElementCount) { waitingAt.add(op.id); return keep(); }
     if (op.type !== 'setInner' && op.type !== 'remove') return false;
     const hand = inHand();
     if (!hand || !el?.contains(hand) || (op.type === 'setInner' && el === hand && !el.querySelector(`[${ID}]`) && !/data-marble-id/.test(op.html) && op.html === el.innerHTML)) return false;
@@ -3721,10 +3725,18 @@
       const home = el.closest(`[${ID}]`);
       return (home && file.querySelector(`[${ID}="${CSS.escape(idOf(home))}"]`)) || file.body;
     };
+    // The choices a script put in a list of them are not in the file, and are
+    // not missing from it: an item that moves takes its own along.
+    const meant = (n) => {
+      if (n.nodeType !== 1 || !n.querySelector(`[${TRANSIENT}], option`)) return n.textContent;
+      const c = n.cloneNode(true);
+      for (const x of c.querySelectorAll(`[${TRANSIENT}], option, script, style, template`)) x.remove();
+      return c.textContent;
+    };
     const found = [];
     for (const { target, added, removed } of asked) {
       const text = wordsIn(twin(target).textContent);
-      const missing = added.map((n) => [n, wordsIn(n.textContent)]).filter(([, w]) => w && !text.includes(w));
+      const missing = added.map((n) => [n, wordsIn(meant(n))]).filter(([, w]) => w && !text.includes(w));
       const typed = missing.find(([, w]) => [...typedWords].some((t) => w.includes(t) && !text.includes(t)));
       // What went that the file never had was a script's drawing, and so is what
       // took its place.

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../lib/records');
-const ORDER = ['expr', 'decl', 'source', 'core', 'link', 'parts', 'look', 'tools', 'select', 'ease', 'fit', 'box', 'type', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'links', 'files', 'runtime'];
+const ORDER = ['decl', 'expr', 'source', 'core', 'link', 'parts', 'look', 'tools', 'select', 'ease', 'fit', 'box', 'type', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'links', 'files', 'place', 'runtime'];
 const PAGE = new Set(['select', 'ease', 'fit', 'box', 'type', 'reflow', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'links', 'files', 'runtime']); // only a page that runs the runtime needs these
 
 const HANDS = new Map();
@@ -57,7 +57,7 @@ fs.writeFileSync(path.join(DIR, 'marble-ease.js'), ease);
 console.log(`lib/records/marble-ease.js: ${ease.length} bytes`);
 
 // The people layer alone, for a host to put into pages that carry no runtime.
-const PEOPLE = ['expr', 'decl', 'source', 'core', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'people'];
+const PEOPLE = ['decl', 'expr', 'source', 'core', 'shape', 'words', 'drawing', 'preview', 'diff', 'marks', 'together', 'panels', 'people'];
 const people = `// Marble people layer (marble ${pkg.version}). Built by scripts/build-records.js from lib/records; edit those.\n(() => {\nif (window.marblePeople || window.marbleRecords?.people) return;\n${bundle(PEOPLE)}\n__m_people.people(window);\n})();\n`;
 fs.writeFileSync(path.join(DIR, 'marble-people.js'), people);
 console.log(`lib/records/marble-people.js: ${people.length} bytes`);
