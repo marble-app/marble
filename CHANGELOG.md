@@ -2,6 +2,21 @@
 
 ## Not released
 
+Less to write, and less to say twice. [The language](docs/LANGUAGE.md#saying-it-once) has the lines.
+
+- A kind is declared once, and the other items only name it: `data-marble-part="task"`. `marble parts runtime` and
+  every copy write it out in full.
+- Some of a list has a name of its own: `late: tasks where not done and due < today`.
+- `each day in events`, `each kind in spends`, `each day in first to last`, `each n in 1 to seats` draw one for each,
+  and `<template data-marble-each="day">` puts a heading into a list.
+- `as 'Fri 2 Nov'` says how a value reads by writing one.
+- `at: duration, runs while playing` is a clock, and `finished: datetime, stamped when done` writes itself.
+- `data-marble-drag` on a list or a view lets items be picked up and put down in another, which gives them its values.
+- A lock and the `when` of an act hold for a change that lands after somebody else has shut them. It used to be
+  made all the same.
+- `do tap: … when … else …`, a `copy` button, `ref spot, removed with it`, `any`, `all`, `join`, `different`,
+  `start >= 18:00`, and `or none 'All rooms'`.
+
 Something taken out of a page goes on working by itself, and can stay in step with where it came
 from. [The language](docs/LANGUAGE.md#copying) has the lines.
 

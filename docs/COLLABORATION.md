@@ -93,6 +93,8 @@ tenth of a second or a day offline.
 | One moved it to another list, the other moved it within the old one | It is in the other list |
 | Moved to two different lists | It is in the first, and the second is offered, state and place together |
 | One press each, that break a rule of the page between them | The first stands. The second is offered whole, with the rule's words |
+| One shut it (an order placed, a check started again), the other changed it or pressed what waited for it | What shut it stands. The other is told why theirs was not done, and it is kept for when it can be |
+| Both did the same thing (two people approve it) | It is done once |
 | One removed it, the other changed it | It stays, and says who removed it |
 | One removed it, the other started using it | It stays, and says what uses it |
 | One rebuilt a part, the other worked inside it | The work is done again in the new part, and where it has no place there, both kept |
