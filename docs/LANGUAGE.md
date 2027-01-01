@@ -133,7 +133,7 @@ it, so two copies of one checklist on a page stay two checklists.
 | `calc(…)` | nothing: it is worked out each time it is drawn |
 
 Settings follow the type, separated by commas: `min 0`, `max 10`, `1 to 4`,
-`step 5`, `currency USD`, `default 1`, `required`, `locked` (only an act may
+`step 5`, `currency USD`, `default 1`, or `default lasts` (what another value of the part is, until this one is set), `required`, `locked` (only an act may
 change it), `only one` (at most one item in the list has it on), `look` (where a
 person is looking: it is kept, and undo passes over it), `latest` (where a song is, which slide is
 up: of two changes made at once the last is right), `locked when paid`, `or none` (a choice that may
@@ -192,7 +192,7 @@ application cannot be moved on until it has a date. Several changes made as one 
 editable and is marked with `data-marble-broken`, because refusing every edit to
 it would leave no way to mend it.
 
-A `must` holds wherever the change is made. `must: taken <= chairs` on a table stops a guest
+A `must` holds wherever the change is made, and is asked once, when all that a press does is done. `must: taken <= chairs` on a table stops a guest
 being sat there, though it is the guest that would change. A new item is let in empty, to be
 filled in, and is refused when it is given everything a rule asks about and breaks it.
 
@@ -300,8 +300,13 @@ An act may add an item for each item of a list. A name in what it sets is that i
 | `first(loads by due)`, `last(turns where who = key by at)` | the first or last one in an order said there |
 | `first(queue where wants = type).who` | a value of the one that was found |
 | `nickname or name or 'No name'` | the first of them there is |
-| `courses by term`, with `terms: list of term, by starts` | a `ref` goes in the order of the list it points into, or by name where that is kept in none |
+| `courses by term`, with `terms: list of term, by starts` | a `ref` goes in the order of the list it points into; `by term.name` goes by name |
+| `do book: … when paid 'Pay first' and seats > 0 'No seats left'` | each condition says its own reason, and the first that does not hold is the one shown |
 | `count(liked-by)`, `has(liked-by, me)` | with `liked-by: tags` and `toggle liked-by=me`: each person once, whoever presses first |
+| `overlaps(start, ends)` | in the `where` of a list: whether the item is on at the same time as this one. Only touching is not overlapping |
+| `rank(points)`, `rank(time up)` | its place among the items of its list, the most first or the least first. Equal ones share a place |
+| `next.time`, `previous.time`, `on-now = on-now.next` | the item below or above this one, or the one a `ref` points at |
+| `count(queue) * 5:00`, `start + 30 min`, `today + 3 days` | lengths of time are multiplied, added and compared as such |
 | `received - (lost or 0)` | a difference from nothing is nothing, unless nothing is said to be 0 |
 
 ### Whole apps
@@ -330,6 +335,7 @@ A list that holds one of each says so: `stops: list of stop, one per place`, or 
 A second one is refused, and two people who add the same one at once have added one.
 
 A press can do several things, which are undone together: `add messages text=draft; set draft=none when draft`.
+`add picked.plantings` adds to the list of what is picked, and `add teams.scores` to the list of each team.
 In it a value may be one from around the button (`at=now`, `from=me`, `item=key`), and `added` is the
 item the press has just made. An act can do the same, and can add:
 `do bid: add bids by=me amount=next at=now when live`. A whole list changes at once with
@@ -348,6 +354,10 @@ An act can do the first of several things that it can:
 `data-marble-drag` on a list or a view lets what is in it be picked up, with a mouse, a finger or the arrow keys, and put down
 in any other place that takes that kind. The place says what becomes of it: a card dropped on
 `tasks where status = done` is done, and an event dropped on a day is on that day.
+
+An item stands where its values say with `data-marble-place="day=across start=down lasts=tall"`: `across` and `down` are where it
+starts, `wide` and `tall` how long it is or where it ends, each as a share of its range, so what it stands on can be any size. Where
+something is placed by a value, a drag and a press go by the same scale.
 
 Places and lines need no script either. `data-marble-drag="x=across y=down"` lets an item be
 dragged, with the arrow keys as well (a day along its range, `start=across`), and `data-marble-points="days by on: count(before) * 20, 100 - left"`

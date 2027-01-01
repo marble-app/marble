@@ -137,3 +137,61 @@ test('a part taken off a page keeps the names its pickers offer, and one with no
   assert.equal((await sel())[0], 'Bea');
   await ada.close();
 });
+
+test('what is placed by its values is drawn there, dragged on the same scale, and added where the press was', async () => {
+  const W = `<main data-marble-id="m" data-marble-part="w { opens: date; closes: date; visits: list of visit }" data-opens="2027-01-04" data-closes="2027-01-10"><div data-marble-id="g" class="g" data-marble-field="visits" data-marble-do="add visits who='New' day=across start=down"><p data-marble-id="v" data-marble-part="visit { who: words; day: date, opens to closes; start: time, 08:00 to 18:00, step 30; lasts: duration, default 1:00:00 }" data-day="2027-01-06" data-start="09:00" data-lasts="1:30:00" data-marble-place="day=across start=down lasts=tall" data-marble-drag="day=across start=down"><b data-marble-id="w" data-marble-field="who">Ann</b></p></div>
+</main>`;
+  const name = await make(W, '.g{position:relative;width:700px;height:400px;background:#eee}.g p{margin:0;background:#9cf;overflow:hidden}'), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  const g = await a.locator(el('g')).boundingBox(), where = async (sel) => { const b = await a.locator(sel).boundingBox(); return [b.x - g.x, b.y - g.y, b.width, b.height].map(Math.round); };
+  assert.deepEqual(await where(el('v')), [200, 40, 100, 60]);
+  const go = async (dx, dy) => { const b = await a.locator(el('v')).boundingBox(), x = b.x + 80, y = b.y + 50; await a.mouse.move(x, y); await a.mouse.down(); for (let i = 1; i <= 6; i += 1) await a.mouse.move(x + dx * i / 6, y + dy * i / 6); await a.mouse.up(); await saved(a); await drawn(a); };
+  await go(200, 80);
+  assert.deepEqual([await val(name, 'v', 'data-day'), await val(name, 'v', 'data-start')], ['2027-01-08', '11:00']); assert.deepEqual(await where(el('v')), [400, 120, 100, 60]);
+  await go(600, 0); assert.equal(await val(name, 'v', 'data-day'), '2027-01-10');
+  await a.mouse.click(g.x + 90, g.y + 202); await saved(a); await drawn(a);
+  const made = (await body(name)).match(/<p[^>]*>\s*<b[^>]*>New/)?.[0] || ''; assert.match(made, /data-day="2027-01-04"/); assert.match(made, /data-start="13:00"/);
+  assert.ok(!/left:|display:none/.test(await body(name)), 'where it stands is not written in the file');
+  assert.deepEqual(ada.errors, []); await ada.close();
+});
+
+test('a button that waits for words can be pressed the moment they are typed, and a length set is shown set', async () => {
+  const name = await make(`<main data-marble-id="m" data-marble-part="w { note: string, look; quote: duration, default 900; people: list of guest; do join: add people name=note, note = none when note != none }" data-quote="900"><input data-marble-id="i" data-marble-field="note"><button data-marble-id="jb" data-marble-do="join">Join</button><button data-marble-id="q" data-marble-do="set quote=15:00">15</button><button data-marble-id="q2" data-marble-do="set quote=20:00">20</button><output data-marble-id="o" data-marble-field="today as 'Friday 1 January'"></output><ul data-marble-id="l" data-marble-field="people"><template><li data-marble-part="guest { name: words }"><b data-marble-field="name"></b></li></template></ul></main>`), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  const b = await a.locator(el('jb')).boundingBox(); await a.locator(el('i')).focus();
+  await a.keyboard.type('Zo'); await a.mouse.click(b.x + 5, b.y + 5); await saved(a); await drawn(a);
+  assert.match(await text(a, 'l'), /Zo/);
+  assert.deepEqual(await a.evaluate(() => ['q', 'q2'].map((i) => document.querySelector(`[data-marble-id="${i}"]`).getAttribute('aria-pressed'))), ['true', 'false']);
+  assert.match(await text(a, 'o'), /^(Mon|Tues|Wednes|Thurs|Fri|Satur|Sun)day \d+ [A-Z]/);
+  assert.deepEqual(ada.errors, []); await ada.close();
+});
+
+test('what is a few pixels too wide is drawn that little smaller, and what it is in stays as it was', async () => {
+  const css = (w) => '.t{display:grid;grid-template-columns:1fr 1fr;gap:20px;width:560px}.s{width:' + w + 'px;white-space:nowrap;font-size:20px}table{border-collapse:collapse}td,th{padding:4px 8px;white-space:nowrap}.d{width:290px;background:rgb(30, 40, 50)}';
+  const page = `<main data-marble-id="m" data-marble-part="w { n: number }"><div data-marble-id="g" class="t"><section data-marble-id="p1"><p data-marble-id="s" class="s">£12,408.00</p></section><section data-marble-id="p2"><p data-marble-id="x">Words in the second pane</p></section></div><div class="d"><table data-marble-id="k"><tr data-marble-id="kr"><th data-marble-id="k1">Northside SC</th><td data-marble-id="k2">12</td><td data-marble-id="k3">14</td><td data-marble-id="k4">9</td><td data-marble-id="k5">11</td><td data-marble-id="k6">135.5</td></tr></table></div></main>`, ada = await person(host, 'Ada'), a = await ada.tab(await make(page, css(200)));
+  const at = (a) => a.evaluate(() => Object.fromEntries(['g', 's', 'k'].map((i) => { const e = document.querySelector(`[data-marble-id="${i}"]`); return [i, [e.getAttribute('data-marble-eased'), e.scrollWidth - e.clientWidth, Math.round(e.getBoundingClientRect().width)]]; })));
+  await drawn(a); const wide = await at(a); assert.ok(wide.k[1] < 60, 'numbers keep close');
+  const w = await a.evaluate(() => { const r = document.createRange(); r.selectNodeContents(document.querySelector('.s')); return Math.round(r.getBoundingClientRect().width) - 5; });
+  const name = await make(page, css(w)); await a.close(); const a2 = await ada.tab(name); await drawn(a2);
+  const now = await at(a2);
+  assert.equal(now.g[0], null, 'two panes still'); assert.match(now.s[0] || '', /less|snug/); assert.ok(now.s[1] <= 1);
+  assert.ok(!/left|zoom/.test(await body(name))); assert.deepEqual(ada.errors, []); await ada.close();
+});
+
+test('a row of one bed is put down in another bed, where both are only shown again', async () => {
+  const bed = (id, name, rows) => `<section data-marble-id="${id}" data-marble-part="bed"><h3 data-marble-id="${id}n" data-marble-field="name">${name}</h3><ul data-marble-id="${id}l" data-marble-field="plants">${rows}</ul></section>`;
+  const name = await make(`<main data-marble-id="m" data-marble-part="garden { beds: list of bed }"><div data-marble-id="bs" class="bs" data-marble-field="beds">${bed('b1', 'Long', '<li data-marble-id="l1" data-marble-part="plant">Leek</li>')}${bed('b2', 'Short', '')}<template><section data-marble-part="bed { name: words; plants: list of plant }"><h3 data-marble-field="name"></h3><ul data-marble-field="plants"><template><li data-marble-part="plant { kind: words }"><i data-marble-field="kind"></i></li></template></ul></section></template></div>
+<div data-marble-id="y" data-marble-field="beds"><template><div class="y"><b data-marble-field="name"></b><ol data-marble-field="plants by kind" data-marble-drag><template><li><output data-marble-field="kind"></output></li></template></ol></div></template></div></main>`, '.y{min-height:60px;border:1px solid #ccc;margin:8px;width:300px}.y ol{min-height:30px}'), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  await drawn(a); const from = await a.locator('.y li').first().boundingBox(), to = await a.locator('.y ol').nth(1).boundingBox();
+  await a.mouse.move(from.x + 20, from.y + 8); await a.mouse.down(); for (let i = 1; i <= 6; i += 1) await a.mouse.move(from.x + 20, from.y + 8 + (to.y + 12 - from.y - 8) * i / 6); await a.mouse.up(); await saved(a); await drawn(a);
+  const kept = await body(name); assert.ok(kept.indexOf('data-marble-id="l1"') > kept.indexOf('data-marble-id="b2"'), 'it is in the other bed'); assert.match(await a.locator('.y').nth(1).innerText(), /Leek/);
+  assert.deepEqual(ada.errors, []); await ada.close();
+});
+
+test('hour lines and bars on a timeline stand on the scale of the page', async () => {
+  const name = await make(`<main data-marble-id="m" data-marble-part="w { rooms: list of room; stays: list of stay }"><ul data-marble-id="rl" data-marble-field="rooms"><li data-marble-id="r1" data-marble-key="a" data-marble-part="room">A</li><li data-marble-id="r2" data-marble-key="b" data-marble-part="room">B</li><template><li data-marble-part="room { name: words }"><b data-marble-field="name"></b></li></template></ul>
+<div data-marble-id="g" class="g"><div data-marble-id="hl" data-marble-field="each at in 08:00 to 18:00"><template><i data-marble-place="at=across"></i></template></div><div data-marble-id="s" data-marble-field="stays"><p data-marble-id="p" data-marble-part="stay" data-room="b" data-from="09:00" data-to="11:30"></p><template><p data-marble-part="stay { room: ref room; from: time, 08:00 to 18:00; to: time }" data-marble-place="room=down from=across to=wide"></p></template></div></div></main>`, '.g{position:relative;width:500px;height:100px}.g p{margin:0;background:#9cf}.g i{width:1px;height:100%;background:#ccc}'), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  await drawn(a); const g = await a.locator(el('g')).boundingBox(), at = async (l) => { const b = await l.boundingBox(); return [b.x - g.x, b.y - g.y, b.width, b.height].map(Math.round); };
+  assert.deepEqual(await at(a.locator(el('p'))), [50, 50, 125, 50]);
+  const lines = a.locator('.g i'), n = await lines.count(); assert.equal(n, 11);
+  assert.deepEqual((await at(lines.nth(1))).slice(0, 1), [50]); assert.deepEqual((await at(lines.nth(9))).slice(0, 1), [450]);
+  assert.deepEqual(ada.errors, []); await ada.close();
+});

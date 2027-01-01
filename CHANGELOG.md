@@ -21,7 +21,23 @@ Less to write, and less to say twice. [The language](docs/LANGUAGE.md#saying-it-
 - Days are counted without a list: `count(each day in start to today where …)`. `first(loads by due)` says what it goes by, and
   `first(queue where wants = type).who` reads a value of the one it finds.
 - `nickname or name or 'No name'` is the first there is, written the way its value is, and `lost or 0` is a number.
-- `by term` goes in the order the terms are kept in, where that list has one, as a choice goes in the order its words are written.
+- Each condition of an act may say its own reason: `when paid 'Pay first' and seats > 0 'No seats left'`.
+- A default may be another value: `left: duration, default lasts, runs down while on`.
+- `by term` goes in the order of the terms' own list, as a choice goes in the order its words are written. `by term.name` is by name.
+- `data-marble-place="day=across start=down lasts=tall"`: an item stands where its values say, to the scale a drag and a press go by.
+- A press adds to a list elsewhere: `add picked.plantings crop=key`, `add teams.scores round=added`. `added` is understood in an act.
+- A `must`, and how many an option holds, are asked once, when all that a press does is done. "Only one sings" used to refuse `next`, which ends
+  one and starts another.
+- A new item starts as its first options say and stands where those are shown, not in the first place on the page.
+- `overlaps(start, end)`, `rank(points)`, `rank(time up)`, `next` and `previous`; `30 min`, `2 h`, `3 days`; `count(queue) * 5:00` is a length, and so is a sum of them.
+- Words no element shows are kept on the item (`data-note`). A label may come right after a `ref`, `or none` without a comma, and either end of a range be
+  written out or named.
+- An item written as its heading and its own items takes the rest from the template.
+- A button may say why it cannot be pressed: `add heats when count(heats) < 6 'The day is full'`. Half an hour after no time is no time.
+- `today` and `now` may be shown as they are, and the latest of some months is a month.
+- A mistake in a declaration is told of once, and not again wherever the name is used. `boss.agee` is told of too.
+- What runs a few pixels over is drawn that little smaller before anything around it is laid out again, and a table that scrolls keeps its numbers close.
+- A button that waits for words can be pressed the moment they are typed. A row can be put down in the same list shown under another item.
 - The check says so when a like is a number that goes up by 1 when not liked: of two people pressing at once, only one would count.
 - `data-marble-drag="court=across start=down"`: a choice and a `ref` have places too.
 - `<a data-marble-field="site">Read it</a>` goes where the value says, and only to a web page, a mail address or a number.
