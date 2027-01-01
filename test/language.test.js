@@ -66,7 +66,7 @@ test('a value is drawn in the shape of what it was worked out from', () => {
   const src = page(`<div data-marble-id="p" data-marble-part="p { a: date; b: date; r: percent; gap: calc(b - a); soon: calc(a + 7); late: calc(b < today); part: calc(if(late, 1, 0)) }" data-a="2026-05-01" data-b="2026-05-03" data-r="12.5">${['gap', 'soon', 'late', 'r'].map((n) => `<output data-marble-id="o${n}" data-marble-field="${n}"></output>`).join('')}</div>`);
   const w = M.modelOf(src);
   const drawn = w.shows.map((s) => (s.f.ast ? M.formatWorked(M.calc(w, s.f.ast, s.rec), s.f, w) : M.display(s.f, s.rec.values[s.f.name], w)));
-  assert.deepEqual(drawn, ['2', 'May 8', 'Yes', '12.5%']);
+  assert.deepEqual(drawn, ['2', new Date().getFullYear() === 2026 ? 'May 8' : 'May 8, 2026', 'Yes', '12.5%']);
 });
 
 test('gestures land as ops on the element that holds the value', () => {

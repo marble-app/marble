@@ -1,0 +1,44 @@
+// Two changes that each keep a page's rule, and break it between them.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+import { openDocument } from '../server/engine.js';
+import { readBoth, rebaseBoth } from '../server/both.js';
+import { check, parseHTML } from '../lib/records/node.js';
+
+const row = (id, at = '') => `<li data-marble-id="${id}" data-marble-part="aim { share: percent, min 0; lead: yes/no, only one; open: yes/no, only one, look }" ${at}></li>`;
+const page = `<!doctype html><html><head></head><body data-marble-id="b"><main data-marble-id="m" data-marble-part="plan { aims: list of aim; must: sum(aims.share) <= 100 'The shares come to more than 100%' }"><ul data-marble-id="u" data-marble-field="aims">${row('a1', 'data-share="50" data-lead="" data-open=""')}${row('a2', 'data-share="30"')}${row('a3', 'data-share="10"')}</ul></main></body></html>`;
+const set = (id, name, value, more = {}) => ({ type: 'setAttr', id, name, value, ...more });
+function both(ada, ben) {
+  const doc = openDocument(page);
+  const a = rebaseBoth(doc, ada, { client: 'a', by: 'person', who: 'Ada', batch: 'a1' });
+  const b = rebaseBoth(doc, ben, { client: 'b', by: 'person', who: 'Ben', batch: 'b1', concurrent: [a.record] });
+  return { src: doc.source, sides: b.sides };
+}
+const at = (src, id, name) => parseHTML(src).querySelector(`[data-marble-id="${id}"]`).getAttribute(name);
+const bothOn = (src, id) => readBoth(at(src, id, 'data-marble-both'));
+
+test('two shares that come to too much between them: the second is kept beside, with the rule', () => {
+  const { src, sides } = both([set('a1', 'data-share', '58')], [set('a2', 'data-share', '40')]);
+  assert.equal(at(src, 'a1', 'data-share'), '58');
+  assert.equal(at(src, 'a2', 'data-share'), '30');
+  assert.equal(sides.length, 1);
+  assert.deepEqual(bothOn(src, 'a2').map((e) => [e.of, e.v, e.who, e.says]), [['data-share', '40', 'Ben', 'The shares come to more than 100%']]);
+  assert.deepEqual(check(src).warnings, []);
+});
+test('two that fit beside each other are both in effect', () => {
+  const { src, sides } = both([set('a1', 'data-share', '55')], [set('a2', 'data-share', '35')]);
+  assert.equal(sides.length, 0);
+  assert.match(src, /data-share="55"/); assert.match(src, /data-share="35"/);
+});
+test('only one of a list is on, whoever turned on which', () => {
+  const { src } = both([set('a2', 'data-lead', ''), set('a1', 'data-lead', null)], [set('a3', 'data-lead', ''), set('a1', 'data-lead', null)]);
+  assert.equal(src.match(/ data-lead=""/g).length, 1);
+  assert.deepEqual(bothOn(src, 'a3').map((e) => [e.of, e.v]), [['data-lead', '']]);
+});
+test('which one is open is where somebody looks: the last one is', () => {
+  const { src, sides } = both([set('a2', 'data-open', '', { look: true }), set('a1', 'data-open', null, { look: true })], [set('a3', 'data-open', '', { look: true }), set('a1', 'data-open', null, { look: true })]);
+  assert.equal(sides.length, 0);
+  assert.equal(src.match(/ data-open=""/g).length, 1);
+  assert.equal(at(src, 'a3', 'data-open'), '');
+});

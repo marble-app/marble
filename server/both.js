@@ -49,6 +49,7 @@
 
 import { parseFragment, serialize } from 'parse5';
 
+import { breaksBetween, modelOf } from '../lib/records/node.js';
 import { openDocument } from './engine.js';
 import { checkShapes, guardOps } from './guard.js';
 import { mergeText } from './merge-text.js';
@@ -174,6 +175,8 @@ class Both extends Rebase {
     // The document's changes on their way into somebody's own version: what they
     // took out of it stays out, whatever is done to it elsewhere.
     this.quiet = Boolean(options.quiet);
+    // Changes that would break one of the page's own rules beside what others did.
+    this.apart = options.apart ?? null;
     // Its sender asks again later about what is not here.
     this.waits = Boolean(options.waits);
     // The markup it gave elements of words, in order, and what this batch gives.
@@ -316,6 +319,8 @@ class Both extends Rebase {
       return to === cur ? undefined : this.apply({ ...op, value: to }, i, raw);
     }
     if (this.onMySide(raw, op.id, lower)) return this.keep(op.id, this.signed({ of: lower, v: op.value }), i);
+    const says = this.apart?.get(i);
+    if (says && (attrOf(this.doc, this.node(op.id), lower) ?? null) !== (op.value ?? null)) return this.keep(op.id, this.signed({ of: lower, v: op.value, says }), i);
     const base = this.attrBase(op.id, lower);
     if (!base) return this.apply(op, i, raw);
     const cur = attrOf(this.doc, this.node(op.id), lower), want = op.value ?? null, was = base.value;
@@ -573,6 +578,31 @@ class Both extends Rebase {
 export function rebaseBoth(doc, ops, options = {}) {
   if (!Array.isArray(ops)) throw new TypeError('expected an array of ops');
   checkShapes(ops);
-  const b = new Both(doc, options);
-  return b.finish(b.run(ops));
+  const broke = together(doc, ops, options);
+  const b = new Both(doc, broke?.apart ? { ...options, apart: broke.apart } : options);
+  return b.finish(b.run(broke?.ops ?? ops));
+}
+
+//  7. Two changes that each keep a rule of the page ("must", "only one") and
+//     break it between them: the first stays in effect, and the second is kept
+//     beside it with the rule's own words. Which of several is open is only where
+//     people are looking, so there the last one is.
+//
+// Asked only where somebody else has changed a value too, and the page has a rule.
+const VALUE = (o) => o.type === 'setAttr' && /^data-(?!marble-)/.test(String(o.name));
+const RULED = /must:|only one|data-marble-schema/, LARGE = 4_000_000;
+function together(doc, ops, options) {
+  if (options.quiet || !options.concurrent?.length || !ops.some(VALUE) || doc.source.length > LARGE || !RULED.test(doc.source)) return null;
+  try {
+    const was = doc.source, trial = openDocument(was);
+    new Both(trial, options).run(ops);
+    if (trial.source === was) return null;
+    const broke = breaksBetween(modelOf(was), modelOf(trial.source));
+    if (!broke) return null;
+    if (broke.one?.look) {
+      const mine = ops.filter((o) => VALUE(o) && o.value !== null && o.name === `data-${broke.one.name}`).at(-1);
+      return mine ? { ops: [...ops, ...broke.on.filter((r) => r.id && r.id !== mine.id).map((r) => ({ type: 'setAttr', id: r.id, name: mine.name, value: null, look: true }))] } : null;
+    }
+    return { apart: new Map(ops.flatMap((o, i) => (VALUE(o) && !o.look && !(broke.one && o.value === null) ? [[i, broke.says]] : []))) };
+  } catch { return null; } // a page that cannot be read has no rule to keep
 }
