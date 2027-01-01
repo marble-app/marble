@@ -270,7 +270,8 @@ place, or wants none:
 | `marble:together`, `marble:waiting`, `marble:landing`, `marble:shifted` | events on `document`: who is here changed, something waits, a change is about to land, your line moved this far |
 
 A script that sends a number somebody adds to, such as a count of votes, can put `sum: true`
-on the op, and two people adding at once are both counted.
+on the op, and two people adding at once are both counted. An `insert` with `once: true` whose first
+element has an id that is there already changes nothing.
 
 ## How it is tested
 

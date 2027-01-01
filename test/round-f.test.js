@@ -167,3 +167,19 @@ test('a copy leaves behind a promise and a button that read through what stayed 
     assert.deepEqual(said(c), []);
   }
 });
+
+test('one per, and once: the same thing entered by two people has one name, and is not added up', () => {
+  assert.match(kinds('r { stops: list of stop, by n, one per place and day; do ball once: n = n + 1 }'), /list of stop, by n, one per place and day; do ball once: n = n \+ 1/);
+  const html = page(`<main data-marble-id="m" data-marble-part="r { balls: number, default 0; stops: list of stop, one per place; log: list of line; do ball once: balls = balls + 1; do cry: balls = balls + 1; do pay once: add log what=Paid; do note: add log what=Note }" data-balls="2"><ul data-marble-id="l" data-marble-field="stops"><template><li data-marble-part="stop { place: string; n: number }"><output data-marble-field="place"></output></li></template></ul><ol data-marble-id="o" data-marble-field="log"><template><li data-marble-part="line { what: string }"><output data-marble-field="what"></output></li></template></ol></main>`);
+  const go = (g) => { const m = read(html), p = plan(m, { ...g, ...(g.do === 'act' ? { record: rec(m, 'm') } : {}) }, { newId: () => `r${Math.random().toString(36).slice(2)}` }); assert.ok(!p.refused, p.says); return p.ops[0]; };
+  const tower = { do: 'add', collection: 'stops', values: { place: 'tower' } };
+  assert.equal(go(tower).once, true);
+  assert.deepEqual(go(tower), go(tower));
+  assert.notEqual(go(tower).html, go({ ...tower, values: { place: 'mill' } }).html);
+  assert.deepEqual(go({ do: 'act', act: 'pay' }), go({ do: 'act', act: 'pay' }));
+  assert.ok(!go({ do: 'act', act: 'note' }).once);
+  assert.ok(!go({ do: 'act', act: 'ball' }).sum);
+  assert.equal(go({ do: 'act', act: 'cry' }).sum, true);
+  const m = read(html.replace('</template></ul>', '</template><li data-marble-id="s1" data-marble-part="stop { place: string; n: number }" data-place="tower"></li></ul>'));
+  assert.match(plan(m, tower).says, /is here already/);
+});

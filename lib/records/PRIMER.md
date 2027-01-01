@@ -84,7 +84,7 @@ A line is one of these:
 | `title: words` | a value and its type |
 | `left: calc(budget - spent)` | a value worked out from others, never saved |
 | `must: spent <= budget 'That is more than you set aside this month'` | what must stay true, and what a person is told when a change is refused. It also holds when two people change things at once; a button's `when` is only asked as it is pressed, so say what matters here (`must: not merged or checks = passed`). It holds wherever the change is made: `must: taken <= chairs` on a table stops a guest being given a seat there |
-| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done`, `do buy: rows.seats.status = sold where mine`. It may add an item: `do bid: add bids by=me amount=next at=now when live`; and it may set what a `ref` of its own points at: `do leave: out = yes, room.state = dirty` |
+| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done`, `do buy: rows.seats.status = sold where mine`. It may add an item: `do bid: add bids by=me amount=next at=now when live`; and it may set what a `ref` of its own points at: `do leave: out = yes, room.state = dirty`. Two people who each press one are counted twice; where both mean the one thing they saw, `do ball once: balls = balls + 1` counts it once |
 | `should: load <= 20 'A lot for one week'` | the same without refusing: the change is made, and the part is marked `data-marble-broken` with the words (show them with `content: attr(data-marble-broken)`) |
 | `lock: sent 'It has been sent'` | while this holds nothing in the part changes, and what a person is told. Its own acts still work |
 
@@ -149,7 +149,9 @@ When an item is removed, a `ref` to it is emptied. Where it has to point at some
 - lists are kept in an order with `by` and cut with `keep`, in the declaration or in one place:
   `teams: list of team, by points down, by name`, or `data-marble-field="stories where not read by time down, keep 5"`.
   `by` may name a value of the page that holds the order (`sort: name | price, look`, then `by sort`), and another
-  may turn it round: `by sort down when newest-first`. Yes is more than no: `by pinned down` puts what is pinned first.
+  may turn it round: `by sort down when newest-first`.
+  `stops: list of stop, one per place` holds one of each: a second is refused, and the same one added by two people
+  at the same moment is one. Yes is more than no: `by pinned down` puts what is pinned first.
 - an item is kept in one list. To show it somewhere else too (a detail beside the list, a queue, a cart, a
   summary), write a **view**: a place for a list or a `ref` whose `<template>` is **not** a part.
   The page draws one row for each item, and a control or a button in it works on the item itself.

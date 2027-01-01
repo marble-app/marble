@@ -29,6 +29,9 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 - `data-marble-when="view = notes"` shows an element while something holds, so tabs and empty states
   need no script. `title contains find` asks for one text in another, so neither does a search box.
   A list whose `where` reads the page around it hides the items that do not match.
+- Two people who see one thing happen and each enter it have entered it once, where the page says so:
+  `do ball once: balls = balls + 1` for an act, and `stops: list of stop, one per place` for a list,
+  which also refuses a second one. Without either, two presses are still two.
 - The checker points out two words with nothing between them, which used to be read as "and".
 - A list can have its rows in a CSV, TSV or JSON file: `list of ride, from 'rides.csv' where …`.
 - A list or a `ref` can be shown again somewhere else with a `<template>` that is not a part: an open

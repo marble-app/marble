@@ -503,6 +503,8 @@ class Both extends Rebase {
   }
 
   insert(op, i, raw) {
+    // The same thing added by two who had not heard of each other is there once.
+    if (raw?.once && this.has(idsInHtml(op.html)[0])) { this.fix(op.parentId); return undefined; }
     if (!this.reach(op, i, raw, 'parentId')) return undefined;
     for (const m of String(op.html ?? '').matchAll(/\sdata-(?!marble-)[\w-]+="([^"]{1,300})"/g)) this.bringNamed(m[1], i);
     return super.insert(op, i, raw);

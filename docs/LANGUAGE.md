@@ -217,6 +217,8 @@ works on the item itself. Nothing about a view is written in the file.
 A view goes through lists in lists by their path: `data-marble-field="rows.seats where mine by price"`.
 A list, or a place for one, is kept in order with `by` and cut with `keep`:
 `teams: list of team, by points down, by name`. `by sort` reads the order from a choice on the page.
+A list that holds one of each says so: `stops: list of stop, one per place`, or `one per day and hour`.
+A second one is refused, and two people who add the same one at once have added one.
 
 A press can do several things, which are undone together: `add messages text=draft; set draft=none when draft`.
 In it a value may be one from around the button (`at=now`, `from=me`, `item=key`), and `added` is the
@@ -224,6 +226,8 @@ item the press has just made. An act can do the same, and can add:
 `do bid: add bids by=me amount=next at=now when live`. A whole list changes at once with
 `set tasks.done=yes where due = today` or `remove tasks where done`. What is in brackets is worked out
 (`add shifts start=at end=(at + 30)`), and an act can set what a `ref` points at (`room.state = dirty`).
+Two people who press it at the same moment have both pressed it, which is right for votes. Where they
+mean one thing both of them saw, the act says so: `do ball once: balls = balls + 1`.
 
 `me` is whoever is here. Beside a `ref person` it is their item in that list, so
 `mine: calc(author = me)` and `liked: calc(has(liked-by, me))` need nothing else. A copy keeps whose it was.
@@ -585,10 +589,12 @@ seen, and merges the two:
 | words in different places of one paragraph, or new words typed at one place | both, merged letter by letter, with bold and links |
 | the same words | both kept, for a person to choose |
 | items added to one list | both |
+| the same item added to a list that is `one per` something, or by an act that is done `once` | one, with what the first was given |
 | an item moved twice | it stands where it was put first, and the other place is offered |
 | an item removed by one and changed by the other, in either order | it stays, and says who removed it |
 | an item removed by one and named by the other (a `ref` to it) | it comes back, and says who removed it |
 | both add one to the same number, and get the same answer | two are added |
+| both press an act that is done `once`: `do ball once: balls = balls + 1` | one is added |
 | a value that is `latest` | the last one, and nobody is asked |
 | a press of an act that locks its own part | the act’s own changes are all made |
 | a part given new contents while somebody worked in it | their work is done again on the new contents; where some of it has no place there, both kept |

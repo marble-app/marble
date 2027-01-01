@@ -307,3 +307,12 @@ test('a line with parts that have ids is joined as one without, as long as they 
   const moved = mergeMarkup(`${b} one two three`, `one ${b} two three`, `one two three ${b}`);
   assert.ok(moved === null || moved.split('data-marble-id="b1"').length === 2, String(moved));
 });
+
+test('what is added once by two who had not heard of each other is there once', () => {
+  const add = (html, more) => ({ type: 'insert', parentId: 'list', beforeId: null, html, ...more });
+  const tea = (n) => `<li data-marble-id="otea-1" data-price="${n}">Tea</li>`;
+  const { doc, attr } = meet([add(tea(3), { once: true })], [add(tea(4), { once: true })]);
+  assert.equal(doc.source.match(/>Tea</g).length, 1);
+  assert.equal(attr('otea-1', 'data-price'), '3');
+  assert.equal(meet([add(tea(3))], [add(tea(4))]).doc.source.match(/>Tea</g).length, 2);
+});
