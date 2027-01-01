@@ -119,3 +119,15 @@ test('a bar in a lane is dragged by itself, and its edge sets how long it is', a
   assert.equal(await page.el('br').getAttribute('style'), null);
   await page.shut();
 });
+
+test('a copy keeps how each thing looks in every way it may be, and not what the page around it was', async () => {
+  const R = 'room { no: words; state: clean | dirty }';
+  const page = await open(`<style>main[data-view="night"] .room { opacity: .5 } main[data-view="day"] .room { padding-left: 7px } .room[data-marble-is~="state=dirty"] b { color: rgb(200, 0, 0) } .room[data-state="clean"] b { color: rgb(0, 90, 0) } .room:not([data-marble-is~="state=dirty"]) i { display: none }</style><main data-marble-id="m" data-view="day" data-marble-part="desk { view: day | night, look; rooms: list of room }"><ul data-marble-id="l" data-marble-field="rooms"><li class="room" data-marble-id="a" data-marble-part="${R}" data-state="clean"><b data-marble-id="ab" data-marble-field="no">1</b><i data-marble-id="ai">!</i></li><li class="room" data-marble-id="b" data-marble-part="${R}" data-state="clean"><b data-marble-id="bb" data-marble-field="no">2</b><i data-marble-id="bi">!</i></li></ul></main>`);
+  const html = await page.evaluate(() => window.marbleRecords.copy(document.querySelector('[data-marble-id=a]')).html);
+  assert.match(html, /\[data-marble-is~="state=dirty"\][^{]* b/);
+  assert.match(html, /\[data-state="clean"\][^{]* b/);
+  assert.match(html, /:not\(\[data-marble-is~="state=dirty"\]\)[^{]* i/);
+  assert.match(html, /padding-left: 7px/);
+  assert.ok(!/opacity/.test(html));
+  await page.shut();
+});

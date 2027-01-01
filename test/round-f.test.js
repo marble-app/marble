@@ -152,10 +152,11 @@ test('a copied calculator goes on working out what it shows about the thing that
 });
 
 test('a copied guide brings every channel, and a list in an order the page chooses brings the order', () => {
-  const m = read(page(`<main data-marble-id="m" data-marble-part="g { channels: list of channel; sort: n | name; guests: list of guest }" data-sort="name"><ul data-marble-id="c" data-marble-field="channels"><li data-marble-id="c1" data-marble-key="one" data-marble-part="channel { name: words; shows: list of show }"><b data-marble-id="c1n" data-marble-field="name">One</b><ul data-marble-id="s1" data-marble-field="shows"><li data-marble-id="s11" data-marble-part="show { t: words; on: yes/no }" data-on><i data-marble-id="s11t" data-marble-field="t">News</i></li></ul></li><li data-marble-id="c2" data-marble-key="two" data-marble-part="channel { name: words; shows: list of show }"><b data-marble-id="c2n" data-marble-field="name">Two</b><ul data-marble-id="s2" data-marble-field="shows"></ul></li></ul><div data-marble-id="v" data-marble-field="channels.shows where on"><template data-marble-id="vt"><p><i data-marble-field="t"></i></p></template></div><ul data-marble-id="gl" data-marble-field="guests by sort"><li data-marble-id="g1" data-marble-part="guest { n: number; name: words }" data-n="1"><b data-marble-id="g1n" data-marble-field="name">Ada</b></li></ul></main>`));
+  const m = read(page(`<main data-marble-id="m" data-marble-part="g { channels: list of channel; sort: n | name; newest: yes/no; guests: list of guest }" data-sort="name" data-newest><ul data-marble-id="c" data-marble-field="channels"><li data-marble-id="c1" data-marble-key="one" data-marble-part="channel { name: words; shows: list of show }"><b data-marble-id="c1n" data-marble-field="name">One</b><ul data-marble-id="s1" data-marble-field="shows"><li data-marble-id="s11" data-marble-part="show { t: words; on: yes/no }" data-on><i data-marble-id="s11t" data-marble-field="t">News</i></li></ul></li><li data-marble-id="c2" data-marble-key="two" data-marble-part="channel { name: words; shows: list of show }"><b data-marble-id="c2n" data-marble-field="name">Two</b><ul data-marble-id="s2" data-marble-field="shows"></ul></li></ul><div data-marble-id="v" data-marble-field="channels.shows where on"><template data-marble-id="vt"><p><i data-marble-field="t"></i></p></template></div><ul data-marble-id="gl" data-marble-field="guests by sort down when newest"><li data-marble-id="g1" data-marble-part="guest { n: number; name: words }" data-n="1"><b data-marble-id="g1n" data-marble-field="name">Ada</b></li></ul></main>`));
   const v = copyOut(m, m.doc.querySelector('[data-marble-id=v]')).html;
   assert.match(v, /data-marble-key="one"/); assert.match(v, /data-marble-key="two"/);
   assert.match(copyOut(m, m.doc.querySelector('[data-marble-id=gl]')).html, /data-sort="name"/);
+  assert.match(copyOut(m, m.doc.querySelector('[data-marble-id=gl]')).html, /data-newest/);
 });
 
 test('a copy leaves behind a promise and a button that read through what stayed behind', () => {
@@ -182,4 +183,29 @@ test('one per, and once: the same thing entered by two people has one name, and 
   assert.equal(go({ do: 'act', act: 'cry' }).sum, true);
   const m = read(html.replace('</template></ul>', '</template><li data-marble-id="s1" data-marble-part="stop { place: string; n: number }" data-place="tower"></li></ul>'));
   assert.match(plan(m, tower).says, /is here already/);
+});
+
+test('any of a few: several out of a fixed set, said and pressed like a choice', () => {
+  const D = "post { days: any of mon 'Monday' | tue | wed; liked: any of ada | ben }";
+  assert.match(kinds(D), /days: any of mon 'Monday' \| tue \| wed; liked: any of ada \| ben/);
+  const m = read(page(`<ul data-marble-id="l" data-marble-field="posts"><li data-marble-id="p" data-marble-part="post { days: any of mon 'Monday' | tue | wed; liked: any of ada | ben; mine: yes/no, calc(liked contains me) }" data-days="mon wed" data-liked="ada"></li></ul>`), 'Ada');
+  const r = rec(m, 'p');
+  assert.equal(display(r.coll.schema.fields.get('days'), 'mon wed', m), 'Monday, Wed');
+  assert.equal(calc(m, r.coll.schema.fields.get('mine').ast, r), true);
+  assert.deepEqual(plan(m, { do: 'toggle', record: r, field: 'days', value: 'tue' }).ops.map((o) => o.value.split(' ').sort().join(' ')), ['mon tue wed']);
+  assert.deepEqual(given(m, r.el, { liked: 'me' }, r.coll), { liked: 'ada' });
+});
+
+test('a copy keeps who of the people it was, and a button for it goes on working', () => {
+  const m = read(page(`<main data-marble-id="m" data-marble-part="club { posts: list of post; people: list of person }"><ul data-marble-id="l" data-marble-field="posts"><li data-marble-id="p" data-marble-part="post { thanks: refs person }" data-thanks="ann ben"><button data-marble-id="pb" data-marble-do="toggle thanks=me">Thanks</button><output data-marble-id="po" data-marble-field="thanks"></output></li></ul><ul data-marble-id="pl" data-marble-field="people"><li data-marble-id="ann" data-marble-key="ann" data-marble-part="person { name: words }"><b data-marble-id="an" data-marble-field="name">Ann</b></li><li data-marble-id="ben" data-marble-key="ben" data-marble-part="person { name: words }"><b data-marble-id="bn" data-marble-field="name">Ben</b></li></ul></main>`), 'Ann');
+  const { html } = copyOut(m, m.doc.querySelector('[data-marble-id=p]'));
+  assert.match(html, /thanks: any of ann \| ben/);
+  assert.match(html, /data-thanks="ann ben"/);
+});
+
+test('a card whose button adds to a list around it brings a place to add to, when it stays the same as the original', () => {
+  const m = read(page(`<main data-marble-id="m" data-marble-part="home { doses: list of dose; meds: list of med }"><ul data-marble-id="ml" data-marble-field="meds"><li data-marble-id="mx" data-marble-key="x" data-marble-part="med { name: words; given: calc(count(doses where med = parent.key)) }"><b data-marble-id="mxb" data-marble-field="name">Iron</b><button data-marble-id="g" data-marble-do="add doses med=key">Give</button></li></ul><ul data-marble-id="l" data-marble-field="doses"><template data-marble-id="lt"><li data-marble-part="dose { med: ref med }"></li></template><li data-marble-id="d1" data-marble-part="dose { med: ref med }" data-med="x"></li></ul></main>`));
+  const el = m.doc.querySelector('[data-marble-id=mx]');
+  assert.match(copyOut(m, el, { link: 'with', from: 'Home' }).html, /<ul data-marble-field="doses"[^>]*hidden/);
+  assert.ok(!/<ul/.test(copyOut(m, el).html));
 });

@@ -7,6 +7,12 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 
 - A copy brings what it reads. A sum brings the values it is made of, a choice from a list left
   behind keeps its names, and scripts, buttons and rules bring what they need.
+- A copy brings how a thing looks in every way it may be: late, pressed, saved, out of order. It used to
+  bring only what held when it was copied, and nothing that asked for `data-marble-is`.
+- `days: any of mon | tue | wed` is several out of a few. A copy uses it to keep who liked something, where
+  `refs person` became words and its button stopped.
+- A card whose button adds to a list around it brings a place to add to when it stays the same as the
+  original, and something placed by its middle no longer stands outside its own copy.
 - What is picked comes along when a figure read through it (`open.monthly`) is worked out from
   something that can be changed in the copy. A view through a path brings every list on the path,
   and a list in an order the page chooses brings the order.

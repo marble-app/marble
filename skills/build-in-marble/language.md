@@ -93,7 +93,7 @@ Types: `words`, `rich` (words that may hold `b i a code`), `code`, `number`,
 seconds), `datetime`, `month`, `dates`,
 `yes/no`, `tags`, `person`, `email`, `url`, `color`, `place`, `string`, `image`,
 `file`, a choice written as its options (`to-do | doing | done`, quoted when an
-option has a space: `'In review'`), `ref person` or `refs person` (points at
+option has a space: `'In review'`), `any of mon | tue | wed` (several of them: `toggle days=tue`, `days contains tue`), `ref person` or `refs person` (points at
 items of that kind), and `list of bill`. `batter: ref player where side = batting` offers only some of
 them: a name there is the player's, or else this item's.
 

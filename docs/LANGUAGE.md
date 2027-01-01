@@ -126,6 +126,7 @@ it, so two copies of one checklist on a page stay two checklists.
 | `to-do \| doing \| 'In review'` | one option; a quoted one is kept as `in-review` |
 | `ref person`, `refs person` | the `data-marble-key` of the item pointed at; `ref player where side = batting` offers only those |
 | `tags`, `dates` | values separated by spaces |
+| `any of mon \| tue \| wed` | the ones that hold, separated by spaces; `toggle days=tue` puts one in or takes it out |
 | `person`, `email`, `url`, `string`, `color`, `place` | the words, `#3a6ea5`, `32.88,-117.23` |
 | `image`, `file` | the `src` or `href` of the element with that field |
 | `list of bill` | the element with that field, holding the items; `list of para \| table` holds several kinds, and `kind` is which one an item is |
