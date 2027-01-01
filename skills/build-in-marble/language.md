@@ -194,7 +194,8 @@ Place can set values too. `data-marble-drag="x=across y=down"` on an item, or on
 (`start=down` alone on a calendar; the arrow keys work when it has focus), and a press can say where it was:
 `add shots x=across y=down` on a court, `set at=across` on a seek bar. A value with a range (`percent`, or `0 to 50`) goes from one
 side of what it is in to the other; a day needs one (`start: date, opens to closes`),
-and any other without counts pixels, or the drawing's units. A handle at the end of a bar sets its `end`. Place the item with CSS from the same values.
+and any other without counts pixels, or the drawing's units. On the edge of a bar,
+`data-marble-drag="length=wider"` (or `taller`) sets how long it is: the bar is as wide as its value says. Place the item with CSS from the same values.
 
 Expressions: `+ - * /`, `=`, `!=`, `<`, `<=`, `and`, `or`, `not`, `if(c, a, b)`,
 `%` (what is left over), `round(x, 1)`, `floor`, `ceil`, `abs`, `sqrt`, `pow(x, 2)`, `min(a, b)`, `max(a, b)`, `days(due)`, `month(due)`, `weekday(due)` (`Fri`),

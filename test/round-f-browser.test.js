@@ -105,3 +105,17 @@ test('a time’s step is in minutes, and rows out of sight stay so in a table la
   assert.equal(await page.el('r2').isVisible(), false);
   await page.shut();
 });
+
+test('a bar in a lane is dragged by itself, and its edge sets how long it is', async () => {
+  const T = 'task { name: words; start: date, opens to closes; length: number, 1 to 20 }';
+  const page = await open(`<main data-marble-id="m" data-marble-part="plan { opens: date; closes: date; tasks: list of task }" data-opens="2027-01-01" data-closes="2027-01-31"><ul data-marble-id="l" data-marble-field="tasks"><li data-marble-id="a" data-marble-part="${T}" data-start="2027-01-01" data-length="5"><b data-marble-id="an" data-marble-field="name">Design</b><div data-marble-id="ln" class="in"><div data-marble-id="br" class="br" data-marble-drag="start=across"><i data-marble-id="ed" class="ed" data-marble-drag="length=wider"></i></div></div></li></ul></main>`, '.in{position:relative;width:600px;height:30px}.br{position:absolute;left:0;top:0;height:24px;width:calc(var(--marble-length) * 20px)}.ed{position:absolute;right:0;top:0;width:10px;height:24px}');
+  const drag = async (id, dx) => { const b = await page.el(id).boundingBox(), x = b.x + 5, y = b.y + 12; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + dx, y, { steps: 5 }); await page.mouse.up(); };
+  await drag('ed', 60);
+  await page.holds(/data-marble-id="a"[^>]*data-length="8"/);
+  await page.waitForTimeout(50);
+  assert.equal(Math.round((await page.el('br').boundingBox()).width), 160);
+  await drag('br', 40);
+  await page.holds(/data-marble-id="a"[^>]*data-start="2027-01-03"/);
+  assert.equal(await page.el('br').getAttribute('style'), null);
+  await page.shut();
+});
