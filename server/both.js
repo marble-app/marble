@@ -324,7 +324,9 @@ class Both extends Rebase {
     const base = this.attrBase(op.id, lower);
     if (!base) return this.apply(op, i, raw);
     const cur = attrOf(this.doc, this.node(op.id), lower), want = op.value ?? null, was = base.value;
-    if (cur === want || cur === was) return this.apply(op, i, raw);
+    if (cur === was) return this.apply(op, i, raw);
+    // Two that each added one make two, though both of them wrote the same number.
+    if (cur === want && !(raw.sum && want !== was)) return this.apply(op, i, raw);
     this.fix(op.id);
     if (want === was) return undefined; // the sender put it back to what it was: theirs stands
     if (raw.sum) { const n = Number(cur ?? 0) + Number(want ?? 0) - Number(was ?? 0); if (Number.isFinite(n)) return this.apply({ ...op, value: String(Number(n.toFixed(10))) }, i, raw); }

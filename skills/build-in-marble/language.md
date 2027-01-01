@@ -83,7 +83,7 @@ A line is one of these:
 |---|---|
 | `title: words` | a value and its type |
 | `left: calc(budget - spent)` | a value worked out from others, never saved |
-| `must: spent <= budget 'That is more than you set aside this month'` | what must stay true, and what a person is told when a change is refused |
+| `must: spent <= budget 'That is more than you set aside this month'` | what must stay true, and what a person is told when a change is refused. It also holds when two people change things at once; a button's `when` is only asked as it is pressed, so say what matters here (`must: not merged or checks = passed`) |
 | `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done`, `do buy: rows.seats.status = sold where mine`. It may add an item: `do bid: add bids by=me amount=next at=now when live` |
 | `should: load <= 20 'A lot for one week'` | the same without refusing: the change is made, and the part is marked `data-marble-broken` with the words (show them with `content: attr(data-marble-broken)`) |
 | `lock: sent 'It has been sent'` | while this holds nothing in the part changes, and what a person is told. Its own acts still work |

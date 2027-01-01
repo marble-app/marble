@@ -74,6 +74,9 @@ test('two people adding to one number: both are counted', () => {
   const m = meet([set('milk', 'data-votes', '3', { sum: true })], [set('milk', 'data-votes', '4', { sum: true })]);
   assert.equal(m.attr('milk', 'data-votes'), '5');
   assert.deepEqual(m.both('milk'), []);
+  // One each, from the same number: both write 3, and it is 4.
+  const one = meet([set('milk', 'data-votes', '3', { sum: true })], [set('milk', 'data-votes', '3', { sum: true })]);
+  assert.equal(one.attr('milk', 'data-votes'), '4');
   const c = meet([set('milk', 'data-price', '4.1', { sum: true })], [set('milk', 'data-price', '4.2', { sum: true })]);
   assert.equal(c.attr('milk', 'data-price'), '4.3', 'and not 4.3000000000000007');
 });
