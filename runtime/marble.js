@@ -3725,10 +3725,18 @@
       const home = el.closest(`[${ID}]`);
       return (home && file.querySelector(`[${ID}="${CSS.escape(idOf(home))}"]`)) || file.body;
     };
+    // The choices a script put in a list of them are not in the file, and are
+    // not missing from it: an item that moves takes its own along.
+    const meant = (n) => {
+      if (n.nodeType !== 1 || !n.querySelector(`[${TRANSIENT}], option`)) return n.textContent;
+      const c = n.cloneNode(true);
+      for (const x of c.querySelectorAll(`[${TRANSIENT}], option, script, style, template`)) x.remove();
+      return c.textContent;
+    };
     const found = [];
     for (const { target, added, removed } of asked) {
       const text = wordsIn(twin(target).textContent);
-      const missing = added.map((n) => [n, wordsIn(n.textContent)]).filter(([, w]) => w && !text.includes(w));
+      const missing = added.map((n) => [n, wordsIn(meant(n))]).filter(([, w]) => w && !text.includes(w));
       const typed = missing.find(([, w]) => [...typedWords].some((t) => w.includes(t) && !text.includes(t)));
       // What went that the file never had was a script's drawing, and so is what
       // took its place.

@@ -11,6 +11,8 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
   bring only what held when it was copied, and nothing that asked for `data-marble-is`.
 - Icons and pieces drawn once and used by name (`<use href="#knight">`, `fill="url(#sky)"`) come with a copy
   that uses them. A bar taken off a timeline is as wide as where it is put.
+- An item that moves with a drop-down inside it is no longer said to be “Not saved”. The choices drawn in
+  the drop-down were read as words missing from the file.
 - `days: any of mon | tue | wed` is several out of a few. A copy uses it to keep who liked something, where
   `refs person` became words and its button stopped.
 - A card whose button adds to a list around it brings a place to add to when it stays the same as the
