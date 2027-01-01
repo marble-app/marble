@@ -58,3 +58,23 @@ test('a worked-out value that reads one that was written down is still worked ou
   assert.match(c.html, /worth: money, calc\(qty \* price\)/);
   assert.match(c.html, /data-price="5"/);
 });
+
+test('each kind in a list shows its own sum, and not the first kind’s', async () => {
+  const { table } = await import('../lib/records/core.js');
+  const m = read(page(`<main data-marble-id="m" data-marble-part="poll { asks: list of pick | scale }"><div data-marble-id="as" data-marble-field="asks"><div data-marble-id="p" data-marble-part="pick { ask: words; votes: list of vote; replies: calc(count(votes)) }"><ul data-marble-id="pv" data-marble-field="votes"><li data-marble-id="v1" data-marble-part="vote { n: number }" data-n="1"></li></ul></div><div data-marble-id="s" data-marble-part="scale { ask: words; marks: list of mark; replies: calc(count(marks)) }"><output data-marble-id="o" data-marble-field="replies"></output><ul data-marble-id="sm" data-marble-field="marks"><li data-marble-id="k1" data-marble-part="mark { n: number }" data-n="1"></li><li data-marble-id="k2" data-marble-part="mark { n: number }" data-n="2"></li></ul></div></div></main>`));
+  const f = m.shows.find((x) => x.el.getAttribute('data-marble-id') === 'o');
+  assert.equal(calc(m, f.f.ast, f.rec), 2);
+  assert.ok(table(m));
+});
+
+test('a copy says several names in words, and never writes them back as names', async () => {
+  const { keepInStep } = await import('../lib/records/link.js');
+  const src = page(`<main data-marble-id="m" data-marble-part="site { parts: list of bit; works: list of work }"><ul data-marble-id="ps" data-marble-field="parts"><li data-marble-id="a" data-marble-key="a" data-marble-part="bit { name: words }"><b data-marble-id="an" data-marble-field="name">Public API</b></li><li data-marble-id="w" data-marble-key="w" data-marble-part="bit { name: words }"><b data-marble-id="wn" data-marble-field="name">Web app</b></li></ul><ul data-marble-id="ws" data-marble-field="works"><li data-marble-id="k" data-marble-part="work { title: words; affects: refs bit }" data-affects="a w"><b data-marble-id="kt" data-marble-field="title">Move</b><output data-marble-id="ko" data-marble-field="affects"></output></li></ul></main>`);
+  const m = read(src), c = copyOut(m, m.root.querySelector('[data-marble-id="k"]'), { link: 'with', from: 'Site' });
+  const copy = read(page(c.html.replace(/<(\w+)/g, (() => { let n = 0; return (all) => `${all} data-marble-id="c${n += 1}"`; })())));
+  const side = (model) => ({ model: () => model, do: (g) => { const p = plan(model, { ...g, record: allRecords(model).find((r) => r.el === g.record) ?? model.list[0].records[0] }, {}); sent.push(...p.ops); return p; }, attr() {}, text() {} });
+  const sent = [], home = side(m);
+  const el = copy.list[0].records[0].el;
+  keepInStep(side(copy), home, el, { way: 'with', page: 'Site', id: 'k' });
+  assert.ok(!sent.some((o) => o.id === 'k'), JSON.stringify(sent));
+});
