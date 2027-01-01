@@ -195,3 +195,40 @@ test('hour lines and bars on a timeline stand on the scale of the page', async (
   assert.deepEqual((await at(lines.nth(1))).slice(0, 1), [50]); assert.deepEqual((await at(lines.nth(9))).slice(0, 1), [450]);
   assert.deepEqual(ada.errors, []); await ada.close();
 });
+
+test('a copy keeps how a thing looks while it is ticked', async () => {
+  const name = await make(`<main data-marble-id="m" data-marble-part="t { alarms: list of alarm }"><ul data-marble-id="l" data-marble-field="alarms"><li data-marble-id="a" data-marble-part="alarm { days: any of mon | tue }" data-days="mon"><label data-marble-id="d1"><input data-marble-id="i1" type="checkbox" value="mon" data-marble-field="days">M</label><label data-marble-id="d2"><input data-marble-id="i2" type="checkbox" value="tue" data-marble-field="days">T</label></li></ul></main>`, 'label{color:rgb(9, 9, 9)}li label:has(:checked){color:rgb(1, 2, 3)}li label:not(:has(:checked)){font-weight:700}'), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  await drawn(a); const css = await a.evaluate(() => marbleRecords.copy(document.querySelector('[data-marble-id="a"]')).html);
+  assert.match(css, /label:has\(:checked\)[^{]*\{ color: rgb\(1, 2, 3\)/); assert.match(css, /label:not\(:has\(:checked\)\)/);
+  assert.deepEqual(ada.errors, []); await ada.close();
+});
+
+test('what a row works out keeps its type: a length is a length, a colour a colour', async () => {
+  const name = await make(`<main data-marble-id="m" data-marble-part="t { from: date; to: date; naps: list of nap; people: list of person; costs: list of cost }" data-from="2027-01-01" data-to="2027-01-01">
+<div data-marble-id="d" data-marble-field="each day in from to to"><template><p class="n" data-marble-let="n: sum(naps.len where on = day); half: n / 2; spend: sum(costs.m)"><output data-marble-field="n"></output> <output data-marble-field="half"></output> <output data-marble-field="spend"></output></p></template></div>
+<div data-marble-id="d2" data-marble-field="naps where on = from"><template><p class="t" data-marble-let="twice: len * 2; tint: who.colour"><output data-marble-field="twice"></output></p></template></div>
+<ul data-marble-id="l" data-marble-field="naps"><li data-marble-id="n1" data-marble-part="nap { on: date; len: duration; who: ref person }" data-who="ada" data-on="2027-01-01" data-len="1:20:00">Nap</li></ul><ul data-marble-id="l2" data-marble-field="people"><li data-marble-id="p1" data-marble-key="ada" data-marble-part="person { colour: color }" data-colour="#123456">Ada</li></ul><ul data-marble-id="l3" data-marble-field="costs"><li data-marble-id="c1" data-marble-part="cost { m: money }" data-m="5">x</li></ul></main>`, '.t{border-left:2px solid var(--marble-tint,red)}'), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  await drawn(a);
+  assert.equal(await a.locator('.n').innerText(), '1:20:00 40:00 $5'); assert.equal(await a.locator('.t').innerText(), '2:40:00');
+  assert.equal(await a.locator('.t').evaluate((e) => getComputedStyle(e).borderLeftColor), 'rgb(18, 52, 86)');
+  assert.deepEqual(ada.errors, []); await ada.close();
+});
+
+test('bars that stand where their values say, and a row drawn out past its column, are left as they are', async () => {
+  const name = await make(`<main data-marble-id="m" data-marble-part="w { stays: list of stay; rows: list of row }"><div data-marble-id="g" class="g" data-marble-field="stays"><p data-marble-id="p" data-marble-part="stay" data-from="17:30" data-to="17:45"><b data-marble-field="who">Grandparents visiting</b></p><p data-marble-id="p2" data-marble-part="stay" data-from="08:00" data-to="08:15"><b data-marble-field="who">Christopher</b></p><template><p data-marble-part="stay { who: words; from: time, 08:00 to 18:00; to: time }" data-marble-place="from=across to=wide"><b data-marble-field="who"></b></p></template></div>
+<section data-marble-id="s" class="s"><div data-marble-id="r" class="r"><span data-marble-id="r1">Milk</span><span data-marble-id="r2">240 ml</span></div><div data-marble-id="w" class="w"><span data-marble-id="o0">Nil</span><div data-marble-id="o" class="o"><span data-marble-id="o1">One</span><span data-marble-id="o2">Two</span></div></div></section></main>`, '.g{position:relative;height:60px;overflow:hidden}.g p{margin:0;height:24px;white-space:nowrap}.g b{display:block}main{width:320px}.s{padding:0 16px}.r{display:flex;justify-content:space-between;margin:0 -16px;padding:0 16px}.w{display:grid;grid-template-columns:1fr 1fr}.o{margin:0 -8px}'), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  await drawn(a); assert.deepEqual(await a.evaluate(() => [...document.querySelectorAll('main [data-marble-eased], main[data-marble-eased]')].map((e) => `${e.dataset.marbleId || e.localName} ${e.getAttribute('data-marble-eased')}`)), []);
+  assert.deepEqual(ada.errors, []); await ada.close();
+});
+
+test('something put down on a day goes where the spot says, also by a button in it', async () => {
+  const name = await make(`<main data-marble-id="m" data-marble-part="w { jobs: list of job }"><ul data-marble-id="u" data-marble-field="jobs where at = none" data-marble-drag><template><li><output data-marble-field="what"></output></li></template></ul>
+<div data-marble-id="g" class="g" data-marble-field="jobs where at != none"><template><p data-marble-drag="at=down" data-marble-place="at=down lasts=tall"><button data-marble-do="toggle done"><output data-marble-field="what"></output></button></p></template></div>
+<ul data-marble-id="l" hidden data-marble-field="jobs"><li data-marble-id="j1" data-marble-part="job" data-lasts="60">Wash</li><li data-marble-id="j2" data-marble-part="job" data-at="09:00" data-lasts="60">Dry</li><template><li data-marble-part="job { what: words; at: time, 08:00 to 18:00; lasts: number, default 60; done: yes/no }"><b data-marble-field="what"></b></li></template></ul></main>`, '.g{position:relative;height:500px;width:300px;background:#eee}.g p{margin:0;left:0;right:0}.g button{width:100%;height:100%}'), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  const drag = async (from, x, y) => { const b = await from.boundingBox(); await a.mouse.move(b.x + 20, b.y + 10); await a.mouse.down(); for (let i = 1; i <= 6; i += 1) await a.mouse.move(b.x + 20 + (x - b.x - 20) * i / 6, b.y + 10 + (y - b.y - 10) * i / 6); await a.mouse.up(); await saved(a); await drawn(a); };
+  await drawn(a); let g = await a.locator(el('g')).boundingBox();
+  await drag(a.locator(el('u') + ' li').first(), g.x + 100, g.y + 251); assert.equal(await val(name, 'j1', 'data-at'), '13:00');
+  g = await a.locator(el('g')).boundingBox(); await drag(a.locator('.g p', { hasText: 'Dry' }), g.x + 100, g.y + 160); assert.equal(await val(name, 'j2', 'data-at'), '11:00'); assert.equal(await val(name, 'j2', 'data-done'), null);
+  await a.locator('.g button', { hasText: 'Dry' }).click(); await saved(a); assert.notEqual(await val(name, 'j2', 'data-done'), null);
+  assert.deepEqual(ada.errors, []); await ada.close();
+});

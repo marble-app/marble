@@ -38,6 +38,18 @@ Less to write, and less to say twice. [The language](docs/LANGUAGE.md#saying-it-
 - A mistake in a declaration is told of once, and not again wherever the name is used. `boss.agee` is told of too.
 - What runs a few pixels over is drawn that little smaller before anything around it is laid out again, and a table that scrolls keeps its numbers close.
 - A button that waits for words can be pressed the moment they are typed. A row can be put down in the same list shown under another item.
+- An act over many items gives each its own value: `lights.level = level + 1`, `works.x = even`. It used to work the value out once, for the part
+  that asks. `parent.level` is that one.
+- `lights where room = key` is the lights of the room that asks. It used to be none, as `key` was read as the light's own.
+- Two people who each press something that adds to a value around the part, or to what a `ref` points at, are both counted.
+- An act that would put a word in because nothing is called that is warned about.
+- What is put down on a day whose items stand by `data-marble-place` takes its time from the spot. A drag may begin on a button in the item.
+- A value one kind of item works out is nothing on an item of another kind. `has(liked-by, me)` is no while nobody is known.
+- `last(turns by at)` is never one that has no time. `24 h - bed` is a length. A day may go on to `24:00`.
+- What a row works out with `data-marble-let` keeps its type, so a sum of lengths reads as one, and a colour can be used in CSS.
+- An option found in a list (`last(climbs by route.grade).route.grade`) is shown by its label.
+- Bars that stand by their values, and rows drawn out past their column, are not laid out again when space is short.
+- A copy keeps how a thing looks while it is ticked, and its columns where it took them from around it.
 - The check says so when a like is a number that goes up by 1 when not liked: of two people pressing at once, only one would count.
 - `data-marble-drag="court=across start=down"`: a choice and a `ref` have places too.
 - `<a data-marble-field="site">Read it</a>` goes where the value says, and only to a web page, a mail address or a number.

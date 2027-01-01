@@ -339,7 +339,8 @@ A press can do several things, which are undone together: `add messages text=dra
 In it a value may be one from around the button (`at=now`, `from=me`, `item=key`), and `added` is the
 item the press has just made. An act can do the same, and can add:
 `do bid: add bids by=me amount=next at=now when live`. A whole list changes at once with
-`set tasks.done=yes where due = today` or `remove tasks where done`. What is in brackets is worked out
+`set tasks.done=yes where due = today` or `remove tasks where done`, and in an act each item is given its own:
+`do raise: lights.level = level + 1 where room = key` goes by the level of each light, in the rooms that ask. What is in brackets is worked out
 (`add shifts start=at end=(at + 30)`), and an act can set what a `ref` points at (`room.state = dirty`).
 Two people who press it at the same moment have both pressed it, which is right for votes. Where they
 mean one thing both of them saw, the act says so: `do ball once: balls = balls + 1`.
@@ -357,7 +358,8 @@ in any other place that takes that kind. The place says what becomes of it: a ca
 
 An item stands where its values say with `data-marble-place="day=across start=down lasts=tall"`: `across` and `down` are where it
 starts, `wide` and `tall` how long it is or where it ends, each as a share of its range, so what it stands on can be any size. Where
-something is placed by a value, a drag and a press go by the same scale.
+something is placed by a value, a drag and a press go by the same scale. What is put down there from a list takes its
+values from the spot: an errand dropped on a day at 13:00 starts at 13:00.
 
 Places and lines need no script either. `data-marble-drag="x=across y=down"` lets an item be
 dragged, with the arrow keys as well (a day along its range, `start=across`), and `data-marble-points="days by on: count(before) * 20, 100 - left"`

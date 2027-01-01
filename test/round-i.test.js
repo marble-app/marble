@@ -307,3 +307,49 @@ test('a button says why it cannot be pressed, and half an hour after no time is 
   assert.deepEqual(said(html(0)), []); assert.equal(at(none, 'go'), 'The pool is shut'); assert.equal(at(none, 'by'), null); assert.equal(at(two, 'by'), 'The day is full');
   assert.equal(worth(none, 'm', 'then'), null); assert.equal(worth(two, 'm', 'then'), '10:05'); assert.equal(worth(none, 'm', 'soon'), null); assert.equal(worth(none, 'm', 'all'), 1);
 });
+
+test('a whole day goes to 24:00', () => {
+  const html = full('<main data-marble-id="m" data-marble-part="d { at: time, 00:00 to 24:00; late: time, 18:00 to 24:00 }" data-at="06:00" data-late="23:59"><i data-marble-id="i" data-marble-place="at=across"></i></main>'), m = read(html);
+  assert.deepEqual(said(html), []); assert.equal(placeOf(m, m.root.querySelector('[data-marble-id="i"]'), (r, f) => r.values[f.name]).left, '25%');
+});
+
+const HOME = (acts, more = '') => full(`<main data-marble-id="m" data-marble-part="home { rooms: list of room; lights: list of light; plan: number }" data-plan="7">
+<ul data-marble-field="rooms"><li data-marble-id="r1" data-marble-key="hall" data-marble-part="room" data-level="5">Hall</li><li data-marble-id="r2" data-marble-key="den" data-marble-part="room">Den</li><template><li data-marble-part="room { name: words; level: number; n: calc(count(lights where room = key)); ${acts} }"><b data-marble-field="name"></b></li></template></ul>
+<ul data-marble-field="lights"><li data-marble-id="l1" data-marble-key="x" data-marble-part="light" data-room="hall" data-on data-level="2">A</li><li data-marble-id="l2" data-marble-key="y" data-marble-part="light" data-room="den" data-on data-level="3">B</li><li data-marble-id="l3" data-marble-key="z" data-marble-part="light" data-room="hall" data-on data-level="4">C</li><template><li data-marble-part="light { name: words; room: ref room; on: yes/no; level: number; top: number; even: calc(level * 10)${more} }"><b data-marble-field="name"></b></li></template></ul></main>`);
+const LIGHTS = (m, f) => ['l1', 'l2', 'l3'].map((x) => rec(m, x).values[f]);
+
+test('an act over many items gives each its own value, and key is that of the part that asks', () => {
+  const html = HOME("do off: lights.on = no where room = key; do raise: lights.level = level + 1 where room = key; do same: lights.level = plan; do mine: lights.level = parent.level; do spread: lights.top = even"), m = read(html);
+  assert.deepEqual(said(html), []); assert.equal(worth(m, 'r1', 'n'), 2);
+  assert.deepEqual(LIGHTS(after(m, act(m, 'r1', 'off')), 'on'), [null, '', null]);
+  assert.deepEqual(LIGHTS(after(m, act(m, 'r1', 'raise')), 'level'), ['3', '3', '5']);
+  assert.ok(act(m, 'r1', 'raise').ops.every((o) => o.sum), 'two people who raise it raise it twice');
+  assert.deepEqual(LIGHTS(after(m, act(m, 'r1', 'same')), 'level'), ['7', '7', '7']);
+  assert.deepEqual(LIGHTS(after(m, act(m, 'r1', 'mine')), 'level'), ['5', '5', '5']);
+  assert.deepEqual(LIGHTS(after(m, act(m, 'r1', 'spread')), 'top'), ['20', '30', '40']);
+  assert.match(said(HOME('do raise: lights.level = levle + 1')).join(), /"levle"/);
+  const warned = (acts) => check(HOME(acts)).warnings.map((w) => w.msg).join();
+  assert.match(warned('do go: name = heading'), /puts the word "heading"/); assert.equal(warned("do go: name = 'heading'"), ''); assert.equal(warned('do go: lights.room = den'), '');
+});
+
+test('a value worked out by one kind of item is nothing on another', () => {
+  const html = full(`<main data-marble-id="m" data-marble-part="day { events: list of talk | trip; day: date; n: calc(sum(events.same-day)); at: time; ids: refs talk; mine: calc(has(ids, me)) }" data-day="2027-01-01" data-at="22:00" data-ids="e1"><ul data-marble-field="events"><li data-marble-id="e1" data-marble-key="e1" data-marble-part="talk { on: date; title: words; same-day: calc(on = parent.day) }" data-on="2027-01-01"><b data-marble-field="title">A</b></li><li data-marble-id="e2" data-marble-part="trip { on: date; going: yes/no, one; name: words }" data-on="2027-01-01"><b data-marble-field="name">B</b></li></ul></main>`), m = read(html);
+  assert.deepEqual(check(html).warnings, []); assert.equal(worth(m, 'm', 'n'), 1);
+  assert.equal(worth(m, 'm', 'mine'), false, 'nobody yet'); assert.equal(worth(m, 'm', 'has(ids, e1)'), true);
+  assert.equal(worth(m, 'm', '24 h - at'), 7200); assert.equal(worth(m, 'm', '1440 - at'), 120);
+});
+
+test('the grade of the hardest climb is shown by its label', () => {
+  const html = full(`<main data-marble-id="m" data-marble-part="wall { climbs: list of climb; routes: list of route; best: calc(last(climbs by route.grade).route.grade) }"><output data-marble-id="o" data-marble-field="best"></output><ul data-marble-field="routes"><li data-marble-key="a" data-marble-part="route { grade: v4 'V4' | v5 'V5' }" data-grade="v4">A</li><li data-marble-key="b" data-marble-part="route" data-grade="v5">B</li></ul><ul data-marble-field="climbs"><li data-marble-part="climb { route: ref route }" data-route="b">x</li><li data-marble-part="climb" data-route="a">y</li></ul></main>`);
+  assert.deepEqual(said(html), []); const f = rec(read(html), 'm').coll.schema.fields.get('best'); assert.equal(formatWorked(worth(read(html), 'm', 'best'), f.shape || f), 'V5');
+});
+
+test('a copy of a part with an event whose act stayed behind is whole', () => {
+  const html = full(`<main data-marble-id="m" data-marble-part="t { total: number; logs: list of log; jobs: list of job }"><ul data-marble-field="logs"><li data-marble-part="log { seen: yes/no }">L</li></ul><ul data-marble-field="jobs"><li data-marble-id="j" data-marble-part="job { left: number; what: words; do finish: logs.seen = yes when left = 0; on left = 0: finish }" data-left="2"><b data-marble-field="what">A</b></li></ul></main>`), m = read(html);
+  const out = copyOut(m, m.root.querySelector('[data-marble-id="j"]'), {}); assert.deepEqual(out.check.errors, []); assert.ok(!/on left/.test(out.html));
+});
+
+test('the last of them by a time is never one that has no time', () => {
+  const m = read(full('<main data-marble-id="m" data-marble-part="t { turns: list of turn }"><ul data-marble-field="turns"><li data-marble-key="a" data-marble-part="turn { at: time; who: words }" data-at="09:00"><b data-marble-field="who">A</b></li><li data-marble-key="b" data-marble-part="turn" data-at="11:00"><b data-marble-field="who">B</b></li><li data-marble-key="c" data-marble-part="turn"><b data-marble-field="who">C</b></li></ul></main>'));
+  assert.equal(worth(m, 'm', 'last(turns by at).who'), 'B'); assert.equal(worth(m, 'm', 'first(turns by at).who'), 'A'); assert.equal(worth(m, 'm', 'last(turns by at down).who'), 'A'); assert.equal(worth(m, 'm', 'first(turns by at down).who'), 'B');
+});

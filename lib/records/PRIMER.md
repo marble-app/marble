@@ -98,7 +98,7 @@ A line is one of these:
 | `left: calc(budget - spent)` | a value worked out from others, never saved |
 | `late: tasks where not done and due < today by due, keep 5` | some of a list, by a name: show it, count it (`count(late)`), or use it in another line. `seats: rows.seats` is the seats of every row |
 | `must: spent <= budget 'That is more than you set aside this month'` | what must stay true, and what a person is told when a change is refused. It holds wherever the change is made: `must: taken <= chairs` on a table stops a guest being given a seat there |
-| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done` (`remove turns` is all of them, `remove` alone is this one). It may add an item: `do bid: add bids by=me amount=next at=now when live`, or one for each of a list: `do deal: add shares who=key for each people where not away`; and it may set what a `ref` of its own points at: `do leave: out = yes, room.state = dirty`. `do tap: state = paused when state = playing else state = playing` does the first it can. Every step reads the values as they were before the press. Two people who each press one are counted twice; where both mean the one thing they saw, `do ball once: balls = balls + 1` counts it once (an `add` too). Words after the `when` say why not, and each condition may have its own: `when paid 'Pay first' and seats > 0 'No seats left'` |
+| `do settle: settled = yes, settled-on = today when amount > 0` | an act: values set together, and when it can be done. It may set a value of a part around it: `do pick: chosen = key`, and many items at once: `do all-off: lights.on = no where room = key`, `do tidy: remove tasks where done` (`remove turns` is all of them, `remove` alone is this one). Each of them is given its own: `do raise: lights.level = level + 1` goes by the level of each light, `parent.level` is that of the part that asks, and a `key` beside a `ref` is the asking part's too. It may add an item: `do bid: add bids by=me amount=next at=now when live`, or one for each of a list: `do deal: add shares who=key for each people where not away`; and it may set what a `ref` of its own points at, a worked-out one too: `do leave: out = yes, room.state = dirty`, `do try: now-on.tries = now-on.tries + 1`. `do tap: state = paused when state = playing else state = playing` does the first it can (either may be an `add`). A word that is meant as a word is in quotes: `do reset: note = 'None yet'`. Every step reads the values as they were before the press. Two people who each press one are counted twice; where both mean the one thing they saw, `do ball once: balls = balls + 1` counts it once (an `add` too). Words after the `when` say why not, and each condition may have its own: `when paid 'Pay first' and seats > 0 'No seats left'` |
 | `on left = 0: finish` | an act done by itself when a test comes to be so: a timer that runs out, the last box ticked, a day gone by (`on today > day: new-day`). It is done once each time, at the moment it was so, also when nobody had the page open |
 | `should: load <= 20 'A lot for one week'` | the same without refusing: the change is made, and the part is marked `data-marble-broken` with the words (show them with `content: attr(data-marble-broken)`) |
 | `lock: sent 'It has been sent'` | while this holds nothing in the part changes, and what a person is told. Its own acts still work |
@@ -109,8 +109,8 @@ first stands, and the other is told why theirs was not done. So say what has to 
 
 Types: `words`, `rich` (words that may hold `b i a code`), `code`, `number`,
 `money`, `percent`, `rating`, `date`, `time`, `duration` (`3:42`, `1:02:03`, or plain seconds; counts in
-seconds), `datetime`, `month`, `dates`,
-`yes/no`, `tags`, `person`, `email`, `url`, `color`, `place`, `string`, `image`,
+seconds), `datetime` (`data-at="2027-01-01T09:30"`), `month`, `dates`,
+`yes/no`, `tags` (`data-tags="red blue"`), `person`, `email`, `url`, `color`, `place`, `string`, `image`,
 `file`, a choice written as its options (`to-do | doing | done`, quoted when an
 option has a space: `'In review'`; `km 'Nearest' | price 'Cheapest'` says what each is called), `any of mon | tue | wed` (several of them, kept with a space between: `data-days="mon wed"`; `toggle days=tue`, `days contains tue`), `ref person` or `refs person` (points at
 items of that kind), and `list of bill`. `batter: ref player where side = batting` offers only some of
@@ -127,8 +127,8 @@ act may change it; `words, locked` are not typed into), `locked when paid`, `onl
 `look` (where somebody is looking: a tab, a search, what is open, a draft being written), `latest` (where a
 song is, which slide is up: when two people change it at once the last is right, and nobody is asked),
 and a label in quotes (`goal: number 'Minutes a day', 5 to 180`; without one the name is the label). A limit may be another value:
-`qty: number, min 0, max stock`. A time has one too: `start: time, 08:30 to 17:30, step 5`
-(minutes), and so have a length (`lasts: duration, 30:00 to 4:00:00`) and a day (`start: date, opens to closes`, where the ends are two other values).
+`qty: number, min 0, max stock`. A time has one too: `start: time, 08:30 to 17:30, step 5` (minutes; a `duration` steps by `step 5:00`)
+(minutes; a whole day is `00:00 to 24:00`), and so have a length (`lasts: duration, 30:00 to 4:00:00`) and a day (`start: date, opens to closes`, where the ends are two other values).
 Options may be numbers (`start: 301 | 501 | 701`) and are then counted with. A choice starts at its first option, or empty with `or none` (`or none 'All rooms'` is what the empty one is called, for a `ref` too).
 
 Some values are written by themselves. `finished: datetime, stamped when done` is the time `done` came to be so, and empty again
@@ -156,7 +156,7 @@ Write one as it should look, after `as`, in the declaration or where it is shown
 | yes/no | `'Open | Closed'` |
 
 Without one, money is `$120`, a day is `May 2` and a length of time `3:42`. `or 'words'` alone says what stands where there is nothing:
-`data-marble-field="now-on.next.title or 'That was the last'"`. `today as 'Friday 1 January'` and `now as '14:05'` may be shown as they are.
+`data-marble-field="now-on.next.title or 'That was the last'"`. `as '2019'` has no comma, `as '2,019'` one. `today as 'Friday 1 January'` and `now as '14:05'` may be shown as they are.
 
 ## Where a value is kept
 
@@ -189,7 +189,7 @@ Without one, money is `$120`, a day is `May 2` and a length of time `3:42`. `or 
   reads the page around it hides what does not match, so a search box is
   `find: string, look`, an `input` for it, and `data-marble-field="papers where title contains find"`.
 - lists are kept in an order with `by` and cut with `keep`, in the declaration or in one place:
-  `teams: list of team, by points down, by name`, or `data-marble-field="stories where not read by time down, keep 5"`.
+  `teams: list of team, by points down, by name`, or `data-marble-field="stories where not read by time down, keep 5"`. What has none of it comes last either way.
   `by` may name a value of the page that holds the order (`sort: name | price, look`, then `by sort`), and another
   may turn it round: `by sort down when newest-first`. A `ref` goes in the order its own list is kept in, so with
   `terms: list of term, by starts`, `by term` is the order the terms start, and with none the order they stand in; `by term.name` is by name.
@@ -225,7 +225,7 @@ Without one, money is `$120`, a day is `May 2` and a length of time `3:42`. `or 
   ```
 
   `key` in a row is that of the part the row is in: under a person, `add shifts on=day who=key`. What a row works out for itself goes on its
-  element: `data-marble-let="n: count(events); full: n > 3"`, and is then read by name, in CSS too. A month is `each day in week-start(month-start(on)) to month-end(on)` in a grid of
+  element: `data-marble-let="n: count(events); full: n > 3"`, and is then read by name, in CSS too (`var(--marble-n)`; a colour as well: `tint: who.colour`). A month is `each day in week-start(month-start(on)) to month-end(on)` in a grid of
   seven, with `events where day = parent.day` in each square. To put a heading into one list as it goes from
   day to day, give the list a second template: `<template data-marble-each="day"><h3 data-marble-field="day"></h3></template>`.
   Use `each` instead of writing out the same box for every day, seat or hour.
@@ -261,7 +261,7 @@ to the nearest part that has them, so a button in an item can set what the app s
 `data-marble-drag` with nothing after it, on a list or a view, lets people pick up what is in it and put it down in any other
 list or view of the same kind, or elsewhere in this one (also with a finger, and by the arrow keys on an item with `tabindex="0"`).
 A place with a `where` gives it the values that make the `where` hold: a card dropped on `tasks where status = done` is done, and
-an event dropped on a day is on that day. On a handle in an item, only the handle picks it up.
+an event dropped on a day is on that day. Where items stand by `data-marble-place`, the spot it is put down on gives those values too. On a handle in an item, only the handle picks it up.
 
 Place can set values too. `data-marble-drag="x=across y=down"` on an item, or on a handle in it, lets people drag it
 (`start=down` alone on a calendar; the arrow keys work when it has focus), and a press can say where it was:
@@ -276,7 +276,8 @@ and any other without counts pixels, or the drawing's units. On the edge of a ba
 on a map. `across` and `down` are where it starts; `wide` and `tall` are how long it is, or the time or day it ends. Each value needs its
 range (`start: time, 08:00 to 18:00`, `day: date, opens to closes`; a choice or a `ref` has one), a day is as wide as a day, and one with no
 value is not shown. Give what it stands on a size and `position: relative`, and lay hour lines over the same range: `each at in 08:00 to 18:00`
-with `data-marble-place="at=down"` on each.
+with `data-marble-place="at=down"` on each. What is not an item may be placed as well: the line of `now-at: time, 08:00 to 18:00, calc(now)`. An item that leaves a filtered
+list has to have another place on the page that shows it.
 
 Expressions: `+ - * /`, `=`, `!=`, `<`, `<=`, `and`, `or`, `not`, `if(c, a, b)`,
 `%` (what is left over, never below zero), `round(x, 1)`, `floor`, `ceil`, `abs`, `sqrt`, `pow(x, 2)`, `min(a, b)`, `max(a, b)`, `days(due)`, `month(due)`, `weekday(due)` (`Fri`),
@@ -284,7 +285,7 @@ Expressions: `+ - * /`, `=`, `!=`, `<`, `<=`, `and`, `or`, `not`, `if(c, a, b)`,
 `letters(text)` (`len` counts its words), `plural(n, 'guest')` (`2 guests`; a third word for `children`), `today`, `has(tags, "x")`,
 `title contains find`, `different(home, away)`, `start >= 18:00`, `count(bills)`, `sum(bills.amount where settled)`,
 `any(tasks where late)`, `all(tasks where done)` (no for an empty list), `join(people.name)` (`Ann, Ben and Cal`),
-`avg`, `min`, `max`, `first`, `last` of a list (`first(loads by due)`, `last(turns where who = key by at)` say what they go by, and `first(queue where wants = type).who` reads a value of it), through lists in lists too (`sum(orders.lines.amount)`) and through `refs` (`sum(extras.price)`), where a `where` asks
+`avg`, `min`, `max`, `first`, `last` of a list (`first(loads by due)`, `last(turns where who = key by at)` say what they go by, one without it being neither, and `first(queue where wants = type).who` reads a value of it), through lists in lists too (`sum(orders.lines.amount)`) and through `refs` (`sum(extras.price)`), where a `where` asks
 the last list named: `count(groups.parts where state = down)`. `song != none` asks whether there is one; 0 is one.
 Days and hours are counted without a list: `count(each day in start to today where count(entries where on = parent.day) > 0)` is the days with an entry,
 and `count(each who in turns)` is how many different people took one. That no two bookings overlap is a count too:
@@ -298,8 +299,8 @@ as one: `left < 5:00`, `start + 30 min`, `count(queue) * 5:00`, `end - start > 2
 but a difference from nothing is nothing: `received - (lost or 0)` says it is none. One `date` or
 `datetime` less another is days; declared a length of time, `open-for: duration, calc(now - opened)`, it is that, and it counts while the page is
 open: `now` and `today` go on by themselves. Declared a `time`, `calc(now)` is the time of day. The `min` or `max` of dates or times is
-the first or the last of them. `me` is whoever is here; beside a `ref person` it is their item in that list
-(`mine: calc(author = me)`, `liked: calc(has(liked-by, me))`). A name is looked for on the part, then on the
+the first or the last of them. `me` is whoever is here; beside a `ref person` it is the item in that list with
+their key or name (`mine: calc(author = me)`, `liked: calc(has(liked-by, me))`), and while nobody is known nothing is theirs. A name is looked for on the part, then on the
 parts around it. A word
 that is an option of the choice it is compared with is that option (`due = today`). Spaces only separate words: put `and`, `=` or `contains` between two
 names. Inside a list's `where`, a name is the item's own and
