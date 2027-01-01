@@ -110,3 +110,30 @@ test('what a form leaves out is out, whatever display the page gives it, and a l
   assert.deepEqual(shows, [['none', true], ['none', true]]);
   assert.deepEqual(ada.errors, []); await ada.close();
 });
+
+test('two who each pick one that cannot both be afforded see the same two lists', async () => {
+  const item = (id, n) => `<li data-marble-id="${id}" data-marble-part="player { name: words; price: number; picked: yes/no; do pick: picked = yes when not picked }" data-price="${n}"><b data-marble-id="${id}1" data-marble-field="name">${id}</b><button data-marble-id="${id}2" data-marble-do="pick">Pick</button></li>`;
+  const name = await make(`<main data-marble-id="m" data-marble-part="squad { players: list of player; must: sum(players.price where picked) <= 7 'You cannot afford that player' }"><ul data-marble-id="in" data-marble-field="players where picked"></ul><ul data-marble-id="out" data-marble-field="players where not picked">${item('vance', 6)}${item('dufresne', 4)}${item('ilori', 9)}</ul></main>`);
+  const ada = await person(host, 'Ada'), ben = await person(host, 'Ben'), a = await ada.tab(name), b = await ben.tab(name);
+  await ada.ctx.setOffline(true); await ben.ctx.setOffline(true);
+  await a.evaluate(() => document.querySelector('[data-marble-id="vance2"]').click()); await b.evaluate(() => document.querySelector('[data-marble-id="dufresne2"]').click());
+  await ada.ctx.setOffline(false); await a.waitForTimeout(250); await ben.ctx.setOffline(false); await a.waitForTimeout(250); await saved(a); await saved(b); await drawn(a); await drawn(b);
+  const lists = (p) => p.evaluate(() => ['in', 'out'].map((l) => [...document.querySelectorAll(`[data-marble-id="${l}"] > li`)].map((e) => e.dataset.marbleId).join(' ')));
+  for (const p of [a, b]) assert.deepEqual(await lists(p), ['vance', 'dufresne ilori']);
+  await ada.close(); await ben.close();
+});
+
+test('a part taken off a page keeps the names its pickers offer, and one with no list still says what it is', async () => {
+  const name = await make(`<main data-marble-id="m" data-marble-part="game { players: list of player; plays: list of play }"><ul data-marble-id="ps" data-marble-field="players">${['Ann', 'Bea', 'Cy'].map((w, i) => `<li data-marble-id="p${i}" data-marble-key="k${i}" data-marble-part="player { name: words; side: home | away }" data-side="${i < 2 ? 'home' : 'away'}"><b data-marble-id="q${i}" data-marble-field="name">${w}</b></li>`).join('')}</ul>
+<ul data-marble-id="l" data-marble-field="plays"><li data-marble-id="g" data-marble-part="play { side: home | away; who: ref player where side = parent.side; n: number }" data-side="home" data-who="k0"><select data-marble-id="s" data-marble-field="who"></select><input data-marble-id="n" type="number" data-marble-field="n"></li></ul></main>`);
+  const ada = await person(host, 'Ada'), a = await ada.tab(name); await drawn(a);
+  const html = await a.evaluate(() => { const c = marbleRecords.copy(document.querySelector('[data-marble-id="g"]')); return c.html ?? c; });
+  const alone = await make(html), b = await ada.tab(alone); await drawn(b);
+  const sel = () => b.evaluate(() => { const s = document.querySelector('select'); return [s.selectedOptions[0]?.text, [...s.options].map((o) => o.text).filter((t) => t !== '—').join()]; });
+  assert.deepEqual(await sel(), ['Ann', 'Ann,Bea']);
+  await b.locator('input[type=number]').fill('3'); await b.locator('input[type=number]').press('Enter'); await saved(b); await drawn(b);
+  assert.deepEqual(await sel(), ['Ann', 'Ann,Bea']);
+  await b.locator('select').selectOption({ label: 'Bea' }); await saved(b); await drawn(b);
+  assert.equal((await sel())[0], 'Bea');
+  await ada.close();
+});

@@ -300,6 +300,8 @@ An act may add an item for each item of a list. A name in what it sets is that i
 | `first(loads by due)`, `last(turns where who = key by at)` | the first or last one in an order said there |
 | `first(queue where wants = type).who` | a value of the one that was found |
 | `nickname or name or 'No name'` | the first of them there is |
+| `courses by term`, with `terms: list of term, by starts` | a `ref` goes in the order of the list it points into, or by name where that is kept in none |
+| `count(liked-by)`, `has(liked-by, me)` | with `liked-by: tags` and `toggle liked-by=me`: each person once, whoever presses first |
 | `received - (lost or 0)` | a difference from nothing is nothing, unless nothing is said to be 0 |
 
 ### Whole apps

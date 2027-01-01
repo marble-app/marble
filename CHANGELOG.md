@@ -21,6 +21,8 @@ Less to write, and less to say twice. [The language](docs/LANGUAGE.md#saying-it-
 - Days are counted without a list: `count(each day in start to today where …)`. `first(loads by due)` says what it goes by, and
   `first(queue where wants = type).who` reads a value of the one it finds.
 - `nickname or name or 'No name'` is the first there is, written the way its value is, and `lost or 0` is a number.
+- `by term` goes in the order the terms are kept in, where that list has one, as a choice goes in the order its words are written.
+- The check says so when a like is a number that goes up by 1 when not liked: of two people pressing at once, only one would count.
 - `data-marble-drag="court=across start=down"`: a choice and a `ref` have places too.
 - `<a data-marble-field="site">Read it</a>` goes where the value says, and only to a web page, a mail address or a number.
 - A checkbox with a `value` is one of several (`days: any of mon | tue`), and a `select multiple` shows several `refs`.
@@ -42,6 +44,12 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 
 - A copy brings what it reads. A sum brings the values it is made of, a choice from a list left
   behind keeps its names, and scripts, buttons and rules bring what they need.
+- A copied list goes on working out its dates and totals from what was around it, and a copied column still counts its own
+  cards. A count of what stayed behind starts at 0 for a new item.
+- An act goes along without the steps that change what stayed behind: `pay` still marks a booking paid in a copy that has
+  no seats to count.
+- On a phone, a change near the end of a page is shown above the list of changes and no longer behind it.
+- Two people who each choose something that cannot both be had see the same lists afterwards.
 - A copy brings how a thing looks in every way it may be: late, pressed, saved, out of order. It used to
   bring only what held when it was copied, and nothing that asked for `data-marble-is`.
 - Icons and pieces drawn once and used by name (`<use href="#knight">`, `fill="url(#sky)"`) come with a copy

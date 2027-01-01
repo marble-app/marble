@@ -4,8 +4,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from '../lib/records/dom-lite.js';
-import { readModel, plan, allRecords, calc, withOps, due, formatWorked } from '../lib/records/core.js';
+import { readModel, plan, allRecords, calc, withOps, due, formatWorked, inOrder } from '../lib/records/core.js';
 import { parseDecl, formatDecl } from '../lib/records/decl.js';
+import { copyOut } from '../lib/records/parts.js';
 import { inFull, check } from '../lib/records/node.js';
 
 const page = (body) => `<!doctype html><html data-marble-id="h"><head data-marble-id="hd"><title data-marble-id="t">T</title></head><body data-marble-id="b">${body}</body></html>`;
@@ -123,4 +124,61 @@ test('what the guide says about counts, options that are numbers and lists that 
   const m = read(html), r = rec(m, 'm'), shown = (n) => { const f = r.coll.schema.fields.get(n); return formatWorked(calc(m, f.ast, r), f, m); };
   assert.deepEqual(['rest', 'next', 'mine', 'wanted', 'days', 'best', 'late'].map(shown), ['400', 'Towels', 'Jan 3', 'Towels', '2', '60', '60']);
   assert.equal(allRecords(after(m, act(m, 'm', 'over'))).filter((x) => x.coll.kind === 'turn').length, 0);
+});
+
+test('count(liked-by) is how many are in it, and a shared "I liked it" is told of', () => {
+  const html = (d, a = '') => full(`<main data-marble-id="m" data-marble-part="t { ${d} }" ${a}></main>`);
+  const m = read(html("liked-by: tags; was: number; likes: calc(was + count(liked-by)); who: calc(join(liked-by)); days: any of mon | tue | wed; free: calc(7 - count(days))", 'data-liked-by="Ben Ada" data-was="19" data-days="mon wed"'), 'Ada');
+  assert.equal(worth(m, 'm', 'likes'), 21); assert.equal(worth(m, 'm', 'who'), 'Ben and Ada'); assert.equal(worth(m, 'm', 'free'), 5); assert.equal(worth(m, 'm', "count(days)"), 2);
+  const then = after(m, plan(m, { do: 'toggle', record: rec(m, 'm'), field: 'liked-by', value: 'Ada' }, {})); assert.equal(worth(then, 'm', 'likes'), 20);
+  const warns = (d) => check(html(d)).warnings.map((e) => e.msg).join();
+  assert.match(warns('likes: number; liked: yes/no; do like: likes = likes + 1, liked = yes when not liked'), /"liked" is one answer for everybody/);
+  assert.ok(!/one answer for everybody/.test(warns('left: number; taken: yes/no; do take: left = left - 1, taken = yes when not taken')));
+});
+
+test('in a copy, places and running totals go on, and a named filter brings what it asks', () => {
+  const html = full(`<main data-marble-id="m" data-marble-part="gig { sets: list of set; talks: list of talk; loud-only: yes/no, look }"><div data-marble-field="sets">
+<section data-marble-id="s1" data-marble-key="one" data-marble-part="set">One<ol><li data-marble-part="song">A</li></ol></section><section data-marble-id="s2" data-marble-key="two" data-marble-part="set">Two<ol><li data-marble-part="song" data-n="2">C</li><li data-marble-part="song" data-n="3">D</li></ol></section>
+<template><section data-marble-part="set { name: words; songs: list of song; said: talks where for = parent.key and (loud or not loud-only) }"><h2 data-marble-field="name"></h2><ol data-marble-field="songs"><template><li data-marble-part="song { title: words; n: number; place: calc(count(before) + 1); so-far: calc(sum(before.n) + n); earlier: ref song, calc(last(before)) }"><b data-marble-field="title"></b><output data-marble-field="place"></output></li></template></ol><p data-marble-field="said"><template><i data-marble-field="what"></i></template></p></section></template></div>
+<div data-marble-field="talks"><p data-marble-part="talk" data-for="two">Hello</p><p data-marble-part="talk" data-for="one">Bye</p><template><p data-marble-part="talk { what: words; for: ref set; loud: yes/no }"><b data-marble-field="what"></b></p></template></div></main>`);
+  const m = read(html), out = copyOut(m, m.root.querySelector('[data-marble-id="s2"]'), {}).html;
+  assert.match(out, /place: calc\(count\(before\) \+ 1\); so-far: calc\(sum\(before\.n\) \+ n\); earlier: ref song, calc\(last\(before\)\)/);
+  assert.match(out, /loud-only: yes\/no/); assert.match(out, />Hello</); assert.ok(!/>Bye</.test(out));
+});
+
+test('a column taken off a board says what its cards are, and a list on its own is not in the column any more', () => {
+  const html = full(`<main data-marble-id="m" data-marble-part="board { people: list of person; columns: list of column; cards: list of card; who: ref person, look }" data-who="zo"><div data-marble-field="people"><i data-marble-key="zo" data-marble-part="person">Zo</i><i data-marble-key="al" data-marble-part="person">Al</i><template><i data-marble-part="person { name: words }"><b data-marble-field="name"></b></i></template></div>
+<div data-marble-field="columns">${['todo', 'done'].map((k) => `<section data-marble-id="c-${k}" data-marble-key="${k}" data-marble-part="column"><h2 data-marble-field="name">${k}</h2><ul data-marble-id="l-${k}" data-marble-field="cards where stage = parent.key and (who = none or owner = who)"><li data-marble-part="card" data-stage="${k}" data-owner="zo"><b data-marble-field="title">${k} one</b></li></ul></section>`).join('')}
+<template><section data-marble-part="column { name: words; held: calc(count(cards where stage = parent.key)) }"><h2 data-marble-field="name"></h2><ul data-marble-field="cards where stage = parent.key and (who = none or owner = who)"><template><li data-marble-part="card { title: words; stage: ref column; owner: ref person, removed with it }"><b data-marble-field="title"></b></li></template></ul></section></template></div></main>`);
+  const m = read(html), at = (id) => m.root.querySelector(`[data-marble-id="${id}"]`);
+  const column = copyOut(m, at('c-todo'), {});
+  assert.match(column.html, /data-marble-part="column \{[^"]*cards: list of card/); assert.match(column.html, /who: /); assert.deepEqual(column.check.errors.map((e) => e.msg), []);
+  assert.ok(!/removed with it/.test(column.html));
+  const list = copyOut(m, at('l-todo'), {});
+  assert.ok(!/parent\.key and/.test(list.html)); assert.match(list.html, /cards where \(who = none or owner = who\)/); assert.match(list.html, />todo one</);
+});
+
+test('what a row reads through a ref comes with it', () => {
+  const m = read(full(`<main data-marble-id="m" data-marble-part="game { players: list of player; goals: list of goal }"><div data-marble-field="players"><i data-marble-key="a" data-marble-part="player" data-shirt="9">Ann</i><i data-marble-key="c" data-marble-part="player" data-shirt="4">Cy</i><template><i data-marble-part="player { name: words; shirt: number }"><b data-marble-field="name"></b></i></template></div><div data-marble-field="goals"><p data-marble-part="goal" data-by="a" data-at="3"></p><template><p data-marble-part="goal { by: ref player; at: number }"></p></template></div>
+<section data-marble-id="s"><ol data-marble-field="goals"><template><li><output data-marble-field="by.shirt"></output></li></template></ol></section></main>`));
+  const out = copyOut(m, m.root.querySelector('[data-marble-id="s"]'), {}).html;
+  assert.match(out, /by: ref player/); assert.match(out, /data-shirt="9"/); assert.ok(!/data-shirt="4"/.test(out));
+});
+
+test('by term goes in the order the terms are kept in, and by name where they are kept in none', () => {
+  const html = (order, by) => full(`<main data-marble-id="m" data-marble-part="t { terms: list of term${order}; courses: list of course, by ${by}; terms-in: calc(join(courses.name)) }"><div data-marble-field="terms">${[['aut', 'Autumn 2027', '2027-09-01'], ['spr', 'Spring 2027', '2027-02-01'], ['win', 'Winter 2026', '2026-11-01']].map(([k, n, on]) => `<i data-marble-key="${k}" data-marble-part="term" data-starts="${on}">${n}</i>`).join('')}<template><i data-marble-part="term { name: words; starts: date }"><b data-marble-field="name"></b></i></template></div>
+<ul data-marble-field="courses">${[['a', 'spr'], ['b', 'aut'], ['c', 'win'], ['d', '']].map(([n, t]) => `<li data-marble-part="course" ${t ? `data-term="${t}"` : ''}>${n}</li>`).join('')}<template><li data-marble-part="course { name: words; term: ref term }"><b data-marble-field="name"></b></li></template></ul></main>`);
+  const order = (o, by) => { const m = read(html(o, by)); return calc(m, `join(courses.name)`, rec(m, 'm')); };
+  const sorted = (o, by) => { const m = read(html(o, by)), c = m.root.querySelector('ul'); return inOrder(m, allRecords(m).find((r) => r.values.name === 'a').coll, allRecords(m).filter((r) => r.el.parentElement === c), [[by.split(' ')[0], / down/.test(by)]]).map((r) => r.values.name).join(''); };
+  assert.equal(sorted(', by starts', 'term'), 'cabd'); assert.equal(sorted(', by starts down', 'term'), 'bacd'); assert.equal(sorted(', by starts', 'term down'), 'bacd');
+  assert.equal(sorted('', 'term'), 'bacd'); assert.match(order(', by starts', 'term'), /c, a, b/);
+});
+
+test('a copy counts its own, starts a count of what stayed behind at 0, and keeps the part of an act it can do', () => {
+  const m = read(full(`<main data-marble-id="m" data-marble-part="t { shows: list of show; holds: list of hold; notes: list of note; columns: list of column }"><ul data-marble-field="columns"><li data-marble-id="c" data-marble-key="x" data-marble-part="column"></li><template><li data-marble-part="column { held: calc(count(holds where col = parent.key)) }"><output data-marble-field="held"></output><p data-marble-field="holds where col = parent.key"><template><i data-marble-part="hold { col: ref column; show: ref show; qty: number; paid: yes/no; jotted: calc(count(notes where about = parent.key)); do pay: paid = yes, show.sold = show.sold + qty when not paid }"><button data-marble-do="pay">Pay</button></i></template></p></li></template></ul>
+<div data-marble-field="shows"><b data-marble-key="s" data-marble-part="show" data-sold="2">S</b><template><b data-marble-part="show { name: words; sold: number }"><i data-marble-field="name"></i></b></template></div><div data-marble-field="notes"><template><b data-marble-part="note { about: ref hold }"></b></template></div></main>`.replace('data-marble-part="column"></li>', 'data-marble-part="column"><output data-marble-field="held"></output><p data-marble-field="holds where col = parent.key"><i data-marble-id="h1" data-marble-key="h1" data-marble-part="hold" data-col="x" data-show="s" data-qty="1"><button data-marble-do="pay">Pay</button></i></p></li>')));
+  const column = copyOut(m, m.root.querySelector('[data-marble-id="c"]'), {}).html;
+  assert.match(column, /held: calc\(count\(holds where col = parent\.key\)\)/);
+  const hold = copyOut(m, m.root.querySelector('[data-marble-id="h1"]'), {}).html;
+  assert.match(hold, /do pay: paid = yes when not paid/); assert.match(hold, /jotted: number, default 0/); assert.match(hold, /data-marble-do="pay"/);
 });

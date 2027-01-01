@@ -278,7 +278,7 @@ test('6. fitting: what matters least gives way first, a list keeps one shape, an
   const page = await open('fit');
   const order = { full: 0, compact: 1, line: 2 };
   const seen = [];
-  for (const w of [720, 520, 400, 300, 200, 720]) {
+  for (const w of [720, 520, 480, 400, 300, 200, 720]) {
     await page.evaluate((x) => { document.body.style.width = `${x}px`; }, w);
     await page.waitForTimeout(80);
     const f = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-marble-form]')].map((e) => [e.dataset.marbleId, e.dataset.marbleForm])));
@@ -288,8 +288,8 @@ test('6. fitting: what matters least gives way first, a list keeps one shape, an
   }
   assert.deepEqual([seen[0].i1, seen[0].last], ['full', 'full']);
   assert.ok(seen.some((f) => f.first === 'full' && f.last !== 'full'), 'the one that yields goes first');
-  assert.equal(seen[4].i1, 'line');
-  assert.deepEqual(seen[5], seen[0], 'and it all comes back');
+  assert.equal(seen[5].i1, 'line');
+  assert.deepEqual(seen.at(-1), seen[0], 'and it all comes back');
   // Nothing is ever left lying over what is beside it.
   for (const w of [720, 480, 380, 327, 280, 230]) {
     await page.evaluate((x) => { document.body.style.width = `${x}px`; }, w);

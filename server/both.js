@@ -229,8 +229,9 @@ class Both extends Rebase {
     if (this.done?.has(i) && this.has(x)) { this.fix(x); return undefined; }
     const shut = op.type === 'setAttr' ? null : this.apart?.get(i);
     if (shut && raw.asks && this.has(x)) {
-      // A move is only where it would have stood with the value it was given.
-      if (op.type === 'move') { this.fix(op.id); return undefined; }
+      // A move is only where it would have stood with the value it was given: it
+      // is put back, on the page it was made on too.
+      if (op.type === 'move') { this.fix(addressedAbove(this.node(op.id))); this.fix(op.parentId); return undefined; }
       const asks = { says: shut, asks: raw.asks };
       if (op.type === 'insert') { this.keep(x, this.signed({ of: 'added', at: idsInHtml(op.html)[0] ?? null, v: op.html, ...(op.beforeId ? { to: { before: op.beforeId } } : {}), ...asks }), i); this.need(x); return undefined; }
       if (op.type === 'remove') { this.keep(x, this.signed({ of: 'gone', ...asks }), i); this.need(this.parentOf(x) ?? x); return undefined; }

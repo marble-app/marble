@@ -190,7 +190,8 @@ Without one, money is `$120`, a day is `May 2` and a length of time `3:42`. `or 
 - lists are kept in an order with `by` and cut with `keep`, in the declaration or in one place:
   `teams: list of team, by points down, by name`, or `data-marble-field="stories where not read by time down, keep 5"`.
   `by` may name a value of the page that holds the order (`sort: name | price, look`, then `by sort`), and another
-  may turn it round: `by sort down when newest-first`.
+  may turn it round: `by sort down when newest-first`. A `ref` goes in the order its own list is kept in, so with
+  `terms: list of term, by starts`, `by term` is the order the terms start; with none it goes by name.
   `stops: list of stop, one per place` holds one of each: a second is refused, and the same one added by two people
   at the same moment is one. Yes is more than no: `by pinned down` puts what is pinned first.
 - an item is kept in one list. To show it somewhere else too (a detail beside the list, a queue, a cart, a
@@ -249,7 +250,7 @@ not, and `~="tab=notes"` one whose choice is that.
 `show changes`, `show fields`, or an act by its name (`settle`). Steps in one press are kept apart by `;` and undone
 together: `add messages text=draft; set draft=none`. In `add` and `set`, a value may name one from here:
 `add lines item=key`, `set selected=key`, `at=now`, `from=me`, `none` empties it, and after an `add` in the same press `added` is the
-new item: `add notes; set open=added`. In brackets it is worked out: `add shifts start=at end=(at + 30)`. `toggle liked-by=me` puts one thing into `refs` or `tags`, or takes it out. End it with `when` and it can be pressed only then: `add messages text=draft; set draft=none when draft`.
+new item: `add notes; set open=added`. In brackets it is worked out: `add shifts start=at end=(at + 30)`. `toggle liked-by=me` puts one thing into `refs` or `tags`, or takes it out, so what each person does once is `liked-by: tags`, `count(liked-by)` and `has(liked-by, me)`, and never a number that goes up by 1. End it with `when` and it can be pressed only then: `add messages text=draft; set draft=none when draft`.
 A whole list changes with `remove tasks where done` or `set tasks.done=yes where due = today`. A button that sets what is set
 already, or that does first, is marked pressed by the page (`[aria-pressed="true"]`, or `[aria-selected="true"]` on a `role="tab"`). The values belong
 to the nearest part that has them, so a button in an item can set what the app shows.
