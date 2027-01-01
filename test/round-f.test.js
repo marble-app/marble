@@ -215,3 +215,12 @@ test('a copy brings the drawings it uses by name', () => {
   const { html } = copyOut(m, m.doc.querySelector('[data-marble-id=p]'));
   assert.match(html, /<symbol id="horse"/); assert.match(html, /id="sky"/); assert.ok(!/id="other"/.test(html));
 });
+
+test('a second list written as if it held its own items is told that it stays empty', () => {
+  const story = 'story { head: words; section: city | sport; saved: yes/no }';
+  const paper = (saved) => page(`<main data-marble-id="m" data-marble-part="paper { stories: list of story }"><div data-marble-id="c" data-marble-field="stories where section = city"><p data-marble-id="s1" data-marble-key="s1" data-marble-part="${story}" data-section="city" data-saved=""><b data-marble-id="s1h" data-marble-field="head">Tram</b></p></div><div data-marble-id="p" data-marble-field="stories where section = sport"><template><p data-marble-part="${story}"></p></template></div><div data-marble-id="sv" data-marble-field="stories where saved">${saved}</div></main>`);
+  const told = (html) => validate(read(html)).warnings.filter((w) => w.code === 'shows-nothing').map((w) => w.msg);
+  const one = told(paper(`<template><p data-marble-part="${story}"><b data-marble-field="head"></b></p></template>`));
+  assert.equal(one.length, 1); assert.match(one[0], /where saved is empty, and 1 of them is in another list/);
+  assert.deepEqual(told(paper('<template><p><b data-marble-field="head"></b></p></template>')), [], 'a view is as it should be');
+});

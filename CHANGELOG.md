@@ -17,6 +17,8 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
 - Which list something is in counts for more than where in the list. Started by one person while another
   puts it first, it is with the started ones. Two lists for one thing are one choice, which takes the state and
   the place together.
+- The check tells you when a second list of the same items stays empty because its template is a part, and what
+  to leave out to show them there too.
 - An item that moves with a drop-down inside it is no longer said to be “Not saved”. The choices drawn in
   the drop-down were read as words missing from the file.
 - `days: any of mon | tue | wed` is several out of a few. A copy uses it to keep who liked something, where
