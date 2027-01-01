@@ -16,6 +16,16 @@ Less to write, and less to say twice. [The language](docs/LANGUAGE.md#saying-it-
   finds its item in whichever list holds it, and `sum(extras.price)` goes through `refs`.
 - `week-start`, `month-start`, `month-end`, `add-months`, `day`, `initial`; `or 'words'` after any value; `'+£1,234.50'`; an act's
   `when` may end with the words that say why not.
+- An act adds one for each of a list (`add shares who=key for each people where not away`), and an item can remove itself
+  (`do drop: remove`).
+- Days are counted without a list: `count(each day in start to today where …)`. `first(loads by due)` says what it goes by, and
+  `first(queue where wants = type).who` reads a value of the one it finds.
+- `nickname or name or 'No name'` is the first there is, written the way its value is, and `lost or 0` is a number.
+- `data-marble-drag="court=across start=down"`: a choice and a `ref` have places too.
+- `<a data-marble-field="site">Read it</a>` goes where the value says, and only to a web page, a mail address or a number.
+- A checkbox with a `value` is one of several (`days: any of mon | tue`), and a `select multiple` shows several `refs`.
+- What a smaller form leaves out stays out when the page gives it a `display` of its own, and a label on two lines no longer
+  costs a tile its buttons.
 - Some of a list has a name of its own: `late: tasks where not done and due < today`.
 - `each day in events`, `each kind in spends`, `each day in first to last`, `each n in 1 to seats` draw one for each,
   and `<template data-marble-each="day">` puts a heading into a list.

@@ -279,6 +279,29 @@ many are watching. If no page was open, the next one to open does it, and `now` 
 An act whose test is still so afterwards is noted on the element (`data-marble-did`), and waits until the test has
 stopped being so before it is done again. What was so already in the file as written is left alone.
 
+### One for each, and the first of them
+
+An act may add an item for each item of a list. A name in what it sets is that item's, then the part's own:
+
+```html
+<main data-marble-part="rota { people: list of person; jobs: list of job, one per who; week: date; do deal once: add jobs who=key on=week for each people where not away }" data-week="2027-01-04">
+  <button data-marble-do="deal">Share them out</button>
+  <ul data-marble-field="people"><template><li data-marble-part="person { name: words, required; away: yes/no; do leave: remove }"><b data-marble-field="name"></b></li></template></ul>
+  <ul data-marble-field="jobs"><template><li data-marble-part="job { who: ref person; on: date }"><output data-marble-field="who"></output></li></template></ul>
+</main>
+```
+
+`one per who` makes a second press add only what is missing. `remove` with nothing after it is the item itself.
+
+| | |
+|---|---|
+| `count(each day in start to today where count(entries where on = parent.day) > 0)` | how many days have an entry. `step 7` counts weeks |
+| `count(each who in turns)` | how many different people took a turn |
+| `first(loads by due)`, `last(turns where who = key by at)` | the first or last one in an order said there |
+| `first(queue where wants = type).who` | a value of the one that was found |
+| `nickname or name or 'No name'` | the first of them there is |
+| `received - (lost or 0)` | a difference from nothing is nothing, unless nothing is said to be 0 |
+
 ### Whole apps
 
 An item lives in one list. What shows it again somewhere else, such as the open message beside

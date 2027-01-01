@@ -49,7 +49,7 @@
 
 import { parseFragment, serialize } from 'parse5';
 
-import { breaksBetween, modelOf, shutNow } from '../lib/records/node.js';
+import { breaksBetween, goneBy, modelOf, shutNow } from '../lib/records/node.js';
 import { openDocument } from './engine.js';
 import { checkShapes, guardOps } from './guard.js';
 import { mergeText } from './merge-text.js';
@@ -646,7 +646,8 @@ function shutSince(doc, ops, options) {
       if (!op.asks || op.look) return;
       if (typeof op.asks !== 'string') { const says = ask(op, i); if (says) apart.set(i, says); return; }
       if (!acts.has(op.asks)) {
-        const says = ask(op, i), all = says ? ops.filter((o) => o.asks === op.asks) : [], sets = all.filter((o) => o.type === 'setAttr' && !STAMP.test(o.value ?? ''));
+        const gone = () => { const mine = ops.map((o, n) => [o, n]).filter(([o]) => o.asks === op.asks), no = mine.map(([o]) => goneBy(first, o)).find(Boolean); if (!no || !i) return no || null; const later = asOf(i); return later ? mine.map(([o]) => goneBy(later, o)).find(Boolean) || null : no; };
+        const says = ask(op, i) || gone(), all = says ? ops.filter((o) => o.asks === op.asks) : [], sets = all.filter((o) => o.type === 'setAttr' && !STAMP.test(o.value ?? ''));
         const there = (o) => { const n = doc.node(o.id); return Boolean(n) && (attrOf(doc, n, o.name) ?? null) === (o.value ?? null); };
         acts.set(op.asks, says ? { says, done: sets.length > 0 && sets.every(there) } : null);
       }
