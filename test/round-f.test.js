@@ -209,3 +209,9 @@ test('a card whose button adds to a list around it brings a place to add to, whe
   assert.match(copyOut(m, el, { link: 'with', from: 'Home' }).html, /<ul data-marble-field="doses"[^>]*hidden/);
   assert.ok(!/<ul/.test(copyOut(m, el).html));
 });
+
+test('a copy brings the drawings it uses by name', () => {
+  const m = read(page(`<svg data-marble-id="sp" width="0" height="0"><symbol id="horse" data-marble-id="sy"><path data-marble-id="pa" fill="url(#sky)" d="M0 0h9"/></symbol><linearGradient id="sky" data-marble-id="lg"><stop data-marble-id="st" offset="0"/></linearGradient><symbol id="other" data-marble-id="ot"></symbol></svg><ul data-marble-id="l" data-marble-field="pieces"><li data-marble-id="p" data-marble-part="piece { name: words }"><svg data-marble-id="s"><use data-marble-id="u" href="#horse"/></svg><b data-marble-id="n" data-marble-field="name">Knight</b></li></ul>`));
+  const { html } = copyOut(m, m.doc.querySelector('[data-marble-id=p]'));
+  assert.match(html, /<symbol id="horse"/); assert.match(html, /id="sky"/); assert.ok(!/id="other"/.test(html));
+});
