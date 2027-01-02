@@ -75,6 +75,20 @@ test('two who take the next one at the same moment do not both have it', async (
   assert.deepEqual([...ada.errors, ...ben.errors], []); await ada.close(); await ben.close();
 });
 
+test('two who each log what their box says are both counted, though the first empties it', async () => {
+  const name = await make(`<main data-marble-id="m" data-marble-part="day { wrote: number, look, min 1; total: number, default 0; sittings: list of sitting; do log: add sittings words=wrote, total = total + wrote, wrote = none when wrote 'Say how many' }" data-total="640">
+<input type="number" data-marble-id="in" data-marble-field="wrote"><button data-marble-id="go" data-marble-do="log">Log</button><output data-marble-id="sum" data-marble-field="sum(sittings.words)"></output>
+<ul data-marble-id="l" data-marble-field="sittings"><template><li data-marble-part="sitting { words: number }"><output data-marble-field="words"></output></li></template></ul></main>`);
+  const ada = await person(host, 'Ada'), ben = await person(host, 'Ben'), a = await ada.tab(name), b = await ben.tab(name);
+  await a.locator(el('in')).fill('400'); await a.locator(el('in')).press('Tab'); await saved(a);
+  await drawn(b); assert.equal(await b.locator(el('in')).inputValue(), '400');
+  await Promise.all([a.context().setOffline(true), b.context().setOffline(true)]);
+  await a.locator(el('go')).click(); await b.locator(el('go')).click();
+  await a.context().setOffline(false); await saved(a); await b.context().setOffline(false); await saved(b); await drawn(a); await drawn(b);
+  assert.equal(await val(name, 'm', 'data-total'), '1440'); assert.equal(await text(a, 'sum'), '800'); assert.equal(await text(b, 'sum'), '800');
+  assert.deepEqual([...ada.errors, ...ben.errors].filter((e) => !/WebSocket|ERR_INTERNET/.test(e)), []); await ada.close(); await ben.close();
+});
+
 test('a button for each person who is in, pressed once, and undone in one go', async () => {
   const name = await make(`<main data-marble-id="m" data-marble-part="rota { people: list of person; jobs: list of job, one per who; do deal once: add jobs what='Sweep' who=key for each people where not away }"><button data-marble-id="go" data-marble-do="deal">Deal</button>
 <ul data-marble-id="l" data-marble-field="people"><li data-marble-id="p1" data-marble-key="zo" data-marble-part="person { name: words; away: yes/no }"><b data-marble-id="wp1" data-marble-field="name">Zo</b></li><li data-marble-id="p2" data-marble-key="al" data-marble-part="person" data-away><b data-marble-id="wp2" data-marble-field="name">Al</b></li><li data-marble-id="p3" data-marble-key="bo" data-marble-part="person"><b data-marble-id="wp3" data-marble-field="name">Bo</b></li></ul>

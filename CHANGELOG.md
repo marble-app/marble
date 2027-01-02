@@ -162,6 +162,10 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
   removal took their new words with it, and a value was set over theirs without asking.
 - For hosts: `marble.page(name)` and `marble.file(path)`. Marble's own host does not answer them yet,
   so links work within one page, and a file is fetched by its path.
+- Two people who each log what is in a box only they see are both counted. Whether an act could be pressed is asked again with what
+  the one who pressed it saw, where it used to be asked with somebody else's empty box.
+- A copy of a chart by days or hours brings what its bars count, and nothing they never would. A line through a list of lists copies
+  whole, and an act on a list that stayed behind stays behind too.
 
 ## 0.5.2
 

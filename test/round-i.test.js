@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from '../lib/records/dom-lite.js';
-import { readModel, plan, allRecords, calc, withOps, due, formatWorked, inOrder, cannotPress, seenIn } from '../lib/records/core.js';
+import { readModel, plan, allRecords, calc, withOps, due, formatWorked, inOrder, cannotPress, seenIn, shutNow } from '../lib/records/core.js';
 import { parseDecl, formatDecl } from '../lib/records/decl.js';
 import { copyOut } from '../lib/records/parts.js';
 import { inFull, check } from '../lib/records/node.js';
@@ -409,4 +409,30 @@ test('what a shown row lists from elsewhere on the page comes with a copy of it,
 test('a number shown as 0:42 is so many seconds, and a length as 07 is a plain number', () => {
   assert.equal(sayAs('number', '0:42', '130', null), '2:10'); assert.equal(sayAs('number', '4:3', '16', null), '16:3', 'no clock');
   assert.equal(sayAs('duration', '07', '5', null, 5), '05'); assert.equal(sayAs('duration', '0.4', '5', null, 5.25), '5.3'); assert.equal(sayAs('number', '07', '5', null), '05');
+});
+
+test('a line through a list of lists, under a name of its own, is copied whole', () => {
+  const html = full(`<main data-marble-id="m" data-marble-part="trek { stages: list of stage; way: stages.legs }"><svg data-marble-id="map"><polyline data-marble-points="way: x, y"/><g data-marble-field="stages.legs"><template><g><title data-marble-field="name"></title></g></template></g></svg><ol data-marble-field="stages">${[1, 2].map((s) => `<li data-marble-key="s${s}" data-marble-part="stage { n: calc(count(before) + 1); legs: list of leg }"><ol data-marble-field="legs"><li data-marble-part="leg { name: words; x: number; y: number; last-one: yes/no, calc(count(after) = 0 and n = 2) }" data-x="${s}" data-y="4"><b data-marble-field="name">Leg ${s}</b></li></ol></li>`).join('')}</ol></main>`), m = read(html);
+  const out = copyOut(m, m.root.querySelector('[data-marble-id="map"]'), {}); assert.deepEqual(out.check.errors, []);
+  assert.match(out.html, /way: stages\.legs/); assert.equal(out.html.match(/>Leg 1</g).length, 1, 'once, inside its stage'); assert.match(out.html, /count\(after\)/, 'still worked out');
+});
+
+test('a copy has no act that changes a list which stayed behind', () => {
+  const m = read(full(`<main data-marble-id="m" data-marble-part="salon { people: list of person; visits: list of visit }"><ul data-marble-field="people"><li data-marble-id="p" data-marble-key="ines" data-marble-part="person { name: words; to-come: visits where who = parent.key; do late: to-come.by = by + 15; do rename: name = 'Jo' }"><b data-marble-field="name">Ines</b><button data-marble-do="late">Late</button></li></ul><ul data-marble-field="visits"><li data-marble-part="visit { who: ref person; by: number }" data-who="ines" data-by="0"></li></ul></main>`));
+  const out = copyOut(m, m.root.querySelector('[data-marble-id="p"]'), {}); assert.deepEqual(out.check.errors, []);
+  assert.ok(!/do late/.test(out.html)); assert.match(out.html, /do rename/);
+});
+
+test('a chart of hours brings what its bars count, and nothing they never would', () => {
+  const m = read(full(`<main data-marble-id="m" data-marble-part="till { sales: list of sale }"><div data-marble-id="chart" data-marble-field="each at in 1 to 3"><template><div data-marble-let="took: sum(sales.pounds where state = paid and hour = at)"><output data-marble-field="took"></output></div></template></div><ul data-marble-field="sales">${[['Ann', 'paid', 2], ['Secret', 'open', 2], ['Cy', 'paid', 3]].map(([who, s, h]) => `<li data-marble-part="sale { who: words; state: open | paid; hour: number; pounds: number }" data-state="${s}" data-hour="${h}" data-pounds="5"><b data-marble-field="who">${who}</b></li>`).join('')}</ul></main>`));
+  const out = copyOut(m, m.root.querySelector('[data-marble-id="chart"]'), {}); assert.deepEqual([...out.check.errors, ...(out.check.warnings || [])].map((x) => x.msg), []);
+  assert.match(out.html, /Ann/); assert.match(out.html, /Cy/); assert.ok(!/Secret/.test(out.html));
+});
+
+test('an act takes with it what only the one who pressed it sees', () => {
+  const m = read(full(`<main data-marble-id="m" data-marble-part="day { box: number, look; total: number, default 0; open: yes/no; do log: total = total + box when open 'Shut' and box 'Say how many' }" data-box="250" data-total="0" data-open></main>`));
+  const op = act(m, 'm', 'log').ops.find((o) => o.name === 'data-total'); assert.deepEqual(op.mine, [['m', 'data-box', '250']]);
+  const there = (attrs) => read(full(`<main data-marble-id="m" data-marble-part="day { box: number, look; total: number, default 0; open: yes/no; do log: total = total + box when open 'Shut' and box 'Say how many' }" ${attrs}></main>`));
+  assert.equal(shutNow(there('data-total="400" data-open'), op), null, 'somebody else’s box is empty, and theirs was not');
+  assert.equal(shutNow(there('data-total="400"'), op), 'Shut', 'what everybody shares is still asked');
 });
