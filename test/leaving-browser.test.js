@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = Number(process.env.MARBLE_TEST_PORT || 3961) + 10; // beside the other suites, which may be running
+const PORT = Number(process.env.MARBLE_TEST_PORT || 3961) + 30; // a port no other suite has
 let dir, host, front, base, browser, RT;
 let lag = 0; // how long the host takes to answer an edit it has already taken
 const posts = [];
