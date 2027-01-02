@@ -436,3 +436,10 @@ test('an act takes with it what only the one who pressed it sees', () => {
   assert.equal(shutNow(there('data-total="400" data-open'), op), null, 'somebody else’s box is empty, and theirs was not');
   assert.equal(shutNow(there('data-total="400"'), op), 'Shut', 'what everybody shares is still asked');
 });
+
+test('a copied list has the blank one it makes a new one from, though that is said outside it, and a kind is settled alike in every list', () => {
+  const m = read(full(`<main data-marble-id="m" data-marble-part="plan { chapters: list of chapter; rate: list of rate }"><div data-marble-field="chapters">${[1, 2].map((c) => `<section data-marble-id="c${c}" data-marble-part="chapter { no: number; pieces: list of piece }" data-no="${c}"><div data-marble-field="pieces"><p data-marble-part="piece { title: words; at: ref rate; pay: number, calc(5 + (at.by or 0)) }"${c === 2 ? ' data-at="hi"' : ''}><b data-marble-field="title">P${c}</b></p></div></section>`).join('')}<template><section data-marble-part="chapter"><div data-marble-field="pieces"></div></section></template><template><p class="blank" data-marble-part="piece"><b data-marble-field="title"></b></p></template></div><ul data-marble-field="rate"><li data-marble-key="hi" data-marble-part="rate { by: number }" data-by="3"></li></ul></main>`));
+  const one = copyOut(m, m.root.querySelector('[data-marble-id="c1"]'), {}); assert.deepEqual([...one.check.errors, ...(one.check.warnings || [])].map((x) => x.msg), []);
+  assert.equal(one.html.match(/class="blank"/g).length, 1);
+  const both = copyOut(m, ['c1', 'c2'].map((i) => m.root.querySelector(`[data-marble-id="${i}"]`)), {}); assert.deepEqual(both.check.errors, []);
+});

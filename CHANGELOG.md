@@ -166,6 +166,7 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
   the one who pressed it saw, where it used to be asked with somebody else's empty box.
 - A copy of a chart by days or hours brings what its bars count, and nothing they never would. A line through a list of lists copies
   whole, and an act on a list that stayed behind stays behind too.
+- A list copied out brings the blank item a new one is made from, where that is said once for many lists.
 
 ## 0.5.2
 
