@@ -50,6 +50,16 @@ Less to write, and less to say twice. [The language](docs/LANGUAGE.md#saying-it-
 - An option found in a list (`last(climbs by route.grade).route.grade`) is shown by its label.
 - Bars that stand by their values, and rows drawn out past their column, are not laid out again when space is short.
 - A copy keeps how a thing looks while it is ticked, and its columns where it took them from around it.
+- `turn.next or first(players)` is the first there is. Between two refs, `or` used to answer yes or no.
+- `random(1, 6)` and `random(cards where not held)` in an act. `cards.at = random(1, 1000000)` shuffles them, each getting its own.
+- `data-marble-drag="add clips source=key"` puts down a new one where it is let go: a clip from a bin onto a track, a dish from a menu onto an order.
+- `data-marble-drag="start=across length=narrower"` on the first edge of a bar moves its start and leaves its end.
+- `data-marble-place` on a list is for the items there, so the same bookings can stand on a day and also be in a plain list. A width in the page's CSS wins over
+  that of a day. Pins that are groups, paths or words in a drawing stand where they say, and so do rows of numbers and of lengths (`each s in 0:00 to 3:00 step 0:10`).
+- `price: money, default service.price` is that of the service until it is given its own.
+- `lock: stage = 'Picture lock' 'The picture is locked'` reads, and `data-marble-points="stages.legs: x, y"` runs through a list in lists.
+- Items that are equal in what a list is sorted by stay in the order they stand. A length kept in seconds reads as one in a box.
+- A wrong default is told of once, and not again for every item.
 - The check says so when a like is a number that goes up by 1 when not liked: of two people pressing at once, only one would count.
 - `data-marble-drag="court=across start=down"`: a choice and a `ref` have places too.
 - `<a data-marble-field="site">Read it</a>` goes where the value says, and only to a web page, a mail address or a number.

@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseHTML } from '../lib/records/dom-lite.js';
-import { readModel, plan, allRecords, calc, withOps, due, formatWorked, inOrder, cannotPress } from '../lib/records/core.js';
+import { readModel, plan, allRecords, calc, withOps, due, formatWorked, inOrder, cannotPress, seenIn } from '../lib/records/core.js';
 import { parseDecl, formatDecl } from '../lib/records/decl.js';
 import { copyOut } from '../lib/records/parts.js';
 import { inFull, check } from '../lib/records/node.js';
@@ -262,8 +262,8 @@ test('an item written as its heading and its own items takes the rest from the t
 test('an item stands where its values say', () => {
   const html = (place, more = '') => full(`<main data-marble-id="m" data-marble-part="w { opens: date; closes: date; rooms: list of room; visits: list of visit }" data-opens="2027-01-04" data-closes="2027-01-10"><p data-marble-field="rooms"><b data-marble-key="a" data-marble-part="room">A</b><b data-marble-key="b" data-marble-part="room">B</b><template><b data-marble-part="room { name: words }"></b></template></p><div data-marble-field="visits"><p data-marble-id="v" data-marble-part="visit" data-day="2027-01-06" data-start="09:00" data-end="10:30" data-lasts="1:30:00" data-room="b"></p><p data-marble-id="n" data-marble-part="visit"></p><template><p data-marble-part="visit { day: date, opens to closes; start: time, 08:00 to 18:00; end: time; lasts: duration; room: ref room; n: number; ${more} }" data-marble-place="${place}"></p></template></div></main>`);
   const css = (place, id = 'v') => { const m = read(html(place)); return placeOf(m, m.root.querySelector(`[data-marble-id="${id}"]`), (r, f) => r.values[f.name]); };
-  assert.deepEqual(css('day=across start=down lasts=tall'), { left: '28.5714%', width: '14.2857%', top: '10%', height: '15%', position: 'absolute' });
-  assert.deepEqual(css('room=down start=across end=wide'), { top: '50%', height: '50%', left: '10%', width: '15%', position: 'absolute' });
+  assert.deepEqual(css('day=across start=down lasts=tall'), { left: '28.5714%', '--marble-width': '14.2857%', top: '10%', height: '15%', position: 'absolute' });
+  assert.deepEqual(css('room=down start=across end=wide'), { top: '50%', '--marble-height': '50%', left: '10%', width: '15%', position: 'absolute' });
   assert.deepEqual(css('day=across', 'n'), { display: 'none' });
   assert.deepEqual(said(html('day=across start=down lasts=tall')), []);
   assert.match(said(html('dya=across')).join(), /"dya"/); assert.match(said(html('day=left')).join(), /which value is where/); assert.match(said(html('n=across')).join(), /no range/);
@@ -358,4 +358,50 @@ test('a value around the part, and one of what a ref points at, is added to by e
   const m = read(full('<main data-marble-id="m" data-marble-part="t { total: number; people: list of person; jobs: list of job }" data-total="4"><ul data-marble-field="people"><li data-marble-id="p" data-marble-key="ann" data-marble-part="person { done: number }" data-done="2">Ann</li></ul><ul data-marble-field="jobs"><li data-marble-id="j" data-marble-part="job { who: ref person; do tick: total = total + 1, who.done = who.done + 1; do over: total = 9; do first once: total = total + 1 }" data-who="ann">x</li></ul></main>'));
   assert.deepEqual(act(m, 'j', 'tick').ops.map((o) => [o.id, o.value, Boolean(o.sum)]), [['m', '5', true], ['p', '3', true]]);
   assert.deepEqual(act(m, 'j', 'over').ops.map((o) => Boolean(o.sum)), [false]); assert.deepEqual(act(m, 'j', 'first').ops.map((o) => Boolean(o.sum)), [false]);
+});
+
+const TABLE = (decl, more = '') => full(`<main data-marble-id="m" data-marble-part="t { players: list of player; turn: ref player; dice: list of die; cards: list of card; ${decl} }" data-turn="bo"><ul data-marble-field="players"><li data-marble-id="p1" data-marble-key="al" data-marble-part="player { chair: number; name: words }" data-chair="1"><b data-marble-field="name">Al</b></li><li data-marble-id="p2" data-marble-key="bo" data-marble-part="player" data-chair="2"><b data-marble-field="name">Bo</b></li></ul><ul data-marble-field="dice"></ul><ul data-marble-field="cards"><li data-marble-id="c1" data-marble-part="card { at: number; held: yes/no }"></li><li data-marble-id="c2" data-marble-part="card" data-held></li></ul>${more}</main>`);
+
+test('or between two things is the first there is, and between two tests a yes or a no', () => {
+  const html = TABLE('up: calc(turn.next or first(players by chair)); said: ref player, calc(turn.next or first(players by chair)); n: number; m2: number; either: calc(n or m2); big: calc(n > 1 or m2 > 1); do end: turn = turn.next or first(players by chair)'), m = read(html), f = rec(m, 'm').coll.schema.fields;
+  assert.deepEqual(said(html), []); assert.equal(worth(m, 'm', 'up'), 'al'); assert.equal(f.get('up').type, 'ref'); assert.equal(worth(m, 'm', 'said'), 'al');
+  assert.equal(f.get('either').type, 'toggle'); assert.equal(f.get('big').type, 'toggle');
+  const on = after(m, act(m, 'm', 'end')); assert.equal(rec(on, 'm').values.turn, 'al'); assert.equal(rec(after(on, act(on, 'm', 'end')), 'm').values.turn, 'bo');
+});
+
+test('a die is thrown by an act, cards are shuffled by one, and nothing else may be a matter of chance', () => {
+  const html = TABLE('last: number; who: ref player; do throw: last = random(1, 6), who = random(players); do shuffle: cards.at = random(1, 1000000); do some: who = random(players where chair > 1)'), m = read(html);
+  assert.deepEqual(said(html), []); const seen = new Set();
+  for (let i = 0; i < 200; i += 1) { const v = rec(after(m, act(m, 'm', 'throw')), 'm').values; seen.add(v.last); assert.match(v.who, /^(?:al|bo)$/); }
+  assert.deepEqual([...seen].sort(), ['1', '2', '3', '4', '5', '6']);
+  const on = after(m, act(m, 'm', 'shuffle')); assert.notEqual(rec(on, 'c1').values.at, rec(on, 'c2').values.at, 'each its own');
+  assert.equal(rec(after(m, act(m, 'm', 'some')), 'm').values.who, 'bo');
+  assert.match(said(TABLE('luck: calc(random(1, 6))')).join(), /another every time/);
+});
+
+test('a key beside a ref is the asking part’s in a list with a name and in one that is shown', () => {
+  const html = full(`<main data-marble-id="m" data-marble-part="day { stylists: list of stylist; bookings: list of booking }"><ul data-marble-field="stylists"><li data-marble-id="s" data-marble-key="ana" data-marble-part="stylist { to-come: bookings where stylist = key; n: calc(count(to-come)) }"><ol data-marble-id="o" data-marble-field="bookings where stylist = key"><template><li>x</li></template></ol></li></ul><ul data-marble-field="bookings"><li data-marble-id="b1" data-marble-key="k1" data-marble-part="booking { stylist: ref stylist; service: ref service }" data-stylist="ana">A</li><li data-marble-key="k2" data-marble-part="booking" data-stylist="bo">B</li></ul></main>`), m = read(html);
+  assert.equal(worth(m, 's', 'n'), 1); assert.deepEqual(seenIn(m, m.views.find((v) => v.el.getAttribute('data-marble-id') === 'o')).map((r) => r.id), ['b1']);
+});
+
+test('a default may be read through a ref, and a wrong one is told of once', () => {
+  const html = (d) => full(`<main data-marble-id="m" data-marble-part="t { services: list of service; jobs: list of job }"><ul data-marble-field="services"><li data-marble-id="s1" data-marble-key="cut" data-marble-part="service { lasts: duration; price: money }" data-lasts="0:45:00" data-price="30">Cut</li></ul><ul data-marble-field="jobs"><li data-marble-id="a" data-marble-part="job { service: ref service; lasts: duration, default ${d}; price: money, default service.price }" data-service="cut">A</li><li data-marble-id="b" data-marble-part="job" data-service="cut" data-price="25">B</li><li data-marble-id="c" data-marble-part="job">C</li></ul></main>`), m = read(html('service.lasts'));
+  assert.deepEqual(said(html('service.lasts')), []); assert.deepEqual(['a', 'b', 'c'].map((x) => rec(m, x).values.price), ['30', '25', null]); assert.equal(rec(m, 'a').values.lasts, '0:45:00'); assert.equal(worth(m, 'm', 'sum(jobs.price)'), 55);
+  const out = copyOut(m, m.root.querySelector('[data-marble-id="a"]'), {}); assert.deepEqual(out.check.errors, []); assert.match(out.html, /data-price="30"/);
+  assert.equal(said(full('<main data-marble-id="m" data-marble-part="t { jobs: list of job }"><ul data-marble-field="jobs"><li data-marble-part="job { n: number, default lots }">A</li><li data-marble-part="job">B</li></ul></main>')).length, 1);
+});
+
+test('small things the ninth round tripped on', () => {
+  const lock = full(`<main data-marble-id="m" data-marble-part="film { stage: rough | 'Picture lock'; n: number; lock: stage = 'Picture lock' 'The picture is locked'; lock: n > 9 'Too many' }" data-stage="picture-lock"></main>`);
+  assert.deepEqual(said(lock), []); assert.equal(rec(read(lock), 'm').coll.schema.locks[0].says, 'The picture is locked');
+  const line = full('<main data-marble-id="m" data-marble-part="walk { stages: list of stage }"><ul data-marble-field="stages"><li data-marble-part="stage { legs: list of leg }"><ol data-marble-field="legs"><li data-marble-part="leg { x: number; y: number }" data-x="1" data-y="2"></li></ol></li></ul><svg viewBox="0 0 9 9"><polyline data-marble-points="stages.legs: x, y"/></svg></main>');
+  assert.deepEqual(said(line), []);
+  const m = read(full('<main data-marble-id="m" data-marble-part="t { things: list of thing; km: number; who: string }" data-km="3" data-who="Jun"><ul data-marble-field="things"><li data-marble-id="z" data-marble-key="z" data-marble-part="thing { group: a | b }">1</li><li data-marble-id="y" data-marble-key="y" data-marble-part="thing">2</li></ul><ol data-marble-id="o" data-marble-field="things by group"><template><li></li></template></ol></main>'));
+  assert.deepEqual(seenIn(m, m.views[0]).map((r) => r.id), ['z', 'y'], 'as they stand');
+  assert.equal(worth(m, 'm', 'km * 12 min'), 2160); assert.equal(worth(m, 'm', "who + ' gave ' + km + ' salt'"), 'Jun gave 3 salt');
+});
+
+test('what a shown row lists from elsewhere on the page comes with a copy of it, and no more', () => {
+  const html = full(`<main data-marble-id="m" data-marble-part="t { speaker: ref person; people: list of person; blockers: list of blocker }" data-speaker="ben"><div data-marble-id="stage" data-marble-field="speaker"><template><article><h2><output data-marble-field="name"></output></h2><ul data-marble-field="blockers where whose = speaker"><template><li><output data-marble-field="what"></output></li></template></ul></article></template></div><ul data-marble-field="people"><li data-marble-key="ann" data-marble-part="person { name: words }"><b data-marble-field="name">Ann</b></li><li data-marble-key="ben" data-marble-part="person"><b data-marble-field="name">Ben</b></li></ul><ul data-marble-field="blockers"><li data-marble-part="blocker { whose: ref person; what: words }" data-whose="ben"><b data-marble-field="what">Ticket gates</b></li><li data-marble-part="blocker" data-whose="ann"><b data-marble-field="what">Secret</b></li></ul></main>`), m = read(html);
+  const out = copyOut(m, m.root.querySelector('[data-marble-id="stage"]'), {}); assert.deepEqual(out.check.errors, []); assert.match(out.html, /Ticket gates/); assert.ok(!/Secret/.test(out.html));
 });

@@ -360,6 +360,8 @@ An item stands where its values say with `data-marble-place="day=across start=do
 starts, `wide` and `tall` how long it is or where it ends, each as a share of its range, so what it stands on can be any size. Where
 something is placed by a value, a drag and a press go by the same scale. What is put down there from a list takes its
 values from the spot: an errand dropped on a day at 13:00 starts at 13:00.
+`data-marble-drag="add clips source=key"` puts down a new one and leaves what was picked up, and `start=across length=narrower` on the first
+edge of a bar trims it there. Chance belongs in an act: `do throw: die = random(1, 6)`.
 
 Places and lines need no script either. `data-marble-drag="x=across y=down"` lets an item be
 dragged, with the arrow keys as well (a day along its range, `start=across`), and `data-marble-points="days by on: count(before) * 20, 100 - left"`

@@ -232,3 +232,33 @@ test('something put down on a day goes where the spot says, also by a button in 
   await a.locator('.g button', { hasText: 'Dry' }).click(); await saved(a); assert.notEqual(await val(name, 'j2', 'data-done'), null);
   assert.deepEqual(ada.errors, []); await ada.close();
 });
+
+const FILM = `<main data-marble-id="m" data-marble-part="film { footage: list of shot; tracks: list of track; clips: list of clip; cut: duration, default 2:30; next-up: ref shot, calc(none or first(footage)) }" data-cut="150">
+<input data-marble-id="cut" data-marble-field="cut"><div data-marble-id="ticks" class="ticks" data-marble-field="each s in 0:00 to 3:00 step 0:30"><template><i data-marble-place="s=across"><output data-marble-field="s"></output></i></template></div><div data-marble-id="nums" class="ticks" data-marble-field="each n in 0 to 10 step 5"><template><i data-marble-place="n=across"></i></template></div>
+<ul data-marble-id="bin" data-marble-field="footage"><li data-marble-id="f1" data-marble-key="dawn" data-marble-part="shot" data-marble-drag="add clips shot=key lasts=lasts" data-lasts="0:30">Dawn</li><template><li data-marble-part="shot { name: words; lasts: duration }" data-marble-drag="add clips shot=key lasts=lasts"><b data-marble-field="name"></b></li></template></ul>
+<ul data-marble-id="tr" hidden data-marble-field="tracks"><li data-marble-id="t1" data-marble-key="one" data-marble-part="track { n: number }">1</li><li data-marble-id="t2" data-marble-key="two" data-marble-part="track">2</li></ul>
+<div data-marble-id="line" class="line" data-marble-field="clips" data-marble-place="track=down start=across lasts=wide"><p data-marble-id="k1" data-marble-part="clip" data-shot="dawn" data-track="one" data-start="1:00" data-lasts="1:00"></p><template><p data-marble-part="clip { shot: ref shot; track: ref track; start: duration, 0:00 to 3:00, step 0:05; lasts: duration, 0:05 to 3:00 }"><span class="first" data-marble-drag="start=across lasts=narrower"></span><output data-marble-field="shot"></output></p></template></div>
+<ol data-marble-id="again" data-marble-field="clips"><template><li data-marble-field="lasts"></li></template></ol>
+<svg data-marble-id="map" class="map" viewBox="0 0 100 50"><g data-marble-id="pin" data-marble-part="pin { x: number, 0 to 100; y: number, 0 to 50 }" data-marble-place="x=across y=down" data-x="50" data-y="10"><rect width="4" height="4"/></g></svg></main>`;
+const FILMCSS = 'main{width:600px}.ticks{position:relative;height:20px}.line{position:relative;height:100px;width:600px;background:#eee}.line p{margin:0;background:#9cf}.first{position:absolute;left:0;top:0;bottom:0;width:10px;background:red}.map{width:400px;height:200px;display:block}';
+test('a clip from a bin is put down on a track, its first edge is trimmed, and a pin stands on its map', async () => {
+  const name = await make(FILM, FILMCSS), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  await drawn(a); const box = async (x) => { const b = await a.locator(x).first().boundingBox(); return b; };
+  const line = await box(el('line')), k = await box(el('k1')); assert.deepEqual([k.x - line.x, k.y - line.y, k.width, k.height].map(Math.round), [200, 0, 200, 50]);
+  assert.equal(await a.locator(el('cut')).inputValue(), '2:30');
+  const ticks = a.locator('[data-marble-id="ticks"] i'); assert.equal(await ticks.count(), 7); assert.equal(Math.round((await ticks.nth(2).boundingBox()).x - line.x), 200); assert.equal(await ticks.nth(2).innerText(), '1:00');
+  assert.equal(Math.round((await a.locator('[data-marble-id="nums"] i').nth(1).boundingBox()).x - line.x), 300);
+  const map = await box(el('map')), pin = await box(`${el('pin')} rect`); assert.deepEqual([pin.x - map.x, pin.y - map.y].map(Math.round), [200, 40]);
+  const drag = async (from, x, y) => { await a.mouse.move(from.x, from.y); await a.mouse.down(); for (let i = 1; i <= 6; i += 1) await a.mouse.move(from.x + (x - from.x) * i / 6, from.y + (y - from.y) * i / 6); await a.mouse.up(); await saved(a); await drawn(a); };
+  const bin = await box(el('f1')); await drag({ x: bin.x + 10, y: bin.y + 8 }, line.x + 450, line.y + 75);
+  const made = (await body(name)).match(/<p[^>]*data-track="two"[^>]*>/)?.[0] || ''; assert.match(made, /data-shot="dawn"/); assert.match(made, /data-start="2:15"/); assert.match(made, /data-lasts="0:30"/); assert.match(await body(name), /data-marble-id="f1"/, 'the one in the bin stays');
+  await drag({ x: line.x + 204, y: line.y + 20 }, line.x + 254, line.y + 20); assert.deepEqual([await val(name, 'k1', 'data-start'), await val(name, 'k1', 'data-lasts')], ['1:15', '0:45']);
+  assert.equal(await a.locator('[data-marble-id="again"] li').count(), 2); assert.ok(await a.locator('[data-marble-id="again"] li').first().isVisible());
+  assert.deepEqual(ada.errors, []); await ada.close();
+});
+
+test('a line for a day is as thin as its own CSS says', async () => {
+  const name = await make(`<main data-marble-id="m" data-marble-part="p { from: date; to: date; on: date, from to to }" data-from="2027-01-01" data-to="2027-01-10" data-on="2027-01-06"><div class="w"><i data-marble-id="i1" class="thin" data-marble-place="on=across"></i><i data-marble-id="i2" data-marble-place="on=across"></i><div data-marble-id="ds" data-marble-field="each day in from to to step 5"><template><b class="thin" data-marble-place="day=across"></b><!-- --></template></div></div></main>`, '.w{position:relative;width:500px;height:40px}.thin{width:2px}'), ada = await person(host, 'Ada'), a = await ada.tab(name);
+  await drawn(a); const w = (x) => a.locator(x).first().evaluate((e) => Math.round(e.getBoundingClientRect().width));
+  assert.deepEqual([await w(el('i1')), await w(el('i2')), await w('b.thin')], [2, 50, 2]); assert.deepEqual(ada.errors, []); await ada.close();
+});
