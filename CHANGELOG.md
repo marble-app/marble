@@ -60,6 +60,8 @@ Less to write, and less to say twice. [The language](docs/LANGUAGE.md#saying-it-
 - `lock: stage = 'Picture lock' 'The picture is locked'` reads, and `data-marble-points="stages.legs: x, y"` runs through a list in lists.
 - Items that are equal in what a list is sorted by stay in the order they stand. A length kept in seconds reads as one in a box.
 - A wrong default is told of once, and not again for every item.
+- A number shown `as '0:42'` is so many seconds, and a length `as '07'` or `as '0.4'` is a plain number.
+- What a shown row lists from elsewhere on the page comes with a copy of it, where the copy used to be blank.
 - The check says so when a like is a number that goes up by 1 when not liked: of two people pressing at once, only one would count.
 - `data-marble-drag="court=across start=down"`: a choice and a `ref` have places too.
 - `<a data-marble-field="site">Read it</a>` goes where the value says, and only to a web page, a mail address or a number.

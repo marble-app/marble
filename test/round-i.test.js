@@ -405,3 +405,8 @@ test('what a shown row lists from elsewhere on the page comes with a copy of it,
   const html = full(`<main data-marble-id="m" data-marble-part="t { speaker: ref person; people: list of person; blockers: list of blocker }" data-speaker="ben"><div data-marble-id="stage" data-marble-field="speaker"><template><article><h2><output data-marble-field="name"></output></h2><ul data-marble-field="blockers where whose = speaker"><template><li><output data-marble-field="what"></output></li></template></ul></article></template></div><ul data-marble-field="people"><li data-marble-key="ann" data-marble-part="person { name: words }"><b data-marble-field="name">Ann</b></li><li data-marble-key="ben" data-marble-part="person"><b data-marble-field="name">Ben</b></li></ul><ul data-marble-field="blockers"><li data-marble-part="blocker { whose: ref person; what: words }" data-whose="ben"><b data-marble-field="what">Ticket gates</b></li><li data-marble-part="blocker" data-whose="ann"><b data-marble-field="what">Secret</b></li></ul></main>`), m = read(html);
   const out = copyOut(m, m.root.querySelector('[data-marble-id="stage"]'), {}); assert.deepEqual(out.check.errors, []); assert.match(out.html, /Ticket gates/); assert.ok(!/Secret/.test(out.html));
 });
+
+test('a number shown as 0:42 is so many seconds, and a length as 07 is a plain number', () => {
+  assert.equal(sayAs('number', '0:42', '130', null), '2:10'); assert.equal(sayAs('number', '4:3', '16', null), '16:3', 'no clock');
+  assert.equal(sayAs('duration', '07', '5', null, 5), '05'); assert.equal(sayAs('duration', '0.4', '5', null, 5.25), '5.3'); assert.equal(sayAs('number', '07', '5', null), '05');
+});
