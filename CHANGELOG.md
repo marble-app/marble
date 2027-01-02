@@ -2,11 +2,94 @@
 
 ## Not released
 
+Less to write, and less to say twice. [The language](docs/LANGUAGE.md#saying-it-once) has the lines.
+
+- A kind is declared once, and the other items only name it: `data-marble-part="task"`. `marble parts runtime` and
+  every copy write it out in full.
+- An item is written as its values: `<li data-marble-part="bill" data-amount="1850">Rent</li>`. What one looks like is
+  said once, in the `<template>`, and Marble writes each item out from it, in the file.
+- `on left = 0: finish` does an act by itself when a test comes to be so: a timer that runs out, the last box ticked. It is
+  done once however many people have the page open, and at the right moment if nobody had.
+- Lengths of time are written as such in an expression: `left < 5:00`, `now + left`. Plain seconds in the file are one too.
+- `data-marble-let="n: count(events)"` on a row says what it works out for itself.
+- A list may be declared around the parts that show it, so a column of a board shows `cards where stage = parent.key`. A `ref`
+  finds its item in whichever list holds it, and `sum(extras.price)` goes through `refs`.
+- `week-start`, `month-start`, `month-end`, `add-months`, `day`, `initial`; `or 'words'` after any value; `'+£1,234.50'`; an act's
+  `when` may end with the words that say why not.
+- An act adds one for each of a list (`add shares who=key for each people where not away`), and an item can remove itself
+  (`do drop: remove`).
+- Days are counted without a list: `count(each day in start to today where …)`. `first(loads by due)` says what it goes by, and
+  `first(queue where wants = type).who` reads a value of the one it finds.
+- `nickname or name or 'No name'` is the first there is, written the way its value is, and `lost or 0` is a number.
+- Each condition of an act may say its own reason: `when paid 'Pay first' and seats > 0 'No seats left'`.
+- A default may be another value: `left: duration, default lasts, runs down while on`.
+- `by term` goes in the order of the terms' own list, as a choice goes in the order its words are written. `by term.name` is by name.
+- `data-marble-place="day=across start=down lasts=tall"`: an item stands where its values say, to the scale a drag and a press go by.
+- A press adds to a list elsewhere: `add picked.plantings crop=key`, `add teams.scores round=added`. `added` is understood in an act.
+- A `must`, and how many an option holds, are asked once, when all that a press does is done. "Only one sings" used to refuse `next`, which ends
+  one and starts another.
+- A new item starts as its first options say and stands where those are shown, not in the first place on the page.
+- `overlaps(start, end)`, `rank(points)`, `rank(time up)`, `next` and `previous`; `30 min`, `2 h`, `3 days`; `count(queue) * 5:00` is a length, and so is a sum of them.
+- Words no element shows are kept on the item (`data-note`). A label may come right after a `ref`, `or none` without a comma, and either end of a range be
+  written out or named.
+- An item written as its heading and its own items takes the rest from the template.
+- A button may say why it cannot be pressed: `add heats when count(heats) < 6 'The day is full'`. Half an hour after no time is no time.
+- `today` and `now` may be shown as they are, and the latest of some months is a month.
+- A mistake in a declaration is told of once, and not again wherever the name is used. `boss.agee` is told of too.
+- What runs a few pixels over is drawn that little smaller before anything around it is laid out again, and a table that scrolls keeps its numbers close.
+- A button that waits for words can be pressed the moment they are typed. A row can be put down in the same list shown under another item.
+- An act over many items gives each its own value: `lights.level = level + 1`, `works.x = even`. It used to work the value out once, for the part
+  that asks. `parent.level` is that one.
+- `lights where room = key` is the lights of the room that asks. It used to be none, as `key` was read as the light's own.
+- Two people who each press something that adds to a value around the part, or to what a `ref` points at, are both counted.
+- An act that would put a word in because nothing is called that is warned about.
+- What is put down on a day whose items stand by `data-marble-place` takes its time from the spot. A drag may begin on a button in the item.
+- A value one kind of item works out is nothing on an item of another kind. `has(liked-by, me)` is no while nobody is known.
+- `last(turns by at)` is never one that has no time. `24 h - bed` is a length. A day may go on to `24:00`.
+- What a row works out with `data-marble-let` keeps its type, so a sum of lengths reads as one, and a colour can be used in CSS.
+- An option found in a list (`last(climbs by route.grade).route.grade`) is shown by its label.
+- Bars that stand by their values, and rows drawn out past their column, are not laid out again when space is short.
+- A copy keeps how a thing looks while it is ticked, and its columns where it took them from around it.
+- `turn.next or first(players)` is the first there is. Between two refs, `or` used to answer yes or no.
+- `random(1, 6)` and `random(cards where not held)` in an act. `cards.at = random(1, 1000000)` shuffles them, each getting its own.
+- `data-marble-drag="add clips source=key"` puts down a new one where it is let go: a clip from a bin onto a track, a dish from a menu onto an order.
+- `data-marble-drag="start=across length=narrower"` on the first edge of a bar moves its start and leaves its end.
+- `data-marble-place` on a list is for the items there, so the same bookings can stand on a day and also be in a plain list. A width in the page's CSS wins over
+  that of a day. Pins that are groups, paths or words in a drawing stand where they say, and so do rows of numbers and of lengths (`each s in 0:00 to 3:00 step 0:10`).
+- `price: money, default service.price` is that of the service until it is given its own.
+- `lock: stage = 'Picture lock' 'The picture is locked'` reads, and `data-marble-points="stages.legs: x, y"` runs through a list in lists.
+- Items that are equal in what a list is sorted by stay in the order they stand. A length kept in seconds reads as one in a box.
+- A wrong default is told of once, and not again for every item.
+- A number shown `as '0:42'` is so many seconds, and a length `as '07'` or `as '0.4'` is a plain number.
+- What a shown row lists from elsewhere on the page comes with a copy of it, where the copy used to be blank.
+- The check says so when a like is a number that goes up by 1 when not liked: of two people pressing at once, only one would count.
+- `data-marble-drag="court=across start=down"`: a choice and a `ref` have places too.
+- `<a data-marble-field="site">Read it</a>` goes where the value says, and only to a web page, a mail address or a number.
+- A checkbox with a `value` is one of several (`days: any of mon | tue`), and a `select multiple` shows several `refs`.
+- What a smaller form leaves out stays out when the page gives it a `display` of its own, and a label on two lines no longer
+  costs a tile its buttons.
+- Some of a list has a name of its own: `late: tasks where not done and due < today`.
+- `each day in events`, `each kind in spends`, `each day in first to last`, `each n in 1 to seats` draw one for each,
+  and `<template data-marble-each="day">` puts a heading into a list.
+- `as 'Fri 2 Nov'` says how a value reads by writing one.
+- `at: duration, runs while playing` is a clock, and `finished: datetime, stamped when done` writes itself.
+- `data-marble-drag` on a list or a view lets items be picked up and put down in another, which gives them its values.
+- A lock and the `when` of an act hold for a change that lands after somebody else has shut them. It used to be
+  made all the same.
+- `do tap: … when … else …`, a `copy` button, `ref spot, removed with it`, `any`, `all`, `join`, `different`,
+  `start >= 18:00`, and `or none 'All rooms'`.
+
 Something taken out of a page goes on working by itself, and can stay in step with where it came
 from. [The language](docs/LANGUAGE.md#copying) has the lines.
 
 - A copy brings what it reads. A sum brings the values it is made of, a choice from a list left
   behind keeps its names, and scripts, buttons and rules bring what they need.
+- A copied list goes on working out its dates and totals from what was around it, and a copied column still counts its own
+  cards. A count of what stayed behind starts at 0 for a new item.
+- An act goes along without the steps that change what stayed behind: `pay` still marks a booking paid in a copy that has
+  no seats to count.
+- On a phone, a change near the end of a page is shown above the list of changes and no longer behind it.
+- Two people who each choose something that cannot both be had see the same lists afterwards.
 - A copy brings how a thing looks in every way it may be: late, pressed, saved, out of order. It used to
   bring only what held when it was copied, and nothing that asked for `data-marble-is`.
 - Icons and pieces drawn once and used by name (`<use href="#knight">`, `fill="url(#sky)"`) come with a copy
@@ -79,6 +162,10 @@ from. [The language](docs/LANGUAGE.md#copying) has the lines.
   removal took their new words with it, and a value was set over theirs without asking.
 - For hosts: `marble.page(name)` and `marble.file(path)`. Marble's own host does not answer them yet,
   so links work within one page, and a file is fetched by its path.
+- Two people who each log what is in a box only they see are both counted. Whether an act could be pressed is asked again with what
+  the one who pressed it saw, where it used to be asked with somebody else's empty box.
+- A copy of a chart by days or hours brings what its bars count, and nothing they never would. A line through a list of lists copies
+  whole, and an act on a list that stayed behind stays behind too.
 
 ## 0.5.2
 

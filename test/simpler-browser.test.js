@@ -51,7 +51,7 @@ test('the items of a list change shape together', async () => {
   const li = (id, words) => `<li data-marble-id="${id}" data-marble-key="${id}" data-marble-part="job { name: words }" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><b data-marble-id="${id}n" data-marble-field="name">${words}</b><span data-marble-id="${id}s">Now</span></li>`;
   const page = await open(`<section id="s" data-marble-id="s" data-marble-part="board { jobs: list of job }" style="width:500px"><ul data-marble-id="u" data-marble-field="jobs" style="list-style:none;padding:0;margin:0">${li('a', 'Paint')}${li('c', 'Misunderstandings')}${li('d', 'Sand')}</ul></section>`);
   assert.equal(await page.locator('[data-marble-eased]').count(), 0);
-  await size(page, '#s', 170);
+  await size(page, '#s', 150);
   const how = await page.evaluate(() => [...document.querySelectorAll('li')].map((e) => getComputedStyle(e).gridTemplateColumns.split(' ').length));
   assert.deepEqual(how, [1, 1, 1]);
 });

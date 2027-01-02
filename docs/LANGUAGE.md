@@ -133,7 +133,7 @@ it, so two copies of one checklist on a page stay two checklists.
 | `calc(…)` | nothing: it is worked out each time it is drawn |
 
 Settings follow the type, separated by commas: `min 0`, `max 10`, `1 to 4`,
-`step 5`, `currency USD`, `default 1`, `required`, `locked` (only an act may
+`step 5`, `currency USD`, `default 1`, or `default lasts` (what another value of the part is, until this one is set), `required`, `locked` (only an act may
 change it), `only one` (at most one item in the list has it on), `look` (where a
 person is looking: it is kept, and undo passes over it), `latest` (where a song is, which slide is
 up: of two changes made at once the last is right), `locked when paid`, `or none` (a choice that may
@@ -158,7 +158,7 @@ One list may be shown in several places, each with a filter. A job search has a
 column for each stage, such as
 `data-marble-field="applications where stage = interviewing"`, and an application
 sits in the column whose filter holds for it. Changing its stage moves it, and
-dragging it to another column changes its stage. A place with no filter takes the items no other place
+with `data-marble-drag` on the columns, dragging it to another one changes its stage. A place with no filter takes the items no other place
 is for. Where nothing an item could be given makes a filter hold (`hours > 5`),
 the drop is refused and the page says what the place is for.
 
@@ -192,9 +192,122 @@ application cannot be moved on until it has a date. Several changes made as one 
 editable and is marked with `data-marble-broken`, because refusing every edit to
 it would leave no way to mend it.
 
-A `must` holds wherever the change is made. `must: taken <= chairs` on a table stops a guest
+A `must` holds wherever the change is made, and is asked once, when all that a press does is done. `must: taken <= chairs` on a table stops a guest
 being sat there, though it is the guest that would change. A new item is let in empty, to be
 filled in, and is refused when it is given everything a rule asks about and breaks it.
+
+A `must`, a `lock` and the `when` of an act are asked again when a change lands, because somebody else
+may have got there first. An order that was placed keeps the two mugs it was placed with, and the person who
+was adding a third at that moment is told that it has been placed. What they did is kept beside it, and can be
+done after all once whatever stopped it is over.
+
+### Saying it once
+
+A kind is declared on one element, and the others of its kind may only name it
+(`data-marble-part="task"`). That is for the person or the agent writing the page. `marble parts runtime` and
+every copy write the declaration out on each of them, so that in a finished file any element still says by
+itself what it is and what can be done to it.
+
+The same goes for what is inside an item. What one looks like is written once, in the list's `<template>`, and an
+item may say only what it is worth: its values as attributes and its words as its text.
+
+```html
+<main data-marble-part="home { bills: list of bill }">
+  <ul data-marble-field="bills">
+    <li data-marble-part="bill" data-amount="1850">Rent</li>
+    <li data-marble-part="bill" data-amount="64.20" data-settled>Electricity</li>
+    <template><li class="bill" data-marble-part="bill { title: words; amount: money; settled: yes/no }">
+      <b data-marble-field="title"></b> <input type="number" data-marble-field="amount">
+      <button data-marble-do="toggle settled">Settled</button></li></template>
+  </ul>
+</main>
+```
+
+`marble parts runtime` writes each one out, and so does a page that is opened with a short one in it, into the
+file. After that the item holds everything it is, as it always has, and the template is only what makes the next
+one. An item that has an inside of its own is left as it is.
+
+Some of a list can have a name: `late: tasks where not done and due < today by due`. It is shown with
+`data-marble-field="late"`, counted with `count(late)`, and read by other lines. `seats: rooms.seats` is every
+seat of every room.
+
+A place that says `each` is drawn once for every one there is of something. In the row the name is that one
+and the list is only what belongs to it:
+
+```html
+<main data-marble-part="diary { first: date; last: date; events: list of event }" data-first="2026-11-02" data-last="2026-11-08">
+  <ul data-marble-field="events"><template><li data-marble-part="event { title: words; day: date }"><b data-marble-field="title"></b></li></template></ul>
+  <div data-marble-field="each day in events">
+    <template><section>
+      <h3><output data-marble-field="day as 'Friday 2 November'"></output> (<output data-marble-field="count(events)"></output>)</h3>
+      <ul data-marble-field="events"><template><li data-marble-field="title"></li></template></ul>
+      <button data-marble-do="add events day=day">Add</button>
+    </section></template>
+  </div>
+</main>
+```
+
+It may count out days, times or numbers that nothing has yet: `each day in first to last`,
+`each at in 09:00 to 17:00 step 30`, `each n in 1 to seats`. A row is a part of its own that only the page
+draws, so a button in it, a copy of it and a drop on it all know which day it is.
+
+`as` says how a value reads by writing one: `due as 'Fri 2 Nov' or 'No date'`, `as '3 h ago'`, `as '12.3K'`,
+`as '.500'`, `as 'Open | Closed'`. The value in the file stays what it was.
+
+### What writes itself
+
+`finished: datetime, stamped when done` is the time `done` came to be so, whoever or whatever changed it,
+and it is empty again when that stops. A `ref` or a `string` stamped is who did it. A clock is
+`at: duration, runs while playing, max length`, or `left: duration, runs down while cooking`. The file holds
+where it was and when it started (`data-at`, `data-at-since`), so everybody who has the page open reads the
+same time, and nothing is written as it goes. Either may wait on other parts (`runs while count(cells where wrong) > 0`).
+
+### What happens by itself
+
+`on left = 0: finish` does the act `finish` when `left = 0` comes to be so.
+
+```html
+<main data-marble-part="timer { running: yes/no; left: duration, runs down while running; rounds: number; on left = 0: finish; do finish: rounds = rounds + 1, running = no, left = 25:00 }" data-left="25:00" data-rounds="0">
+  <output data-marble-field="left"></output>
+  <button data-marble-do="toggle running">Start</button>
+</main>
+```
+
+Where somebody's change makes it so (the last box is ticked), the act is part of that change and is taken back with
+it. Where time does, every page that is open works out the same act and the same result, so it counts once however
+many are watching. If no page was open, the next one to open does it, and `now` in the act is the moment it was due.
+An act whose test is still so afterwards is noted on the element (`data-marble-did`), and waits until the test has
+stopped being so before it is done again. What was so already in the file as written is left alone.
+
+### One for each, and the first of them
+
+An act may add an item for each item of a list. A name in what it sets is that item's, then the part's own:
+
+```html
+<main data-marble-part="rota { people: list of person; jobs: list of job, one per who; week: date; do deal once: add jobs who=key on=week for each people where not away }" data-week="2027-01-04">
+  <button data-marble-do="deal">Share them out</button>
+  <ul data-marble-field="people"><template><li data-marble-part="person { name: words, required; away: yes/no; do leave: remove }"><b data-marble-field="name"></b></li></template></ul>
+  <ul data-marble-field="jobs"><template><li data-marble-part="job { who: ref person; on: date }"><output data-marble-field="who"></output></li></template></ul>
+</main>
+```
+
+`one per who` makes a second press add only what is missing. `remove` with nothing after it is the item itself.
+
+| | |
+|---|---|
+| `count(each day in start to today where count(entries where on = parent.day) > 0)` | how many days have an entry. `step 7` counts weeks |
+| `count(each who in turns)` | how many different people took a turn |
+| `first(loads by due)`, `last(turns where who = key by at)` | the first or last one in an order said there |
+| `first(queue where wants = type).who` | a value of the one that was found |
+| `nickname or name or 'No name'` | the first of them there is |
+| `courses by term`, with `terms: list of term, by starts` | a `ref` goes in the order of the list it points into; `by term.name` goes by name |
+| `do book: … when paid 'Pay first' and seats > 0 'No seats left'` | each condition says its own reason, and the first that does not hold is the one shown |
+| `count(liked-by)`, `has(liked-by, me)` | with `liked-by: tags` and `toggle liked-by=me`: each person once, whoever presses first |
+| `overlaps(start, ends)` | in the `where` of a list: whether the item is on at the same time as this one. Only touching is not overlapping |
+| `rank(points)`, `rank(time up)` | its place among the items of its list, the most first or the least first. Equal ones share a place |
+| `next.time`, `previous.time`, `on-now = on-now.next` | the item below or above this one, or the one a `ref` points at |
+| `count(queue) * 5:00`, `start + 30 min`, `today + 3 days` | lengths of time are multiplied, added and compared as such |
+| `received - (lost or 0)` | a difference from nothing is nothing, unless nothing is said to be 0 |
 
 ### Whole apps
 
@@ -222,16 +335,33 @@ A list that holds one of each says so: `stops: list of stop, one per place`, or 
 A second one is refused, and two people who add the same one at once have added one.
 
 A press can do several things, which are undone together: `add messages text=draft; set draft=none when draft`.
+`add picked.plantings` adds to the list of what is picked, and `add teams.scores` to the list of each team.
 In it a value may be one from around the button (`at=now`, `from=me`, `item=key`), and `added` is the
 item the press has just made. An act can do the same, and can add:
 `do bid: add bids by=me amount=next at=now when live`. A whole list changes at once with
-`set tasks.done=yes where due = today` or `remove tasks where done`. What is in brackets is worked out
+`set tasks.done=yes where due = today` or `remove tasks where done`, and in an act each item is given its own:
+`do raise: lights.level = level + 1 where room = key` goes by the level of each light, in the rooms that ask. What is in brackets is worked out
 (`add shifts start=at end=(at + 30)`), and an act can set what a `ref` points at (`room.state = dirty`).
 Two people who press it at the same moment have both pressed it, which is right for votes. Where they
 mean one thing both of them saw, the act says so: `do ball once: balls = balls + 1`.
 
 `me` is whoever is here. Beside a `ref person` it is their item in that list, so
 `mine: calc(author = me)` and `liked: calc(has(liked-by, me))` need nothing else. A copy keeps whose it was.
+
+An act can do the first of several things that it can:
+`do tap: state = paused when state = playing else state = playing`. `copy` on a button makes the same item again below it.
+`spot: ref spot, removed with it` is removed when its spot is.
+
+`data-marble-drag` on a list or a view lets what is in it be picked up, with a mouse, a finger or the arrow keys, and put down
+in any other place that takes that kind. The place says what becomes of it: a card dropped on
+`tasks where status = done` is done, and an event dropped on a day is on that day.
+
+An item stands where its values say with `data-marble-place="day=across start=down lasts=tall"`: `across` and `down` are where it
+starts, `wide` and `tall` how long it is or where it ends, each as a share of its range, so what it stands on can be any size. Where
+something is placed by a value, a drag and a press go by the same scale. What is put down there from a list takes its
+values from the spot: an errand dropped on a day at 13:00 starts at 13:00.
+`data-marble-drag="add clips source=key"` puts down a new one and leaves what was picked up, and `start=across length=narrower` on the first
+edge of a bar trims it there. Chance belongs in an act: `do throw: die = random(1, 6)`.
 
 Places and lines need no script either. `data-marble-drag="x=across y=down"` lets an item be
 dragged, with the arrow keys as well (a day along its range, `start=across`), and `data-marble-points="days by on: count(before) * 20, 100 - left"`
@@ -249,7 +379,7 @@ checker points that out.
 
 Arithmetic, comparisons, `and`, `or`, `not`, `if(c, a, b)`, `round`, `min`, `max`,
 `days`, `has`, `today`, `now` and `me`, and over a list `count`, `sum`,
-`avg`, `min` and `max`, each with an optional `where`. `title contains find` is true when one
+`avg`, `min`, `max`, `any`, `all` and `join` (`join(people.name)` is Ann, Ben and Cal), each with an optional `where`. `different(home, away)` is that no two are the same. `title contains find` is true when one
 text has the other in it, whatever the capitals, and `contains(title, find)` is the same. A name means the part's own
 value first and then a value of the parts around it, nearest first. Inside a
 list's `where` a name is the item's before it is anybody else's, and

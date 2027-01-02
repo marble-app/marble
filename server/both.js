@@ -49,7 +49,7 @@
 
 import { parseFragment, serialize } from 'parse5';
 
-import { breaksBetween, modelOf } from '../lib/records/node.js';
+import { breaksBetween, goneBy, modelOf, shutNow } from '../lib/records/node.js';
 import { openDocument } from './engine.js';
 import { checkShapes, guardOps } from './guard.js';
 import { mergeText } from './merge-text.js';
@@ -177,6 +177,9 @@ class Both extends Rebase {
     this.quiet = Boolean(options.quiet);
     // Changes that would break one of the page's own rules beside what others did.
     this.apart = options.apart ?? null;
+    // And what somebody else has done already, which is not done twice.
+    this.done = options.done ?? null;
+    this.shut = options.shut ?? null;
     // Its sender asks again later about what is not here.
     this.waits = Boolean(options.waits);
     // The markup it gave elements of words, in order, and what this batch gives.
@@ -223,6 +226,17 @@ class Both extends Rebase {
 
   decide(op, i, raw) {
     const x = op.type === 'insert' ? op.parentId : op.id;
+    if (this.done?.has(i) && this.has(x)) { this.fix(x); return undefined; }
+    const shut = op.type === 'setAttr' ? null : this.apart?.get(i);
+    if (shut && raw.asks && this.has(x)) {
+      // A move is only where it would have stood with the value it was given: it
+      // is put back, on the page it was made on too.
+      if (op.type === 'move') { this.fix(addressedAbove(this.node(op.id))); this.fix(op.parentId); return undefined; }
+      const asks = { says: shut, asks: raw.asks };
+      if (op.type === 'insert') { this.keep(x, this.signed({ of: 'added', at: idsInHtml(op.html)[0] ?? null, v: op.html, ...(op.beforeId ? { to: { before: op.beforeId } } : {}), ...asks }), i); this.need(x); return undefined; }
+      if (op.type === 'remove') { this.keep(x, this.signed({ of: 'gone', ...asks }), i); this.need(this.parentOf(x) ?? x); return undefined; }
+      return this.keep(x, this.signed({ of: op.type === 'setText' ? 'words' : 'inside', v: op.type === 'setText' ? op.text : op.html, ...asks }), i);
+    }
     if (x != null && this.aside.has(x) && !raw.look && op.type !== 'assignId' && this.onSide(op, this.aside.get(x), i)) return undefined;
     // Their own side of an open choice, also when nobody else has done anything
     // since: sync.js has nothing to decide then, and would write it on theirs.
@@ -321,7 +335,7 @@ class Both extends Rebase {
     }
     if (this.onMySide(raw, op.id, lower)) return this.keep(op.id, this.signed({ of: lower, v: op.value }), i);
     const says = this.apart?.get(i);
-    if (says && (attrOf(this.doc, this.node(op.id), lower) ?? null) !== (op.value ?? null)) return this.keep(op.id, this.signed({ of: lower, v: op.value, says }), i);
+    if (says && (attrOf(this.doc, this.node(op.id), lower) ?? null) !== (op.value ?? null)) return this.keep(op.id, this.signed({ of: lower, v: op.value, says, ...(raw.asks && this.shut?.has(i) ? { asks: raw.asks } : {}) }), i);
     const base = this.attrBase(op.id, lower);
     // Where a song is, which slide is up: the last to say so is right, and nobody is asked.
     if (!base || raw.last) return this.apply(op, i, raw);
@@ -608,9 +622,41 @@ class Both extends Rebase {
 export function rebaseBoth(doc, ops, options = {}) {
   if (!Array.isArray(ops)) throw new TypeError('expected an array of ops');
   checkShapes(ops);
-  const broke = together(doc, ops, options);
-  const b = new Both(doc, broke?.apart ? { ...options, apart: broke.apart } : options);
+  const shut = shutSince(doc, ops, options), held = (broke) => (broke?.apart || shut ? { ...options, ...(shut ?? {}), apart: new Map([...(broke?.apart ?? []), ...(shut?.apart ?? [])]) } : options);
+  const broke = together(doc, ops, held(null));
+  const b = new Both(doc, held(broke));
   return b.finish(b.run(broke?.ops ?? ops));
+}
+
+//  8. A change made where a lock was open, or an act where its "when" held, that
+//     lands after somebody has shut it: what shut it stands, and the change is
+//     kept beside it with why. So nothing is added to an order that was placed,
+//     and nothing is merged past a check that has started again. An act that
+//     somebody else did first is done, and is not done twice.
+//
+// (Written before 7 because it is asked first.)
+const LOCKS = /lock|\bwhen\b/, STAMP = /^\d{4}-\d\d-\d\dT\d\d:\d\d/;
+function shutSince(doc, ops, options) {
+  if (options.quiet || !options.concurrent?.some((w) => !w.look) || !ops.some((o) => o.asks) || doc.source.length > LARGE || !LOCKS.test(doc.source)) return null;
+  try {
+    const first = modelOf(doc.source), apart = new Map(), done = new Set(), acts = new Map();
+    // The sender's own earlier steps count: they opened it, then wrote in it.
+    const asOf = (i) => { const d = openDocument(doc.source), mine = ops.slice(0, i).filter((o, n) => !apart.has(n) && !done.has(n)); if (!mine.length) return null; new Both(d, options).run(mine); return modelOf(d.source); };
+    const ask = (op, i) => { const says = shutNow(first, op); if (!says || !i) return says; const later = asOf(i); return later ? shutNow(later, op) : says; };
+    ops.forEach((op, i) => {
+      if (!op.asks || op.look) return;
+      if (typeof op.asks !== 'string') { const says = ask(op, i); if (says) apart.set(i, says); return; }
+      if (!acts.has(op.asks)) {
+        const gone = () => { const mine = ops.map((o, n) => [o, n]).filter(([o]) => o.asks === op.asks), no = mine.map(([o]) => goneBy(first, o)).find(Boolean); if (!no || !i) return no || null; const later = asOf(i); return later ? mine.map(([o]) => goneBy(later, o)).find(Boolean) || null : no; };
+        const says = ask(op, i) || gone(), all = says ? ops.filter((o) => o.asks === op.asks) : [], sets = all.filter((o) => o.type === 'setAttr' && !STAMP.test(o.value ?? ''));
+        const there = (o) => { const n = doc.node(o.id); return Boolean(n) && (attrOf(doc, n, o.name) ?? null) === (o.value ?? null); };
+        acts.set(op.asks, says ? { says, done: sets.length > 0 && sets.every(there) } : null);
+      }
+      const a = acts.get(op.asks);
+      if (a?.done) done.add(i); else if (a) apart.set(i, a.says);
+    });
+    return apart.size || done.size ? { apart, done, shut: new Set(apart.keys()) } : null;
+  } catch { return null; }
 }
 
 //  7. Two changes that each keep a rule of the page ("must", "only one") and
